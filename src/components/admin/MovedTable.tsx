@@ -9,12 +9,15 @@ interface Props {
   kind: "placed" | "rejected" | "removed";
   empty: string;
   onRemove?: (id: string, reason: string) => void;
+  /** Override an "Excluded by AI" row into Review; omitted where overriding isn't allowed. */
+  onOverride?: (id: string, note: string) => void;
+  canOverride?: (id: string) => boolean;
 }
 
 const LAST_COL: Record<Props["kind"], string> = { placed: "Check-in", rejected: "Rejection Reason", removed: "Removal Reason" };
 const COLS = 8;
 
-export function MovedTable({ entries, kind, empty, onRemove }: Props) {
+export function MovedTable({ entries, kind, empty, onRemove, onOverride, canOverride }: Props) {
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const needle = q.trim().toLowerCase();
@@ -64,7 +67,7 @@ export function MovedTable({ entries, kind, empty, onRemove }: Props) {
               </tr>
             ) : (
               rows.map((e) => (
-                <MovedRow key={e.candidate.id} e={e} kind={kind} onRemove={onRemove} checked={selected.has(e.candidate.id)} onToggle={() => toggle(e.candidate.id)} />
+                <MovedRow key={e.candidate.id} e={e} kind={kind} onRemove={onRemove} onOverride={e.source === "ai" && (canOverride?.(e.candidate.id) ?? true) ? onOverride : undefined} checked={selected.has(e.candidate.id)} onToggle={() => toggle(e.candidate.id)} />
               ))
             )}
           </tbody>
@@ -74,8 +77,9 @@ export function MovedTable({ entries, kind, empty, onRemove }: Props) {
   );
 }
 
-function MovedRow({ e, kind, onRemove, checked, onToggle }: { e: MovedEntry; kind: Props["kind"]; onRemove?: Props["onRemove"]; checked: boolean; onToggle: () => void }) {
+function MovedRow({ e, kind, onRemove, onOverride, checked, onToggle }: { e: MovedEntry; kind: Props["kind"]; onRemove?: Props["onRemove"]; onOverride?: Props["onOverride"]; checked: boolean; onToggle: () => void }) {
   const [removing, setRemoving] = useState(false);
+  const [overriding, setOverriding] = useState(false);
   const checkedIn = false; // placed staff default to Not Checked-in until check-in exists
   return (
     <>
@@ -121,10 +125,27 @@ function MovedRow({ e, kind, onRemove, checked, onToggle }: { e: MovedEntry; kin
                   {SOURCE_LABEL[e.source]}
                 </span>
               )}
+              {onOverride && !overriding && (
+                <button type="button" onClick={() => setOverriding(true)} className="mt-1 rounded-lg border border-border px-3 py-1 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
+                  Override
+                </button>
+              )}
             </div>
           )}
         </td>
       </tr>
+      {overriding && onOverride && (
+        <tr>
+          <td colSpan={COLS} className="px-4 pb-4">
+            <ReasonPrompt
+              placeholder="Why override this exclusion?"
+              confirmLabel="Move to Review"
+              onConfirm={(n) => { setOverriding(false); onOverride(e.candidate.id, n); }}
+              onCancel={() => setOverriding(false)}
+            />
+          </td>
+        </tr>
+      )}
       {removing && (
         <tr>
           <td colSpan={COLS} className="px-4 pb-4">
