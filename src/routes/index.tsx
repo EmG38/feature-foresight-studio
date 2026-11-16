@@ -3,6 +3,8 @@ import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { cn } from "@/lib/utils";
+import { QueueTab } from "@/components/admin/QueueTab";
+import { MOCK_GROUPS, type ZoneGroup } from "@/lib/crew-match/data";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -24,6 +26,19 @@ type Tab = (typeof TABS)[number];
 
 function CrewMatchPage() {
   const [tab, setTab] = useState<Tab>("Queue");
+  const [groups, setGroups] = useState<ZoneGroup[]>(MOCK_GROUPS);
+  const queueCount = groups.reduce((n, g) => n + g.candidates.length, 0);
+  const removeFromQueue = (ids: string[], placed: boolean) =>
+    setGroups((gs) =>
+      gs.map((g) => {
+        const placedHere = placed ? g.candidates.filter((c) => ids.includes(c.id)).length : 0;
+        return {
+          ...g,
+          openSlots: Math.max(g.openSlots - placedHere, 0),
+          candidates: g.candidates.filter((c) => !ids.includes(c.id)),
+        };
+      }),
+    );
   return (
     <AdminShell active="Applicants">
       <header className="border-b border-border px-8 py-4">
@@ -49,12 +64,22 @@ function CrewMatchPage() {
                 tab === t ? "bg-primary text-primary-foreground" : "text-neutral-muted hover:text-foreground",
               )}
             >
-              {t}
+              {t === "Queue" ? `Queue · ${queueCount}` : t}
             </button>
           ))}
         </div>
-        <div className="mt-6 flex h-80 items-center justify-center rounded-surface border border-dashed border-border text-sm text-neutral-subtle">
+        <div className="mt-6">
+          {tab === "Queue" ? (
+            <QueueTab
+              groups={groups}
+              onPlace={(ids) => removeFromQueue(ids, true)}
+              onPass={(id) => removeFromQueue([id], false)}
+            />
+          ) : (
+        <div className="flex h-80 items-center justify-center rounded-surface border border-dashed border-border text-sm text-neutral-subtle">
           {tab} content coming next
+        </div>
+          )}
         </div>
       </section>
     </AdminShell>

@@ -1,0 +1,60 @@
+export type Tier = "ready" | "review" | "excluded";
+
+export interface Candidate {
+  id: string;
+  name: string;
+  tier: Tier;
+  score?: number;
+  reason: string;
+}
+
+export interface ZoneGroup {
+  id: string;
+  zone: string;
+  role: string;
+  openSlots: number;
+  candidates: Candidate[];
+}
+
+export const MOCK_GROUPS: ZoneGroup[] = [
+  {
+    id: "z1-main",
+    zone: "Zone 1",
+    role: "Main Entrance",
+    openSlots: 5,
+    candidates: [
+      { id: "c4", name: "Faisal Al-Qahtani", tier: "ready", score: 93, reason: "94% attendance, 15 prior entrance shifts, crowd-control cert valid until Aug 2027" },
+      { id: "c5", name: "Reem Al-Dosari", tier: "ready", score: 90, reason: "Consistent on-time record, 7 main-entrance shifts this year, lives 4 km from venue" },
+      { id: "c6", name: "Omar Al-Zahrani", tier: "ready", score: 88, reason: "Rated 4.8 by last three supervisors, ticket-scanner trained, available full event" },
+      { id: "c7", name: "Lama Al-Otaibi", tier: "review", score: 68, reason: "Good ratings but two late arrivals last month, availability ends one day early" },
+      { id: "c8", name: "Khalid Al-Mutairi", tier: "excluded", reason: "Already placed at another event on overlapping dates" },
+    ],
+  },
+  {
+    id: "z3-vip",
+    zone: "Zone 3",
+    role: "VIP Gate",
+    openSlots: 2,
+    candidates: [
+      { id: "c1", name: "Ahmed Al-Saud", tier: "ready", score: 96, reason: "96% attendance over 12 months, 9 prior VIP gate shifts, protocol cert valid until Mar 2027" },
+      { id: "c2", name: "Noura Al-Shammari", tier: "review", score: 74, reason: "Strong discipline (92%), no prior VIP-gate experience, nearest zone match by distance" },
+      { id: "c3", name: "Turki Al-Harbi", tier: "excluded", reason: "Protocol certificate expired 14 days ago" },
+    ],
+  },
+];
+
+/** Share of open slots that Ready candidates would fill (capped at 1). */
+export function coverage(g: ZoneGroup): number {
+  if (g.openSlots <= 0) return 1;
+  const ready = g.candidates.filter((c) => c.tier === "ready").length;
+  return Math.min(ready / g.openSlots, 1);
+}
+
+/** Worst-covered zone first; ties go to the group with more open slots. */
+export function sortByCoverage(groups: ZoneGroup[]): ZoneGroup[] {
+  return [...groups].sort((a, b) => coverage(a) - coverage(b) || b.openSlots - a.openSlots);
+}
+
+export function initials(name: string): string {
+  return name.split(/[\s-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
+}
