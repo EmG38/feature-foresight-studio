@@ -26,6 +26,7 @@ export const Route = createFileRoute("/")({
 });
 
 const EVENT_NAME = "Summer Sound Festival 2026";
+const EVENT_TABS = ["Basic Info", "Roles", "Zones", "Requirements & Comments", "Applicants", "Payroll", "Timesheet", "Reports", "Evaluations", "Heatmaps"];
 const TABS = ["Queue", "Placed", "Rejected", "Removed"] as const;
 type Tab = (typeof TABS)[number];
 
@@ -50,6 +51,20 @@ function CrewMatchPage() {
           <span className="font-medium text-foreground">Crew Match</span>
         </nav>
       </header>
+      <nav aria-label="Event sections" className="flex gap-6 overflow-x-auto border-b border-border px-8">
+        {EVENT_TABS.map((t) => (
+          <span
+            key={t}
+            aria-current={t === "Applicants" ? "page" : undefined}
+            className={cn(
+              "-mb-px whitespace-nowrap border-b-2 py-3 text-sm font-medium",
+              t === "Applicants" ? "border-primary text-primary" : "border-transparent text-neutral-muted",
+            )}
+          >
+            {t}
+          </span>
+        ))}
+      </nav>
       <section className="px-8 py-6">
         <h1 className="text-2xl font-semibold">Crew Match</h1>
         <div role="tablist" className="mt-5 inline-flex gap-1 rounded-pill border border-border p-1">

@@ -124,12 +124,14 @@
   --chart-3: oklch(0.646 0.222 41.116);
   --chart-4: oklch(0.554 0.046 257.417);
   --chart-5: oklch(0.704 0.04 256.788);
-  --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.1822 0 0);
+  --sidebar: #31237d;
+  --sidebar-foreground: #ddd6fe; /* light violet nav text */
+  --sidebar-gradient: linear-gradient(135deg, #31237d 0%, #5b21b6 100%);
+  --logo-gradient: linear-gradient(135deg, #a78bfa 0%, #ec4899 100%);
   --sidebar-primary: oklch(0.541 0.247 293.009);
   --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.969 0.016 293.756);
-  --sidebar-accent-foreground: oklch(0.432 0.211 292.759);
+  --sidebar-accent: rgb(255 255 255 / 0.16);
+  --sidebar-accent-foreground: #ffffff;
   --sidebar-border: oklch(0.929 0.013 255.508);
   --sidebar-ring: oklch(0.541 0.247 293.009);
 }
@@ -144,4 +146,11 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
   }
+}
+
+@utility bg-sidebar-gradient {
+  background-image: var(--sidebar-gradient);
+}
+@utility bg-logo-gradient {
+  background-image: var(--logo-gradient);
 }
