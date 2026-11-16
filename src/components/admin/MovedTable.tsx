@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
-import { initials, SOURCE_LABEL, type MovedEntry } from "@/lib/crew-match/data";
+import { OverridePanel } from "@/components/admin/OverridePanel";
+import { initials, SOURCE_LABEL, type MovedEntry, type ZoneGroup } from "@/lib/crew-match/data";
 
 interface Props {
   entries: MovedEntry[];
@@ -10,14 +11,15 @@ interface Props {
   empty: string;
   onRemove?: (id: string, reason: string) => void;
   /** Override an "Excluded by AI" row into Review; omitted where overriding isn't allowed. */
-  onOverride?: (id: string, note: string) => void;
-  canOverride?: (id: string) => boolean;
+  onOverride?: (id: string, roleId: string) => void;
+  /** Live zones, used to show the override review panel. */
+  groups?: ZoneGroup[];
 }
 
 const LAST_COL: Record<Props["kind"], string> = { placed: "Check-in", rejected: "Rejection Reason", removed: "Removal Reason" };
 const COLS = 8;
 
-export function MovedTable({ entries, kind, empty, onRemove, onOverride, canOverride }: Props) {
+export function MovedTable({ entries, kind, empty, onRemove, onOverride, groups }: Props) {
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const needle = q.trim().toLowerCase();
@@ -67,7 +69,7 @@ export function MovedTable({ entries, kind, empty, onRemove, onOverride, canOver
               </tr>
             ) : (
               rows.map((e) => (
-                <MovedRow key={e.candidate.id} e={e} kind={kind} onRemove={onRemove} onOverride={e.source === "ai" && (canOverride?.(e.candidate.id) ?? true) ? onOverride : undefined} checked={selected.has(e.candidate.id)} onToggle={() => toggle(e.candidate.id)} />
+                <MovedRow key={e.candidate.id} e={e} kind={kind} onRemove={onRemove} onOverride={e.source === "ai" ? onOverride : undefined} groups={groups} checked={selected.has(e.candidate.id)} onToggle={() => toggle(e.candidate.id)} />
               ))
             )}
           </tbody>
@@ -77,9 +79,11 @@ export function MovedTable({ entries, kind, empty, onRemove, onOverride, canOver
   );
 }
 
-function MovedRow({ e, kind, onRemove, onOverride, checked, onToggle }: { e: MovedEntry; kind: Props["kind"]; onRemove?: Props["onRemove"]; onOverride?: Props["onOverride"]; checked: boolean; onToggle: () => void }) {
+function MovedRow({ e, kind, onRemove, onOverride, groups, checked, onToggle }: { e: MovedEntry; kind: Props["kind"]; onRemove?: Props["onRemove"]; onOverride?: Props["onOverride"]; groups?: ZoneGroup[]; checked: boolean; onToggle: () => void }) {
   const [removing, setRemoving] = useState(false);
   const [overriding, setOverriding] = useState(false);
+  const zoneGroup = groups?.find((g) => g.zone === e.zone);
+  const home = zoneGroup?.roles.find((r) => r.role === e.role);
   const checkedIn = false; // placed staff default to Not Checked-in until check-in exists
   return (
     <>
@@ -128,7 +132,7 @@ function MovedRow({ e, kind, onRemove, onOverride, checked, onToggle }: { e: Mov
                   {SOURCE_LABEL[e.source]}
                 </span>
               )}
-              {onOverride && !overriding && (
+              {onOverride && home && !overriding && (
                 <button type="button" onClick={() => setOverriding(true)} className="mt-1 rounded-lg border border-border px-3 py-1 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
                   Override
                 </button>
@@ -137,17 +141,18 @@ function MovedRow({ e, kind, onRemove, onOverride, checked, onToggle }: { e: Mov
           )}
         </td>
       </tr>
-      {overriding && onOverride && (
+      {overriding && onOverride && zoneGroup && home && (
         <tr>
           <td colSpan={COLS} className="px-4 pb-4">
             {/* Pinned to the visible width so the buttons stay on screen when the table scrolls sideways. */}
-            <ReasonPrompt
-              className="sticky left-4 max-w-[calc(100vw-4rem)] flex-wrap md:max-w-none"
-              placeholder="Why override this exclusion?"
-              confirmLabel="Move to Review"
-              onConfirm={(n) => { setOverriding(false); onOverride(e.candidate.id, n); }}
-              onCancel={() => setOverriding(false)}
-            />
+            {zoneGroup && home && (
+              <OverridePanel
+                className="sticky left-4 mt-0 max-w-[calc(100vw-4rem)] md:max-w-none"
+                c={e.candidate} zone={zoneGroup} home={home}
+                onConfirm={(roleId) => { setOverriding(false); onOverride(e.candidate.id, roleId); }}
+                onCancel={() => setOverriding(false)}
+              />
+            )}
           </td>
         </tr>
       )}

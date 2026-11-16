@@ -76,7 +76,7 @@ function ZonesPage() {
                       <ul className="mt-4 grid gap-1.5">
                         {summary.roles.map((r) => (
                           <li key={r.id} className="flex items-center justify-between gap-3 text-sm">
-                            <span>{r.role}{r.confirmed && <span className="ml-2 text-xs text-success-hover">✓ Confirmed</span>}</span>
+                            <span>{r.role}</span>
                             <span className="text-neutral-muted">{Math.min(r.filled, r.quota)}/{r.quota} filled</span>
                           </li>
                         ))}

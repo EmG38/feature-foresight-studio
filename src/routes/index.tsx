@@ -37,7 +37,7 @@ function CrewMatchPage() {
   const { zone } = Route.useSearch();
   const navigate = useNavigate({ from: "/" });
   const [tab, setTab] = useState<Tab>("Queue");
-  const { groups, placed, rejected, removed, place, pass, remove, confirm, override, placeAs } = useCrewMatch();
+  const { groups, placed, rejected, removed, place, pass, remove, override, placeAs } = useCrewMatch();
   const rejectedRows = [...rejected, ...excludedEntries(groups)];
   const queueCount = groups.reduce((n, g) => n + zoneCandidates(g).length, 0);
   const counts: Record<Tab, number> = { Queue: queueCount, Placed: placed.length, Rejected: rejectedRows.length, Removed: removed.length };
@@ -108,9 +108,9 @@ function CrewMatchPage() {
           </div>
         )}
         <div className="mt-6">
-          {tab === "Queue" && <QueueTab groups={queueGroups} onPlace={place} onPass={pass} onConfirm={confirm} onOverride={override} onPlaceAs={placeAs} />}
+          {tab === "Queue" && <QueueTab groups={queueGroups} onPlace={place} onPass={pass} onOverride={override} onPlaceAs={placeAs} />}
           {tab === "Placed" && <MovedTable entries={placed} kind="placed" empty="No one placed yet" onRemove={remove} />}
-          {tab === "Rejected" && <MovedTable entries={rejectedRows} kind="rejected" empty="No one rejected yet" onOverride={override} canOverride={(id) => !groups.some((g) => g.roles.some((r) => r.confirmed && r.candidates.some((c) => c.id === id)))} />}
+          {tab === "Rejected" && <MovedTable entries={rejectedRows} kind="rejected" empty="No one rejected yet" onOverride={override} groups={groups} />}
           {tab === "Removed" && <MovedTable entries={removed} kind="removed" empty="No one removed yet" />}
         </div>
       </section>

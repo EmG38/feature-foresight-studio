@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  MOCK_GROUPS, ROLES, canPass, formatScoredAgo, isZoneFull, placeCandidates, readyIds, rejectCandidate, removePlaced, sortByCoverage, toggleConfirm,
+  MOCK_GROUPS, ROLES, canPass, formatScoredAgo, isZoneFull, placeCandidates, readyIds, rejectCandidate, removePlaced, sortByCoverage,
   type RoleGroup, type ZoneGroup,
 } from "./data";
 
@@ -70,20 +70,6 @@ describe("Full badge", () => {
   });
 });
 
-describe("Confirm", () => {
-  it("can be confirmed before the quota is reached, and undone", () => {
-    const gs = toggleConfirm(MOCK_GROUPS, "z3-vip:Security");
-    expect(roleOf(gs, "z3-vip", "Security").confirmed).toBe(true);
-    expect(roleOf(toggleConfirm(gs, "z3-vip:Security"), "z3-vip", "Security").confirmed).toBe(false);
-  });
-  it("locks placing and rejecting while confirmed", () => {
-    const gs = toggleConfirm(MOCK_GROUPS, "z3-vip:Security");
-    expect(readyIds(roleOf(gs, "z3-vip", "Security"))).toEqual([]);
-    expect(placeCandidates(gs, ["c1"], now).moved).toHaveLength(0);
-    expect(rejectCandidate(gs, "c2", "x", now).moved).toHaveLength(0);
-  });
-});
-
 describe("reject and remove", () => {
   it("Reject is offered on Ready and Review, never Excluded", () => {
     const c = (id: string) => MOCK_GROUPS.flatMap((g) => g.roles.flatMap((r) => r.candidates)).find((x) => x.id === id)!;
@@ -94,29 +80,33 @@ describe("reject and remove", () => {
     expect(roleOf(res.groups, "z3-vip", "Security").filled).toBe(0);
     expect(res.moved[0]!.reason).toBe("Too far");
   });
-  it("removing reopens that role's slot, stores the reason and clears confirmation", () => {
+  it("removing reopens that role's slot, and stores the reason", () => {
     const p = placeCandidates(MOCK_GROUPS, ["c1"], now);
-    const gs = toggleConfirm(p.groups, "z3-vip:Security");
-    const res = removePlaced(p.moved, [], gs, "c1", "No-show on day 1", now);
+    const res = removePlaced(p.moved, [], p.groups, "c1", "No-show on day 1", now);
     expect(res.placed).toEqual([]);
     expect(res.removed[0]!.reason).toBe("No-show on day 1");
-    expect(roleOf(res.groups, "z3-vip", "Security")).toMatchObject({ filled: 0, confirmed: false });
+    expect(roleOf(res.groups, "z3-vip", "Security")).toMatchObject({ filled: 0 });
     expect(roleOf(res.groups, "z1-main", "Usher").filled).toBe(0);
   });
 });
 
 import { overrideExclusion as _ov, excludedEntries as _ex, rejectCandidate as _rj, MOCK_GROUPS as _G } from "./data";
 describe("exclusion override & rejection sources", () => {
-  it("override moves an excluded candidate to Review with the note, not placed", () => {
-    const g = _ov(_G, "c8", "Overlap resolved");
+  it("override moves an excluded candidate to Review in their applied role, not placed", () => {
+    const g = _ov(_G, "c8", "z1-main:Usher");
     const c = g[0]!.roles[0]!.candidates.find((x) => x.id === "c8")!;
     expect(c.tier).toBe("review");
-    expect(c.overrideNote).toBe("Overlap resolved");
+    expect(c.overriddenFrom).toBe("Usher");
     expect(g[0]!.roles[0]!.filled).toBe(0);
+  });
+  it("override can reassign to another role in the same zone", () => {
+    const g = _ov(_G, "c8", "z1-main:Cleaner");
+    expect(g[0]!.roles[0]!.candidates.some((x) => x.id === "c8")).toBe(false);
+    expect(g[0]!.roles[1]!.candidates.find((x) => x.id === "c8")).toMatchObject({ tier: "review", overriddenFrom: "Usher" });
   });
   it("excluded candidates appear as Excluded by AI rows", () => {
     expect(_ex(_G).map((e) => [e.candidate.name, e.source])).toEqual([["Khalid Al-Mutairi", "ai"], ["Turki Al-Harbi", "ai"]]);
-    expect(_ex(_ov(_G, "c8", "x")).length).toBe(1);
+    expect(_ex(_ov(_G, "c8", "z1-main:Usher")).length).toBe(1);
   });
   it("new manual rejections are tagged Super Admin", () => {
     expect(_rj(_G, "c7", "late", new Date()).moved[0]!.source).toBe("superAdmin");
@@ -133,7 +123,7 @@ describe("role override placement", () => {
     expect(usher!.candidates.some((c) => c.id === "c7")).toBe(false);
     expect(r.moved[0]).toMatchObject({ role: "Cleaner", appliedRole: "Usher" });
   });
-  it("never places into a full or confirmed role, or an excluded candidate", () => {
+  it("never places into a full role, or an excluded candidate", () => {
     expect(_pa(_G, "c2", "z3-vip:Host", new Date()).moved).toHaveLength(1);
     const full = _pa(_G, "c2", "z3-vip:Host", new Date()).groups;
     expect(_pa(full, "c1", "z3-vip:Host", new Date()).moved).toHaveLength(0);
@@ -153,5 +143,17 @@ describe("Place All Ready reviewed per candidate", () => {
     const [usher, , sup] = r.groups[0]!.roles;
     expect(usher!.filled).toBe(1);
     expect(sup!.filled).toBe(1);
+  });
+});
+
+describe("Zone 5 suggestions", () => {
+  it("Cleaner and Host can suggest scored Usher applicants", () => {
+    const food = _G.find((g) => g.id === "z5-food")!;
+    for (const id of ["z5-food:Cleaner", "z5-food:Host"]) {
+      expect(_short(food.roles.find((r) => r.id === id)!)).toBe(true);
+      const s = _sg(food, id);
+      expect(s.length).toBeGreaterThanOrEqual(2);
+      for (const x of s) expect(x.candidate.score).toBeGreaterThan(0);
+    }
   });
 });
