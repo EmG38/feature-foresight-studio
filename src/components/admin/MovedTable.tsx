@@ -148,7 +148,7 @@ function MovedRow({ e, kind, onRemove, onOverride, groups, checked, onToggle }: 
             {zoneGroup && home && (
               <OverridePanel
                 className="sticky left-0 mt-0 w-[calc(100vw-6rem)] max-w-full md:w-auto"
-                c={e.candidate} zone={zoneGroup} home={home}
+                groups={groups ?? [zoneGroup]} c={e.candidate} zone={zoneGroup} home={home}
                 onConfirm={(roleId) => { setOverriding(false); onOverride(e.candidate.id, roleId); }}
                 onCancel={() => setOverriding(false)}
               />

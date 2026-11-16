@@ -79,14 +79,14 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
         </div>
       </div>
       {reviewing && ready.length > 0 && (
-        <BulkReview zone={g} home={r} ids={ready} onCancel={() => setReviewing(false)} onConfirm={(picks) => onPlaceAs(picks)} />
+        <BulkReview all={all} zone={g} home={r} ids={ready} onCancel={() => setReviewing(false)} onConfirm={(picks) => onPlaceAs(picks)} />
       )}
       {r.candidates.length === 0 && !short ? (
         <p className="px-5 py-3 text-sm text-neutral-subtle">No one waiting for this role</p>
       ) : r.candidates.length > 0 && (
         <ul className="divide-y divide-border">
           {r.candidates.filter((c) => !(reviewing && ready.includes(c.id))).map((c) => (
-            <CandidateRow key={c.id} c={c} zone={g} home={r} canPlace={canPlaceInto(r)} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} onOverride={(roleId) => onOverride(c.id, roleId)} />
+            <CandidateRow key={c.id} all={all} c={c} zone={g} home={r} canPlace={canPlaceInto(r)} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} onOverride={(roleId) => onOverride(c.id, roleId)} />
           ))}
         </ul>
       )}
@@ -103,7 +103,7 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
             <ul className="-mx-5 mt-3 divide-y divide-border border-y border-border">
               <li className="bg-muted/50 px-5 py-2 text-xs text-neutral-muted">From other roles and zones across this event</li>
               {suggestions.map(({ candidate: c, from, fromZone }) => (
-                <CandidateRow key={c.id} c={c} zone={fromZone} targetZone={g} home={from} canPlace={canPlaceInto(from)} suggestFor={r} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} />
+                <CandidateRow key={c.id} all={all} c={c} zone={fromZone} targetZone={g} home={from} canPlace={canPlaceInto(from)} suggestFor={r} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} />
               ))}
             </ul>
           )}
@@ -113,8 +113,8 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
   );
 }
 
-function CandidateRow({ c, zone, targetZone, home, canPlace, suggestFor, onPlaceAs, onPass, onOverride }: {
-  c: Candidate; zone: ZoneGroup; home: RoleGroup; canPlace: boolean;
+function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggestFor, onPlaceAs, onPass, onOverride }: {
+  all: ZoneGroup[]; c: Candidate; zone: ZoneGroup; home: RoleGroup; canPlace: boolean;
   /** Zone of the short role this row is suggested for (may differ from the candidate's own zone). */
   targetZone?: ZoneGroup;
   /** Set when this row is a suggestion to cover a short role; Place opens pre-set to it. */
@@ -122,8 +122,8 @@ function CandidateRow({ c, zone, targetZone, home, canPlace, suggestFor, onPlace
   onPlaceAs: (roleId: string) => void; onPass?: (reason: string) => void; onOverride?: (roleId: string) => void;
 }) {
   const [placing, setPlacing] = useState(false);
-  // Place is offered while this role or any other role in the zone still has room.
-  const anyRoom = canPlace || [...zone.roles, ...(targetZone?.roles ?? [])].some((r) => r.id !== home.id && canPlaceInto(r));
+  // Place is offered while any role anywhere in the event still has room.
+  const anyRoom = canPlace || all.some((z) => z.roles.some((r) => r.id !== home.id && canPlaceInto(r)));
   const [passing, setPassing] = useState(false);
   const [overriding, setOverriding] = useState(false);
   const excluded = c.tier === "excluded";
@@ -160,13 +160,13 @@ function CandidateRow({ c, zone, targetZone, home, canPlace, suggestFor, onPlace
         </div>
       </div>
       {placing && (
-        <PlacePanel c={c} zone={zone} targetZone={targetZone} home={home} initialTarget={suggestFor ? suggestFor.id : canPlace ? home.id : undefined} onCancel={() => setPlacing(false)} onConfirm={(roleId) => { setPlacing(false); onPlaceAs(roleId); }} />
+        <PlacePanel all={all} c={c} zone={zone} targetZone={targetZone} home={home} initialTarget={suggestFor ? suggestFor.id : canPlace ? home.id : undefined} onCancel={() => setPlacing(false)} onConfirm={(roleId) => { setPlacing(false); onPlaceAs(roleId); }} />
       )}
       {passing && (
         <ReasonPrompt className="mt-3 pl-14" placeholder="Reason for rejecting (short reason)" confirmLabel="Confirm reject" onConfirm={(r) => onPass?.(r)} onCancel={() => setPassing(false)} />
       )}
       {overriding && onOverride && (
-        <OverridePanel c={c} zone={zone} home={home} onConfirm={(roleId) => { setOverriding(false); onOverride(roleId); }} onCancel={() => setOverriding(false)} />
+        <OverridePanel groups={all} c={c} zone={zone} home={home} onConfirm={(roleId) => { setOverriding(false); onOverride(roleId); }} onCancel={() => setOverriding(false)} />
       )}
     </li>
   );
@@ -174,9 +174,10 @@ function CandidateRow({ c, zone, targetZone, home, canPlace, suggestFor, onPlace
 
 type PlaceOption = { role: RoleGroup; zone: ZoneGroup };
 
-/** Roles with room in the candidate's own zone, plus (for suggestions) the zone of the short role. */
-function placeOptions(zone: ZoneGroup, targetZone?: ZoneGroup): PlaceOption[] {
-  const zones = targetZone && targetZone.id !== zone.id ? [targetZone, zone] : [zone];
+/** Roles with room in every zone of the event: target zone (for suggestions) first, then own zone, then the rest. */
+function placeOptions(all: ZoneGroup[], zone: ZoneGroup, targetZone?: ZoneGroup): PlaceOption[] {
+  const first = targetZone && targetZone.id !== zone.id ? [targetZone, zone] : [zone];
+  const zones = [...first, ...all.filter((z) => !first.some((f) => f.id === z.id))];
   return zones.flatMap((z) => z.roles.filter(canPlaceInto).map((role) => ({ role, zone: z })));
 }
 
@@ -196,8 +197,8 @@ function RoleSelect({ options, own, home, value, onChange, label }: { options: P
 }
 
 /** The single reviewed Place step: choose the role (and zone, for suggestions), then confirm. */
-function PlacePanel({ c, zone, targetZone, home, initialTarget, onConfirm, onCancel }: { c: Candidate; zone: ZoneGroup; targetZone?: ZoneGroup | undefined; home: RoleGroup; initialTarget?: string | undefined; onConfirm: (roleId: string) => void; onCancel: () => void }) {
-  const opts = placeOptions(zone, targetZone);
+function PlacePanel({ all, c, zone, targetZone, home, initialTarget, onConfirm, onCancel }: { all: ZoneGroup[]; c: Candidate; zone: ZoneGroup; targetZone?: ZoneGroup | undefined; home: RoleGroup; initialTarget?: string | undefined; onConfirm: (roleId: string) => void; onCancel: () => void }) {
+  const opts = placeOptions(all, zone, targetZone);
   const [target, setTarget] = useState(initialTarget && opts.some((o) => o.role.id === initialTarget) ? initialTarget : opts[0]?.role.id ?? home.id);
   const t = opts.find((o) => o.role.id === target);
   const crossZone = t && t.zone.id !== zone.id;
@@ -223,7 +224,7 @@ function PlacePanel({ c, zone, targetZone, home, initialTarget, onConfirm, onCan
 }
 
 /** Review each: every Ready person is a clickable row; clicking opens their own Place panel. */
-function BulkReview({ zone, home, ids, onConfirm, onCancel }: { zone: ZoneGroup; home: RoleGroup; ids: string[]; onConfirm: (picks: { id: string; roleId: string }[]) => void; onCancel: () => void }) {
+function BulkReview({ all, zone, home, ids, onConfirm, onCancel }: { all: ZoneGroup[]; zone: ZoneGroup; home: RoleGroup; ids: string[]; onConfirm: (picks: { id: string; roleId: string }[]) => void; onCancel: () => void }) {
   const people = ids.map((id) => home.candidates.find((c) => c.id === id)!).filter(Boolean);
   const [open, setOpen] = useState<string | null>(null);
   return (
@@ -242,7 +243,7 @@ function BulkReview({ zone, home, ids, onConfirm, onCancel }: { zone: ZoneGroup;
             </button>
             {open === c.id && (
               <div className="px-3 pb-3">
-                <PlacePanel c={c} zone={zone} home={home} initialTarget={home.id} onCancel={() => setOpen(null)} onConfirm={(roleId) => { setOpen(null); onConfirm([{ id: c.id, roleId }]); }} />
+                <PlacePanel all={all} c={c} zone={zone} home={home} initialTarget={home.id} onCancel={() => setOpen(null)} onConfirm={(roleId) => { setOpen(null); onConfirm([{ id: c.id, roleId }]); }} />
               </div>
             )}
           </li>

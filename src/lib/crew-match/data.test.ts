@@ -104,6 +104,12 @@ describe("exclusion override & rejection sources", () => {
     expect(g[0]!.roles[0]!.candidates.some((x) => x.id === "c8")).toBe(false);
     expect(g[0]!.roles[1]!.candidates.find((x) => x.id === "c8")).toMatchObject({ tier: "review", overriddenFrom: "Usher" });
   });
+  it("override can move an excluded candidate to Review in another zone", () => {
+    const g = _ov(_G, "c3", "z2-logistics:Guard");
+    expect(g[2]!.roles[0]!.candidates.some((x) => x.id === "c3")).toBe(false);
+    expect(g[1]!.roles[1]!.candidates.find((x) => x.id === "c3")).toMatchObject({ tier: "review", overriddenFrom: "Security" });
+    expect(g[1]!.roles[1]!.filled).toBe(0);
+  });
   it("excluded candidates appear as Excluded by AI rows", () => {
     expect(_ex(_G).map((e) => [e.candidate.name, e.source])).toEqual([["Khalid Al-Mutairi", "ai"], ["Turki Al-Harbi", "ai"]]);
     expect(_ex(_ov(_G, "c8", "z1-main:Usher")).length).toBe(1);

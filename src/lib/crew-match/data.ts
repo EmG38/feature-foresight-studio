@@ -124,22 +124,22 @@ export function excludedEntries(groups: ZoneGroup[]): MovedEntry[] {
 }
 
 /**
- * Override an exclusion: the candidate moves to Needs Review in the chosen role of the SAME zone
+ * Override an exclusion: the candidate moves to Needs Review in the chosen role of ANY zone
  * (defaults to the role they applied for), never straight to placed.
  */
 export function overrideExclusion(groups: ZoneGroup[], id: string, targetRoleId: string): ZoneGroup[] {
   const g = groups.find((z) => z.roles.some((r) => r.candidates.some((c) => c.id === id && c.tier === "excluded")));
   const source = g?.roles.find((r) => r.candidates.some((c) => c.id === id));
   const c = source?.candidates.find((x) => x.id === id);
-  if (!g || !source || !c || !g.roles.some((r) => r.id === targetRoleId)) return groups;
+  if (!g || !source || !c || !groups.some((z) => z.roles.some((r) => r.id === targetRoleId))) return groups;
   const moved: Candidate = { ...c, tier: "review", overriddenFrom: source.role };
-  return groups.map((z) => z !== g ? z : {
+  return groups.map((z) => ({
     ...z,
     roles: z.roles.map((r) => {
       const rest = r.candidates.filter((x) => x.id !== id);
       return r.id === targetRoleId ? { ...r, candidates: [...rest, moved] } : r.id === source.id ? { ...r, candidates: rest } : r;
     }),
-  });
+  }));
 }
 
 export const openSlots = (r: RoleGroup) => Math.max(r.quota - r.filled, 0);
