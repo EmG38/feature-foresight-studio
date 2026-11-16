@@ -108,7 +108,7 @@ function CrewMatchPage() {
           </div>
         )}
         <div className="mt-6">
-          {tab === "Queue" && <QueueTab groups={queueGroups} onPlace={place} onPass={pass} onOverride={override} onPlaceAs={placeAs} />}
+          {tab === "Queue" && <QueueTab groups={queueGroups} allGroups={groups} onPlace={place} onPass={pass} onOverride={override} onPlaceAs={placeAs} />}
           {tab === "Placed" && <MovedTable entries={placed} kind="placed" empty="No one placed yet" onRemove={remove} />}
           {tab === "Rejected" && <MovedTable entries={rejectedRows} kind="rejected" empty="No one rejected yet" onOverride={override} groups={groups} />}
           {tab === "Removed" && <MovedTable entries={removed} kind="removed" empty="No one removed yet" />}

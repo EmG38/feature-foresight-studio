@@ -202,20 +202,21 @@ export function placeCandidates(groups: ZoneGroup[], ids: string[], now: Date): 
 }
 
 /**
- * Manually place one queued candidate into a chosen role in the SAME zone (role override).
- * The target role's slot is used; the role they applied for is untouched. Never called automatically.
+ * Manually place one queued candidate into any role in ANY zone of the event (role/zone override).
+ * The target zone/role's slot is used; the zone/role they applied for is untouched. Never called automatically.
  */
 export function placeAs(groups: ZoneGroup[], id: string, targetRoleId: string, now: Date): { groups: ZoneGroup[]; moved: MovedEntry[] } {
   const g = groups.find((z) => z.roles.some((r) => r.candidates.some((c) => c.id === id)));
   const source = g?.roles.find((r) => r.candidates.some((c) => c.id === id));
-  const target = g?.roles.find((r) => r.id === targetRoleId);
+  const tz = groups.find((z) => z.roles.some((r) => r.id === targetRoleId));
+  const target = tz?.roles.find((r) => r.id === targetRoleId);
   const c = source?.candidates.find((x) => x.id === id);
-  if (!g || !source || !target || !c || c.tier === "excluded" || !canPlaceInto(target)) return { groups, moved: [] };
+  if (!g || !tz || !source || !target || !c || c.tier === "excluded" || !canPlaceInto(target)) return { groups, moved: [] };
   if (source.id === target.id) return placeCandidates(groups, [id], now);
-  const moved: MovedEntry[] = [{ candidate: c, zone: g.zone, role: target.role, shift: g.shift, date: now, appliedRole: source.role }];
+  const moved: MovedEntry[] = [{ candidate: c, zone: tz.zone, role: target.role, shift: tz.shift, date: now, appliedRole: source.role }];
   return {
     moved,
-    groups: groups.map((z) => z !== g ? z : {
+    groups: groups.map((z) => z !== g && z !== tz ? z : {
       ...z,
       roles: z.roles.map((r) =>
         r.id === source.id ? { ...r, candidates: r.candidates.filter((x) => x.id !== id) }
@@ -230,10 +231,10 @@ export function placeAsMany(groups: ZoneGroup[], picks: { id: string; roleId: st
     { groups, moved: [] as MovedEntry[] });
 }
 
-/** Ready/Review candidates from OTHER roles in the same zone who could cover a short role. */
-export function suggestionsFor(g: ZoneGroup, roleId: string): { candidate: Candidate; from: RoleGroup }[] {
-  return g.roles.filter((r) => r.id !== roleId)
-    .flatMap((r) => r.candidates.filter(canPass).map((candidate) => ({ candidate, from: r })));
+/** Ready/Review candidates from every OTHER role in ANY zone of the event who could cover a short role. */
+export function suggestionsFor(groups: ZoneGroup[], roleId: string): { candidate: Candidate; from: RoleGroup; fromZone: ZoneGroup }[] {
+  return groups.flatMap((z) => z.roles.filter((r) => r.id !== roleId)
+    .flatMap((r) => r.candidates.filter(canPass).map((candidate) => ({ candidate, from: r, fromZone: z }))));
 }
 
 /** A role is short with nobody of its own left to review: open slots but no Ready/Review applicants. */

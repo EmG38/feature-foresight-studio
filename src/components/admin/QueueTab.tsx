@@ -11,13 +11,15 @@ import {
 
 interface Props {
   groups: ZoneGroup[];
+  /** Whole event, used for cross-zone suggestions even when the queue is filtered. */
+  allGroups?: ZoneGroup[];
   onPlace: (ids: string[]) => void;
   onPass: (id: string, reason: string) => void;
   onOverride: (id: string, roleId: string) => void;
   onPlaceAs: (picks: { id: string; roleId: string }[]) => void;
 }
 
-export function QueueTab({ groups, onPlace, onPass, onOverride, onPlaceAs }: Props) {
+export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPlaceAs }: Props) {
   if (groups.length === 0) {
     return (
       <div className="flex h-60 items-center justify-center rounded-surface border border-dashed border-border text-sm text-neutral-subtle">
@@ -37,7 +39,7 @@ export function QueueTab({ groups, onPlace, onPass, onOverride, onPlaceAs }: Pro
           </header>
           <div className="divide-y divide-border">
             {g.roles.map((r) => (
-              <RoleSection key={r.id} g={g} r={r} onPlaceAs={onPlaceAs} onPlace={onPlace} onPass={onPass} onOverride={onOverride} />
+              <RoleSection key={r.id} all={allGroups ?? groups} g={g} r={r} onPlaceAs={onPlaceAs} onPlace={onPlace} onPass={onPass} onOverride={onOverride} />
             ))}
           </div>
         </section>
@@ -46,12 +48,12 @@ export function QueueTab({ groups, onPlace, onPass, onOverride, onPlaceAs }: Pro
   );
 }
 
-function RoleSection({ g, r, onPlace, onPass, onOverride, onPlaceAs }: { g: ZoneGroup; r: RoleGroup; onPlaceAs: (picks: { id: string; roleId: string }[]) => void; onPlace: (ids: string[]) => void; onPass: (id: string, reason: string) => void; onOverride: (id: string, roleId: string) => void }) {
+function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { all: ZoneGroup[]; g: ZoneGroup; r: RoleGroup; onPlaceAs: (picks: { id: string; roleId: string }[]) => void; onPlace: (ids: string[]) => void; onPass: (id: string, reason: string) => void; onOverride: (id: string, roleId: string) => void }) {
   const ready = readyIds(r);
   const [suggesting, setSuggesting] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const short = isShortWithNoApplicants(r);
-  const suggestions = short ? suggestionsFor(g, r.id) : [];
+  const suggestions = short ? suggestionsFor(all, r.id) : [];
   const pct = r.quota ? Math.min(r.filled / r.quota, 1) * 100 : 100;
   return (
     <div>
@@ -95,13 +97,13 @@ function RoleSection({ g, r, onPlace, onPass, onOverride, onPlaceAs }: { g: Zone
             {suggesting ? "Hide suggestions" : "Suggest from other roles"}
           </button>
           {suggesting && suggestions.length === 0 && (
-            <p className="mt-2 text-xs text-neutral-subtle">No candidates in other roles of {g.zone} · {g.area} right now.</p>
+            <p className="mt-2 text-xs text-neutral-subtle">No Ready or Review candidates anywhere else in this event right now.</p>
           )}
           {suggesting && suggestions.length > 0 && (
             <ul className="-mx-5 mt-3 divide-y divide-border border-y border-border">
-              <li className="bg-muted/50 px-5 py-2 text-xs text-neutral-muted">From other roles in {g.zone} · {g.area} only</li>
-              {suggestions.map(({ candidate: c, from }) => (
-                <CandidateRow key={c.id} c={c} zone={g} home={from} canPlace={canPlaceInto(from)} suggestFor={r} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} />
+              <li className="bg-muted/50 px-5 py-2 text-xs text-neutral-muted">From other roles and zones across this event</li>
+              {suggestions.map(({ candidate: c, from, fromZone }) => (
+                <CandidateRow key={c.id} c={c} zone={fromZone} targetZone={g} home={from} canPlace={canPlaceInto(from)} suggestFor={r} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} />
               ))}
             </ul>
           )}
@@ -111,15 +113,17 @@ function RoleSection({ g, r, onPlace, onPass, onOverride, onPlaceAs }: { g: Zone
   );
 }
 
-function CandidateRow({ c, zone, home, canPlace, suggestFor, onPlaceAs, onPass, onOverride }: {
+function CandidateRow({ c, zone, targetZone, home, canPlace, suggestFor, onPlaceAs, onPass, onOverride }: {
   c: Candidate; zone: ZoneGroup; home: RoleGroup; canPlace: boolean;
+  /** Zone of the short role this row is suggested for (may differ from the candidate's own zone). */
+  targetZone?: ZoneGroup;
   /** Set when this row is a suggestion to cover a short role; Place opens pre-set to it. */
   suggestFor?: RoleGroup;
   onPlaceAs: (roleId: string) => void; onPass?: (reason: string) => void; onOverride?: (roleId: string) => void;
 }) {
   const [placing, setPlacing] = useState(false);
   // Place is offered while this role or any other role in the zone still has room.
-  const anyRoom = canPlace || zone.roles.some((r) => r.id !== home.id && canPlaceInto(r));
+  const anyRoom = canPlace || [...zone.roles, ...(targetZone?.roles ?? [])].some((r) => r.id !== home.id && canPlaceInto(r));
   const [passing, setPassing] = useState(false);
   const [overriding, setOverriding] = useState(false);
   const excluded = c.tier === "excluded";
@@ -132,7 +136,7 @@ function CandidateRow({ c, zone, home, canPlace, suggestFor, onPlaceAs, onPass, 
         <div className="min-w-0 flex-1 basis-48">
           <div className={cn("text-sm font-medium", excluded && "text-neutral-muted")}>{c.name}</div>
           <p className={cn("text-sm", excluded ? "text-neutral-subtle" : "text-neutral-muted")}>{c.reason}</p>
-          {suggestFor && <p className="mt-1 text-xs text-neutral-subtle">Applied as {home.role}</p>}
+          {suggestFor && <p className="mt-1 text-xs text-neutral-subtle">Applied as {home.role} · {zone.zone}{targetZone && targetZone.id !== zone.id ? ` (${zone.area})` : ""}</p>}
           {c.overriddenFrom && <p className="mt-1 text-xs text-warning">AI exclusion overridden{c.overriddenFrom !== home.role ? ` · applied as ${c.overriddenFrom}` : ""}</p>}
           <p className="mt-1 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
         </div>
@@ -156,7 +160,7 @@ function CandidateRow({ c, zone, home, canPlace, suggestFor, onPlaceAs, onPass, 
         </div>
       </div>
       {placing && (
-        <PlacePanel c={c} zone={zone} home={home} initialTarget={suggestFor ? suggestFor.id : canPlace ? home.id : undefined} onCancel={() => setPlacing(false)} onConfirm={(roleId) => { setPlacing(false); onPlaceAs(roleId); }} />
+        <PlacePanel c={c} zone={zone} targetZone={targetZone} home={home} initialTarget={suggestFor ? suggestFor.id : canPlace ? home.id : undefined} onCancel={() => setPlacing(false)} onConfirm={(roleId) => { setPlacing(false); onPlaceAs(roleId); }} />
       )}
       {passing && (
         <ReasonPrompt className="mt-3 pl-14" placeholder="Reason for rejecting (short reason)" confirmLabel="Confirm reject" onConfirm={(r) => onPass?.(r)} onCancel={() => setPassing(false)} />
@@ -168,12 +172,17 @@ function CandidateRow({ c, zone, home, canPlace, suggestFor, onPlaceAs, onPass, 
   );
 }
 
-/** Roles someone can be placed into: their own (if it has room) plus any open, unconfirmed role in the same zone. */
-function placeOptions(zone: ZoneGroup, _home: RoleGroup) {
-  return zone.roles.filter((r) => canPlaceInto(r));
+type PlaceOption = { role: RoleGroup; zone: ZoneGroup };
+
+/** Roles with room in the candidate's own zone, plus (for suggestions) the zone of the short role. */
+function placeOptions(zone: ZoneGroup, targetZone?: ZoneGroup): PlaceOption[] {
+  const zones = targetZone && targetZone.id !== zone.id ? [targetZone, zone] : [zone];
+  return zones.flatMap((z) => z.roles.filter(canPlaceInto).map((role) => ({ role, zone: z })));
 }
 
-function RoleSelect({ zone, home, value, onChange, label }: { zone: ZoneGroup; home: RoleGroup; value: string; onChange: (v: string) => void; label: string }) {
+const optionLabel = (o: PlaceOption, own: ZoneGroup) => (o.zone.id === own.id ? o.role.role : `${o.role.role} · ${o.zone.zone}`);
+
+function RoleSelect({ options, own, home, value, onChange, label }: { options: PlaceOption[]; own: ZoneGroup; home: RoleGroup; value: string; onChange: (v: string) => void; label: string }) {
   return (
     <select
       aria-label={label}
@@ -181,26 +190,31 @@ function RoleSelect({ zone, home, value, onChange, label }: { zone: ZoneGroup; h
       onChange={(e) => onChange(e.target.value)}
       className={cn("h-8 rounded-lg border bg-background px-2 text-sm outline-none focus:border-primary", value !== home.id ? "border-warning text-warning" : "border-border text-foreground")}
     >
-      {placeOptions(zone, home).map((r) => <option key={r.id} value={r.id}>{r.role}{r.id === home.id ? " (applied)" : ""}</option>)}
+      {options.map((o) => <option key={o.role.id} value={o.role.id}>{optionLabel(o, own)}{o.role.id === home.id ? " (applied)" : ""}</option>)}
     </select>
   );
 }
 
-/** The single reviewed Place step: choose the role (defaults to what they applied for), then confirm. */
-function PlacePanel({ c, zone, home, initialTarget, onConfirm, onCancel }: { c: Candidate; zone: ZoneGroup; home: RoleGroup; initialTarget?: string | undefined; onConfirm: (roleId: string) => void; onCancel: () => void }) {
-  const opts = placeOptions(zone, home);
-  const [target, setTarget] = useState(initialTarget && opts.some((r) => r.id === initialTarget) ? initialTarget : opts[0]?.id ?? home.id);
-  const t = zone.roles.find((r) => r.id === target);
+/** The single reviewed Place step: choose the role (and zone, for suggestions), then confirm. */
+function PlacePanel({ c, zone, targetZone, home, initialTarget, onConfirm, onCancel }: { c: Candidate; zone: ZoneGroup; targetZone?: ZoneGroup | undefined; home: RoleGroup; initialTarget?: string | undefined; onConfirm: (roleId: string) => void; onCancel: () => void }) {
+  const opts = placeOptions(zone, targetZone);
+  const [target, setTarget] = useState(initialTarget && opts.some((o) => o.role.id === initialTarget) ? initialTarget : opts[0]?.role.id ?? home.id);
+  const t = opts.find((o) => o.role.id === target);
+  const crossZone = t && t.zone.id !== zone.id;
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2.5 text-sm">
       <span>Place {c.name.split(" ")[0]} as</span>
-      <RoleSelect zone={zone} home={home} value={target} onChange={setTarget} label={`Role for ${c.name}`} />
+      <RoleSelect options={opts} own={zone} home={home} value={target} onChange={setTarget} label={`Role for ${c.name}`} />
       {target !== home.id && t && (
-        <span className="basis-full text-xs text-warning">Role override: fills a {t.role} slot. {home.role} keeps its open spot.</span>
+        <span className="basis-full text-xs text-warning">
+          {crossZone
+            ? `Zone move: fills a ${t.role.role} slot in ${t.zone.zone} · ${t.zone.area}. ${home.role} in ${zone.zone} keeps its open spot.`
+            : `Role override: fills a ${t.role.role} slot. ${home.role} keeps its open spot.`}
+        </span>
       )}
       <div className="ml-auto flex items-center gap-2">
         <button type="button" onClick={() => onConfirm(target)} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
-          {`Place as ${t?.role ?? home.role}`}
+          {`Place as ${t ? optionLabel(t, zone) : home.role}`}
         </button>
         <button type="button" onClick={onCancel} className="px-2 text-sm text-neutral-muted hover:text-foreground">Cancel</button>
       </div>

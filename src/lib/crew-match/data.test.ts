@@ -129,10 +129,14 @@ describe("role override placement", () => {
     expect(_pa(full, "c1", "z3-vip:Host", new Date()).moved).toHaveLength(0);
     expect(_pa(_G, "c3", "z3-vip:Host", new Date()).moved).toHaveLength(0);
   });
-  it("short roles suggest same-zone Ready/Review candidates only", () => {
-    const vip = _G[2]!;
-    expect(_short(vip.roles[1]!)).toBe(true);
-    expect(_sg(vip, "z3-vip:Host").map((s) => s.candidate.id)).toEqual(["c1", "c2"]);
+  it("cross-zone placement fills the target zone's slot, not the original zone's", () => {
+    const r = _pa(_G, "c4", "z2-logistics:Guard", new Date());
+    const guard = r.groups.find((g) => g.id === "z2-logistics")!.roles.find((x) => x.role === "Guard")!;
+    const usher = r.groups.find((g) => g.id === "z1-main")!.roles.find((x) => x.role === "Usher")!;
+    expect(guard.filled).toBe(1);
+    expect(usher.filled).toBe(0);
+    expect(usher.candidates.some((c) => c.id === "c4")).toBe(false);
+    expect(r.moved[0]).toMatchObject({ zone: "Zone 2", role: "Guard", appliedRole: "Usher" });
   });
 });
 
@@ -146,26 +150,10 @@ describe("Place All Ready reviewed per candidate", () => {
   });
 });
 
-describe("Zone 5 suggestions", () => {
-  it("Cleaner and Host can suggest scored Usher applicants", () => {
-    const food = _G.find((g) => g.id === "z5-food")!;
-    for (const id of ["z5-food:Cleaner", "z5-food:Host"]) {
-      expect(_short(food.roles.find((r) => r.id === id)!)).toBe(true);
-      const s = _sg(food, id);
-      expect(s.length).toBeGreaterThanOrEqual(2);
-      for (const x of s) expect(x.candidate.score).toBeGreaterThan(0);
-    }
-  });
-});
-
-describe("suggestions stay inside their zone", () => {
-  it("Zone 5 Cleaner and Host only suggest Zone 5 candidates", async () => {
-    const { MOCK_GROUPS, suggestionsFor } = await import("./data");
-    const z5 = MOCK_GROUPS.find((g) => g.id === "z5-food")!;
-    for (const roleId of ["z5-food:Cleaner", "z5-food:Host"]) {
-      const names = suggestionsFor(z5, roleId).map((s) => s.candidate.name);
-      expect(names).toEqual(["Yousef Al-Ghamdi", "Hessa Al-Anazi", "Majed Al-Subaie"]);
-      expect(suggestionsFor(z5, roleId).every((s) => s.from.id.startsWith("z5-food:"))).toBe(true);
-    }
+describe("suggestions search the whole event", () => {
+  it("Zone 2 Traffic suggests Ready/Review candidates from other zones", () => {
+    const ids = _sg(_G, "z2-logistics:Traffic").map((x) => x.candidate.id);
+    expect(ids).toEqual(expect.arrayContaining(["c1", "c2", "c4", "c9"]));
+    expect(ids).not.toContain("c3");
   });
 });
