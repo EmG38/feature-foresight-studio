@@ -136,7 +136,7 @@ function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggestFor, on
         <div className="min-w-0 flex-1 basis-48">
           <div className={cn("text-sm font-medium", excluded && "text-neutral-muted")}>{c.name}</div>
           <p className={cn("text-sm", excluded ? "text-neutral-subtle" : "text-neutral-muted")}>{c.reason}</p>
-          {suggestFor && <p className="mt-1 text-xs text-neutral-subtle">Applied as {home.role} · {zone.zone}{targetZone && targetZone.id !== zone.id ? ` (${zone.area})` : ""}</p>}
+          {suggestFor && <p className="mt-1 text-xs text-neutral-subtle">Applied as {c.overriddenFrom ?? home.role}</p>}
           {c.overriddenFrom && <p className="mt-1 text-xs text-warning">AI exclusion overridden{c.overriddenFrom !== home.role ? ` · applied as ${c.overriddenFrom}` : ""}</p>}
           <p className="mt-1 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
         </div>
@@ -191,7 +191,7 @@ function RoleSelect({ options, own, home, value, onChange, label }: { options: P
       onChange={(e) => onChange(e.target.value)}
       className={cn("h-8 rounded-lg border bg-background px-2 text-sm outline-none focus:border-primary", value !== home.id ? "border-warning text-warning" : "border-border text-foreground")}
     >
-      {options.map((o) => <option key={o.role.id} value={o.role.id}>{optionLabel(o, own)}{o.role.id === home.id ? " (applied)" : ""}</option>)}
+      {options.map((o) => <option key={o.role.id} value={o.role.id}>{optionLabel(o, own)}{o.role.role === home.role ? " (applied role)" : ""}</option>)}
     </select>
   );
 }
@@ -201,18 +201,10 @@ function PlacePanel({ all, c, zone, targetZone, home, initialTarget, onConfirm, 
   const opts = placeOptions(all, zone, targetZone);
   const [target, setTarget] = useState(initialTarget && opts.some((o) => o.role.id === initialTarget) ? initialTarget : opts[0]?.role.id ?? home.id);
   const t = opts.find((o) => o.role.id === target);
-  const crossZone = t && t.zone.id !== zone.id;
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2.5 text-sm">
       <span>Place {c.name.split(" ")[0]} as</span>
       <RoleSelect options={opts} own={zone} home={home} value={target} onChange={setTarget} label={`Role for ${c.name}`} />
-      {target !== home.id && t && (
-        <span className="basis-full text-xs text-warning">
-          {crossZone
-            ? `Zone move: fills a ${t.role.role} slot in ${t.zone.zone} · ${t.zone.area}. ${home.role} in ${zone.zone} keeps its open spot.`
-            : `Role override: fills a ${t.role.role} slot. ${home.role} keeps its open spot.`}
-        </span>
-      )}
       <div className="ml-auto flex items-center gap-2">
         <button type="button" onClick={() => onConfirm(target)} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
           {`Place as ${t ? optionLabel(t, zone) : home.role}`}
@@ -239,7 +231,7 @@ function BulkReview({ all, zone, home, ids, onConfirm, onCancel }: { all: ZoneGr
             <button type="button" aria-expanded={open === c.id} onClick={() => setOpen((v) => (v === c.id ? null : c.id))} className="flex w-full flex-wrap items-center gap-3 px-3 py-2 text-left hover:bg-muted/50">
               <span className="font-medium">{c.name}</span>
               <TierChip c={c} />
-              <span className="ml-auto text-xs text-neutral-subtle">Applied as {home.role}</span>
+              <span className="ml-auto text-xs text-neutral-subtle">Applied as {c.overriddenFrom ?? home.role}</span>
             </button>
             {open === c.id && (
               <div className="px-3 pb-3">

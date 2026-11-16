@@ -1,4 +1,5 @@
 # Zones layout
+- [x] Remove applicant zone-ownership wording from suggestions, placement and exclusion review; preserve event-wide slot selection.
 - [x] Replace card grid with zone accordion, supervisor and staffing panels, and map placeholder.
 - [x] Share live open counts and retain zone-filtered Queue navigation, including zones with no candidates.
 - [x] Add default most-open expansion and zone/applicant controls.
