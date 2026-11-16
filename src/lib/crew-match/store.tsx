@@ -23,7 +23,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
   const take = (ids: string[], decrement: boolean): MovedEntry[] => {
     const now = new Date();
     const out: MovedEntry[] = [];
-    for (const g of groups) for (const c of g.candidates) if (ids.includes(c.id)) out.push({ candidate: c, zone: g.zone, role: g.role, date: now });
+    for (const g of groups) for (const c of g.candidates) if (ids.includes(c.id)) out.push({ candidate: c, zone: g.zone, role: g.role, shift: g.shift, date: now });
     setGroups((gs) =>
       gs.map((g) => {
         const n = g.candidates.filter((c) => ids.includes(c.id)).length;

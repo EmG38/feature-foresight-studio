@@ -2,7 +2,10 @@ export type Tier = "ready" | "review" | "excluded";
 
 export interface Candidate {
   id: string;
+  /** Display staff ID, e.g. "#114135". */
+  staffId: string;
   name: string;
+  nationality: string;
   tier: Tier;
   score?: number;
   reason: string;
@@ -15,6 +18,7 @@ export interface ZoneGroup {
   openSlots: number;
   /** Total slots for the zone; filled = totalSlots - openSlots. */
   totalSlots: number;
+  shift: string;
   candidates: Candidate[];
 }
 
@@ -23,6 +27,7 @@ export interface MovedEntry {
   candidate: Candidate;
   zone: string;
   role: string;
+  shift: string;
   date: Date;
   reason?: string;
 }
@@ -34,12 +39,13 @@ export const MOCK_GROUPS: ZoneGroup[] = [
     role: "Main Entrance",
     openSlots: 5,
     totalSlots: 5,
+    shift: "Day · 14:00–22:00",
     candidates: [
-      { id: "c4", name: "Faisal Al-Qahtani", tier: "ready", score: 93, reason: "94% attendance, 15 prior entrance shifts, crowd-control cert valid until Aug 2027" },
-      { id: "c5", name: "Reem Al-Dosari", tier: "ready", score: 90, reason: "Consistent on-time record, 7 main-entrance shifts this year, lives 4 km from venue" },
-      { id: "c6", name: "Omar Al-Zahrani", tier: "ready", score: 88, reason: "Rated 4.8 by last three supervisors, ticket-scanner trained, available full event" },
-      { id: "c7", name: "Lama Al-Otaibi", tier: "review", score: 68, reason: "Good ratings but two late arrivals last month, availability ends one day early" },
-      { id: "c8", name: "Khalid Al-Mutairi", tier: "excluded", reason: "Already placed at another event on overlapping dates" },
+      { id: "c4", staffId: "#114135", nationality: "Saudi Arabia", name: "Faisal Al-Qahtani", tier: "ready", score: 93, reason: "94% attendance, 15 prior entrance shifts, crowd-control cert valid until Aug 2027" },
+      { id: "c5", staffId: "#114142", nationality: "Saudi Arabia", name: "Reem Al-Dosari", tier: "ready", score: 90, reason: "Consistent on-time record, 7 main-entrance shifts this year, lives 4 km from venue" },
+      { id: "c6", staffId: "#114158", nationality: "Saudi Arabia", name: "Omar Al-Zahrani", tier: "ready", score: 88, reason: "Rated 4.8 by last three supervisors, ticket-scanner trained, available full event" },
+      { id: "c7", staffId: "#114163", nationality: "Saudi Arabia", name: "Lama Al-Otaibi", tier: "review", score: 68, reason: "Good ratings but two late arrivals last month, availability ends one day early" },
+      { id: "c8", staffId: "#114171", nationality: "Saudi Arabia", name: "Khalid Al-Mutairi", tier: "excluded", reason: "Already placed at another event on overlapping dates" },
     ],
   },
   {
@@ -48,10 +54,11 @@ export const MOCK_GROUPS: ZoneGroup[] = [
     role: "VIP Gate",
     openSlots: 2,
     totalSlots: 2,
+    shift: "Evening · 18:00–02:00",
     candidates: [
-      { id: "c1", name: "Ahmed Al-Saud", tier: "ready", score: 96, reason: "96% attendance over 12 months, 9 prior VIP gate shifts, protocol cert valid until Mar 2027" },
-      { id: "c2", name: "Noura Al-Shammari", tier: "review", score: 74, reason: "Strong discipline (92%), no prior VIP-gate experience, nearest zone match by distance" },
-      { id: "c3", name: "Turki Al-Harbi", tier: "excluded", reason: "Protocol certificate expired 14 days ago" },
+      { id: "c1", staffId: "#114102", nationality: "Saudi Arabia", name: "Ahmed Al-Saud", tier: "ready", score: 96, reason: "96% attendance over 12 months, 9 prior VIP gate shifts, protocol cert valid until Mar 2027" },
+      { id: "c2", staffId: "#114117", nationality: "Saudi Arabia", name: "Noura Al-Shammari", tier: "review", score: 74, reason: "Strong discipline (92%), no prior VIP-gate experience, nearest zone match by distance" },
+      { id: "c3", staffId: "#114126", nationality: "Saudi Arabia", name: "Turki Al-Harbi", tier: "excluded", reason: "Protocol certificate expired 14 days ago" },
     ],
   },
 ];

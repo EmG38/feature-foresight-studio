@@ -13,6 +13,8 @@ describe("crew match ordering", () => {
 const placedNoura = (): MovedEntry => ({
   candidate: {
     id: "c2",
+    staffId: "#114117",
+    nationality: "Saudi Arabia",
     name: "Noura Al-Shammari",
     tier: "review",
     score: 74,
@@ -20,6 +22,7 @@ const placedNoura = (): MovedEntry => ({
   },
   zone: "Zone 3",
   role: "VIP Gate",
+  shift: "Evening · 18:00–02:00",
   date: new Date("2026-11-16T09:00:00Z"),
 });
 

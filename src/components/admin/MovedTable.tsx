@@ -1,9 +1,8 @@
 import { useState } from "react";
+import { Search, SlidersHorizontal } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
 import { initials, type MovedEntry } from "@/lib/crew-match/data";
-
-const fmt = (d: Date) =>
-  d.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 interface Props {
   entries: MovedEntry[];
@@ -12,77 +11,116 @@ interface Props {
   onRemove?: (id: string, reason: string) => void;
 }
 
+const LAST_COL: Record<Props["kind"], string> = { placed: "Check-in", rejected: "Rejection Reason", removed: "Removal Reason" };
+const COLS = 8;
+
 export function MovedTable({ entries, kind, empty, onRemove }: Props) {
-  if (entries.length === 0) {
-    return (
-      <div className="flex h-60 items-center justify-center rounded-card border border-border text-sm text-neutral-subtle">
-        {empty}
-      </div>
-    );
-  }
+  const [q, setQ] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const needle = q.trim().toLowerCase();
+  const rows = needle
+    ? entries.filter((e) => [e.candidate.name, e.candidate.staffId, e.candidate.nationality, e.zone, e.role].some((v) => v.toLowerCase().includes(needle)))
+    : entries;
+  const allChecked = rows.length > 0 && rows.every((e) => selected.has(e.candidate.id));
+  const toggle = (id: string) => setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const toggleAll = () => setSelected(allChecked ? new Set() : new Set(rows.map((e) => e.candidate.id)));
+
   return (
-    <div className="overflow-hidden rounded-card border border-border bg-card">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b border-border text-xs font-medium uppercase tracking-wide text-neutral-muted">
-          <tr>
-            <th className="px-5 py-3 font-medium">Name</th>
-            <th className="px-5 py-3 font-medium">Zone / Role</th>
-            <th className="px-5 py-3 font-medium">Status</th>
-            <th className="px-5 py-3 font-medium">Date</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">
-          {entries.map((e) => (
-            <MovedRow key={e.candidate.id} e={e} kind={kind} onRemove={onRemove} />
-          ))}
-        </tbody>
-      </table>
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-4">
+        <label className="relative w-full max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-subtle" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search by name or ID"
+            aria-label="Search"
+            className="w-full rounded-lg border border-border bg-background py-2 pl-9 pr-3 text-sm outline-none placeholder:text-neutral-subtle focus:border-primary"
+          />
+        </label>
+        <button type="button" className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
+          <SlidersHorizontal className="h-4 w-4" />
+          Filter
+        </button>
+      </div>
+      <div className="overflow-x-auto rounded-card border border-border bg-card">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-border text-xs text-neutral-muted">
+            <tr>
+              <th className="w-10 px-4 py-3">
+                <input type="checkbox" aria-label="Select all" checked={allChecked} onChange={toggleAll} className="h-4 w-4 accent-primary" />
+              </th>
+              {["ID", "Staff/Applicant", "Nationality", "Zone", "Role", "Shift", LAST_COL[kind]].map((h) => (
+                <th key={h} className="whitespace-nowrap px-4 py-3 font-medium">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={COLS} className="h-48 text-center text-sm text-neutral-subtle">
+                  {entries.length === 0 ? empty : "No matches"}
+                </td>
+              </tr>
+            ) : (
+              rows.map((e) => (
+                <MovedRow key={e.candidate.id} e={e} kind={kind} onRemove={onRemove} checked={selected.has(e.candidate.id)} onToggle={() => toggle(e.candidate.id)} />
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
-function MovedRow({ e, kind, onRemove }: { e: MovedEntry; kind: Props["kind"]; onRemove?: Props["onRemove"] }) {
+function MovedRow({ e, kind, onRemove, checked, onToggle }: { e: MovedEntry; kind: Props["kind"]; onRemove?: Props["onRemove"]; checked: boolean; onToggle: () => void }) {
   const [removing, setRemoving] = useState(false);
+  const checkedIn = false; // placed staff default to Not Checked-in until check-in exists
   return (
     <>
-      <tr>
-        <td className="px-5 py-3.5">
+      <tr className={cn(checked && "bg-primary-subtle")}>
+        <td className="px-4 py-3">
+          <input type="checkbox" aria-label={`Select ${e.candidate.name}`} checked={checked} onChange={onToggle} className="h-4 w-4 accent-primary" />
+        </td>
+        <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">{e.candidate.staffId}</td>
+        <td className="px-4 py-3">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-primary-subtle text-xs font-semibold text-primary">
               {initials(e.candidate.name)}
             </div>
-            <div className="min-w-0">
-              <div className="font-medium">{e.candidate.name}</div>
-              {e.reason && <p className="text-neutral-muted">{e.reason}</p>}
-            </div>
+            <span className="whitespace-nowrap font-medium">{e.candidate.name}</span>
           </div>
         </td>
-        <td className="px-5 py-3.5 text-neutral-muted">{e.zone} · {e.role}</td>
-        <td className="px-5 py-3.5">
-          <div className="flex items-center gap-2">
-            {kind === "placed" ? (
-              <span className="rounded-pill bg-success-subtle px-2.5 py-1 text-xs font-medium text-success-hover">Placed</span>
-            ) : (
-              <span className="rounded-pill border border-border px-2.5 py-1 text-xs font-medium text-neutral-muted">
-                {kind === "rejected" ? "Rejected" : "Removed"}
+        <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">{e.candidate.nationality}</td>
+        <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">{e.zone}</td>
+        <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">{e.role}</td>
+        <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">{e.shift}</td>
+        <td className="px-4 py-3">
+          {kind === "placed" ? (
+            <div className="flex items-center justify-between gap-3">
+              <span className="inline-flex items-center gap-2 whitespace-nowrap text-sm">
+                <span className={cn("h-2 w-2 rounded-pill", checkedIn ? "bg-success" : "bg-neutral-subtle")} />
+                <span className={checkedIn ? "text-success-hover" : "text-neutral-muted"}>{checkedIn ? "Checked-in" : "Not Checked-in"}</span>
               </span>
-            )}
-            {kind === "placed" && onRemove && !removing && (
-              <button
-                type="button"
-                onClick={() => setRemoving(true)}
-                className="rounded-lg border border-border px-3 py-1 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground"
-              >
-                Remove
-              </button>
-            )}
-          </div>
+              {onRemove && !removing && (
+                <button
+                  type="button"
+                  onClick={() => setRemoving(true)}
+                  className="rounded-lg border border-border px-3 py-1 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          ) : (
+            <span className="text-neutral-muted">{e.reason}</span>
+          )}
         </td>
-        <td className="whitespace-nowrap px-5 py-3.5 text-neutral-muted">{fmt(e.date)}</td>
       </tr>
       {removing && (
         <tr>
-          <td colSpan={4} className="px-5 pb-4">
+          <td colSpan={COLS} className="px-4 pb-4">
             <ReasonPrompt
               placeholder="Why are you removing them? (short reason)"
               confirmLabel="Confirm remove"
