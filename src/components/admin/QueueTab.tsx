@@ -77,7 +77,7 @@ function RoleSection({ g, r, onPlace, onPass, onOverride, onPlaceAs }: { g: Zone
         </div>
       </div>
       {reviewing && ready.length > 0 && (
-        <BulkReview zone={g} home={r} ids={ready} onCancel={() => setReviewing(false)} onConfirm={(picks) => { setReviewing(false); onPlaceAs(picks); }} />
+        <BulkReview zone={g} home={r} ids={ready} onCancel={() => setReviewing(false)} onConfirm={(picks) => onPlaceAs(picks)} />
       )}
       {r.candidates.length === 0 && !short ? (
         <p className="px-5 py-3 text-sm text-neutral-subtle">No one waiting for this role</p>
@@ -91,12 +91,11 @@ function RoleSection({ g, r, onPlace, onPass, onOverride, onPlaceAs }: { g: Zone
       {short && (
         <div className="px-5 py-3 text-sm">
           <span className="text-neutral-subtle">No more candidates for this role</span>
-          {suggestions.length > 0 ? (
-            <button type="button" onClick={() => setSuggesting((v) => !v)} className="ml-2 font-medium text-primary hover:underline">
-              {suggesting ? "Hide suggestions" : "Suggest from other roles"}
-            </button>
-          ) : (
-            <span className="ml-2 text-neutral-subtle">· none available in this zone</span>
+          <button type="button" onClick={() => setSuggesting((v) => !v)} aria-expanded={suggesting} className="ml-2 font-medium text-primary hover:underline">
+            {suggesting ? "Hide suggestions" : "Suggest from other roles"}
+          </button>
+          {suggesting && suggestions.length === 0 && (
+            <p className="mt-2 text-xs text-neutral-subtle">No candidates in other roles of {g.zone} · {g.area} right now.</p>
           )}
           {suggesting && suggestions.length > 0 && (
             <ul className="-mx-5 mt-3 divide-y divide-border border-y border-border">
@@ -201,7 +200,7 @@ function PlacePanel({ c, zone, home, initialTarget, onConfirm, onCancel }: { c: 
       )}
       <div className="ml-auto flex items-center gap-2">
         <button type="button" onClick={() => onConfirm(target)} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
-          {target === home.id ? "Confirm place" : `Confirm as ${t?.role}`}
+          {`Place as ${t?.role ?? home.role}`}
         </button>
         <button type="button" onClick={onCancel} className="px-2 text-sm text-neutral-muted hover:text-foreground">Cancel</button>
       </div>
@@ -209,28 +208,32 @@ function PlacePanel({ c, zone, home, initialTarget, onConfirm, onCancel }: { c: 
   );
 }
 
-/** Place All Ready, opened per candidate: each Ready person gets their own role dropdown before one confirm. */
+/** Review each: every Ready person is a clickable row; clicking opens their own Place panel. */
 function BulkReview({ zone, home, ids, onConfirm, onCancel }: { zone: ZoneGroup; home: RoleGroup; ids: string[]; onConfirm: (picks: { id: string; roleId: string }[]) => void; onCancel: () => void }) {
   const people = ids.map((id) => home.candidates.find((c) => c.id === id)!).filter(Boolean);
-  const [roles, setRoles] = useState<Record<string, string>>(() => Object.fromEntries(people.map((c) => [c.id, home.id])));
+  const [open, setOpen] = useState<string | null>(null);
   return (
     <div className="border-b border-border px-5 py-3">
-      <p className="mb-2 text-xs text-neutral-muted">Check each person's role, then place them together. Changing a role uses that role's slot instead.</p>
+      <div className="mb-2 flex items-center gap-2">
+        <p className="text-xs text-neutral-muted">Click a person to review their role and place them.</p>
+        <button type="button" onClick={onCancel} className="ml-auto px-2 text-sm text-neutral-muted hover:text-foreground">Close</button>
+      </div>
       <ul className="divide-y divide-border rounded-lg border border-border">
         {people.map((c) => (
-          <li key={c.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
-            <span className="font-medium">{c.name}</span>
-            <TierChip c={c} />
-            <span className="ml-auto"><RoleSelect zone={zone} home={home} value={roles[c.id]!} onChange={(v) => setRoles((m) => ({ ...m, [c.id]: v }))} label={`Role for ${c.name}`} /></span>
+          <li key={c.id} className="text-sm">
+            <button type="button" aria-expanded={open === c.id} onClick={() => setOpen((v) => (v === c.id ? null : c.id))} className="flex w-full flex-wrap items-center gap-3 px-3 py-2 text-left hover:bg-muted/50">
+              <span className="font-medium">{c.name}</span>
+              <TierChip c={c} />
+              <span className="ml-auto text-xs text-neutral-subtle">Applied as {home.role}</span>
+            </button>
+            {open === c.id && (
+              <div className="px-3 pb-3">
+                <PlacePanel c={c} zone={zone} home={home} initialTarget={home.id} onCancel={() => setOpen(null)} onConfirm={(roleId) => { setOpen(null); onConfirm([{ id: c.id, roleId }]); }} />
+              </div>
+            )}
           </li>
         ))}
       </ul>
-      <div className="mt-3 flex items-center justify-end gap-2">
-        <button type="button" onClick={onCancel} className="px-2 text-sm text-neutral-muted hover:text-foreground">Cancel</button>
-        <button type="button" onClick={() => onConfirm(people.map((c) => ({ id: c.id, roleId: roles[c.id]! })))} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
-          Confirm place ({people.length})
-        </button>
-      </div>
     </div>
   );
 }
