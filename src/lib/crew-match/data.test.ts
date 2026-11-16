@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MOCK_GROUPS, coverage, formatScoredAgo, removePlaced, sortByCoverage, type MovedEntry } from "./data";
+import { MOCK_GROUPS, canPass, coverage, formatScoredAgo, readyIds, removePlaced, sortByCoverage, type MovedEntry } from "./data";
 
 describe("scored-ago label", () => {
   it("reads as minutes for anything under an hour", () => {
@@ -108,5 +108,41 @@ describe("sortByOpenSlots", () => {
   it("reorders when open counts change", () => {
     const gs = MOCK_GROUPS.map((g) => (g.id === "z1-main" ? { ...g, openSlots: 1 } : g));
     expect(_sortOpen(gs)[0]!.id).toBe("z3-vip");
+  });
+});
+
+describe("passing a Ready candidate by hand", () => {
+  const tier = (id: string) => MOCK_GROUPS.flatMap((g) => g.candidates).find((c) => c.id === id)!;
+
+  it("lets the admin pass a Ready candidate individually", () => {
+    expect(tier("c1").tier).toBe("ready");
+    expect(canPass(tier("c1"))).toBe(true);
+  });
+
+  it("still lets Review candidates be passed", () => {
+    expect(canPass(tier("c2"))).toBe(true);
+  });
+
+  it("never offers a pass on an Excluded candidate", () => {
+    expect(canPass(tier("c3"))).toBe(false);
+  });
+});
+
+describe("bulk Place All Ready", () => {
+  const vip = () => MOCK_GROUPS.find((g) => g.id === "z3-vip")!;
+
+  it("covers exactly the Ready candidates in the group", () => {
+    expect(readyIds(vip())).toEqual(["c1"]);
+  });
+
+  it("drops a Ready candidate the admin passed, so the bulk total shrinks", () => {
+    const afterPass = { ...vip(), candidates: vip().candidates.filter((c) => c.id !== "c1") };
+    expect(readyIds(afterPass)).toEqual([]);
+    expect(readyIds(vip())).toHaveLength(1);
+  });
+
+  it("ignores Review and Excluded candidates", () => {
+    expect(readyIds(vip())).not.toContain("c2");
+    expect(readyIds(vip())).not.toContain("c3");
   });
 });

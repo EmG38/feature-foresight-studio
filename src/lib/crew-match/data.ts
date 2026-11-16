@@ -77,6 +77,23 @@ export function sortByCoverage(groups: ZoneGroup[]): ZoneGroup[] {
   return [...groups].sort((a, b) => coverage(a) - coverage(b) || b.openSlots - a.openSlots);
 }
 
+/**
+ * Whether the admin may pass this candidate individually. Ready rows get a Pass
+ * too, so the engine's verdict can be overridden by hand; Excluded rows stay
+ * action-less because they never entered scoring.
+ */
+export function canPass(c: Candidate): boolean {
+  return c.tier === "ready" || c.tier === "review";
+}
+
+/**
+ * Ids the group's "Place All Ready" bulk action touches: whoever is still Ready
+ * at the moment it is clicked, so an individual pass removes them from the bulk.
+ */
+export function readyIds(g: ZoneGroup): string[] {
+  return g.candidates.filter((c) => c.tier === "ready").map((c) => c.id);
+}
+
 export function initials(name: string): string {
   return name.split(/[\s-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
 }

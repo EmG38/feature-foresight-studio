@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Radar } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
-import { formatScoredAgo, initials, sortByCoverage, type Candidate, type ZoneGroup } from "@/lib/crew-match/data";
+import { canPass, formatScoredAgo, initials, readyIds, sortByCoverage, type Candidate, type ZoneGroup } from "@/lib/crew-match/data";
 
 interface Props {
   groups: ZoneGroup[];
@@ -22,7 +22,7 @@ export function QueueTab({ groups, onPlace, onPass }: Props) {
   return (
     <div className="flex flex-col gap-4">
       {visible.map((g) => {
-        const ready = g.candidates.filter((c) => c.tier === "ready");
+        const ready = readyIds(g);
         return (
           <section key={g.id} className="overflow-hidden rounded-card border border-border bg-card">
             <header className="flex items-center justify-between gap-4 border-b border-border px-5 py-3.5">
@@ -32,7 +32,7 @@ export function QueueTab({ groups, onPlace, onPass }: Props) {
               {ready.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => onPlace(ready.map((c) => c.id))}
+                  onClick={() => onPlace(ready)}
                   className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
                 >
                   Place All Ready ({ready.length})
@@ -73,14 +73,14 @@ function CandidateRow({ c, onPlace, onPass }: { c: Candidate; onPlace: () => voi
         <div className="flex shrink-0 items-center gap-2">
           <TierChip c={c} />
           {c.tier === "review" && !passing && (
-            <>
-              <button type="button" onClick={onPlace} className="rounded-lg border border-primary px-3 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary-subtle">
-                Place
-              </button>
-              <button type="button" onClick={() => setPassing(true)} className="rounded-lg border border-border px-3 py-1 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
-                Pass
-              </button>
-            </>
+            <button type="button" onClick={onPlace} className="rounded-lg border border-primary px-3 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary-subtle">
+              Place
+            </button>
+          )}
+          {canPass(c) && !passing && (
+            <button type="button" onClick={() => setPassing(true)} className="rounded-lg border border-border px-3 py-1 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
+              Pass
+            </button>
           )}
         </div>
       </div>
