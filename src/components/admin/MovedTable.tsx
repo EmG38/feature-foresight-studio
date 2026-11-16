@@ -79,7 +79,7 @@ export function MovedTable({ entries, kind, empty, onRemove, onOverride, groups 
   );
 }
 
-function MovedRow({ e, kind, onRemove, onOverride, groups, checked, onToggle }: { e: MovedEntry; kind: Props["kind"]; onRemove?: Props["onRemove"]; onOverride?: Props["onOverride"]; groups?: ZoneGroup[]; checked: boolean; onToggle: () => void }) {
+function MovedRow({ e, kind, onRemove, onOverride, groups, checked, onToggle }: { e: MovedEntry; kind: Props["kind"]; onRemove?: Props["onRemove"]; onOverride?: Props["onOverride"]; groups?: ZoneGroup[] | undefined; checked: boolean; onToggle: () => void }) {
   const [removing, setRemoving] = useState(false);
   const [overriding, setOverriding] = useState(false);
   const zoneGroup = groups?.find((g) => g.zone === e.zone);
