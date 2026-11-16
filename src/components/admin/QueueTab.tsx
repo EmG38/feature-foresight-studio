@@ -100,6 +100,7 @@ function RoleSection({ g, r, onPlace, onPass, onOverride, onPlaceAs }: { g: Zone
           )}
           {suggesting && suggestions.length > 0 && (
             <ul className="-mx-5 mt-3 divide-y divide-border border-y border-border">
+              <li className="bg-muted/50 px-5 py-2 text-xs text-neutral-muted">From other roles in {g.zone} · {g.area} only</li>
               {suggestions.map(({ candidate: c, from }) => (
                 <CandidateRow key={c.id} c={c} zone={g} home={from} canPlace={canPlaceInto(from)} suggestFor={r} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} />
               ))}

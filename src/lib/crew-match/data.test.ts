@@ -157,3 +157,15 @@ describe("Zone 5 suggestions", () => {
     }
   });
 });
+
+describe("suggestions stay inside their zone", () => {
+  it("Zone 5 Cleaner and Host only suggest Zone 5 candidates", async () => {
+    const { MOCK_GROUPS, suggestionsFor } = await import("./data");
+    const z5 = MOCK_GROUPS.find((g) => g.id === "z5-food")!;
+    for (const roleId of ["z5-food:Cleaner", "z5-food:Host"]) {
+      const names = suggestionsFor(z5, roleId).map((s) => s.candidate.name);
+      expect(names).toEqual(["Yousef Al-Ghamdi", "Hessa Al-Anazi", "Majed Al-Subaie"]);
+      expect(suggestionsFor(z5, roleId).every((s) => s.from.id.startsWith("z5-food:"))).toBe(true);
+    }
+  });
+});
