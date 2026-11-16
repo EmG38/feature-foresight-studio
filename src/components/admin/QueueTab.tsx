@@ -99,7 +99,7 @@ function RoleSection({ g, r, onPlace, onPass, onOverride, onConfirm, onPlaceAs }
       ) : r.candidates.length > 0 && (
         <ul className="divide-y divide-border">
           {r.candidates.map((c) => (
-            <CandidateRow key={c.id} c={c} zone={g} home={r} target={r.id} locked={r.confirmed} canPlace={canPlaceInto(r)} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} onOverride={(note) => onOverride(c.id, note)} />
+            <CandidateRow key={c.id} c={c} zone={g} home={r} locked={r.confirmed} canPlace={canPlaceInto(r)} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} onOverride={(note) => onOverride(c.id, note)} />
           ))}
         </ul>
       )}
