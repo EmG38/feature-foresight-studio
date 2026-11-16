@@ -16,6 +16,15 @@ export interface ZoneGroup {
   candidates: Candidate[];
 }
 
+/** Someone who has left the Queue: placed, rejected (never placed), or removed after placement. */
+export interface MovedEntry {
+  candidate: Candidate;
+  zone: string;
+  role: string;
+  date: Date;
+  reason?: string;
+}
+
 export const MOCK_GROUPS: ZoneGroup[] = [
   {
     id: "z1-main",
@@ -57,4 +66,25 @@ export function sortByCoverage(groups: ZoneGroup[]): ZoneGroup[] {
 
 export function initials(name: string): string {
   return name.split(/[\s-]+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
+}
+
+/**
+ * Take a placed person off the roster: they leave Placed and land in Removed with
+ * the reason typed at removal time (no-show, policy issue, ...). The reason shown
+ * under their name is that removal reason, never their original match reason.
+ * Rejected is for people who were never placed, so the two lists stay separate.
+ */
+export function removePlaced(
+  placed: MovedEntry[],
+  removed: MovedEntry[],
+  id: string,
+  reason: string,
+  now: Date,
+): { placed: MovedEntry[]; removed: MovedEntry[] } {
+  const target = placed.find((m) => m.candidate.id === id);
+  if (!target) return { placed, removed };
+  return {
+    placed: placed.filter((m) => m.candidate.id !== id),
+    removed: [{ ...target, reason, date: now }, ...removed],
+  };
 }

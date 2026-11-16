@@ -4,8 +4,8 @@ import { ChevronRight } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { cn } from "@/lib/utils";
 import { QueueTab } from "@/components/admin/QueueTab";
-import { MOCK_GROUPS, type ZoneGroup } from "@/lib/crew-match/data";
-import { MovedTable, type MovedEntry } from "@/components/admin/MovedTable";
+import { MOCK_GROUPS, removePlaced, type MovedEntry, type ZoneGroup } from "@/lib/crew-match/data";
+import { MovedTable } from "@/components/admin/MovedTable";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -31,7 +31,7 @@ function CrewMatchPage() {
   const queueCount = groups.reduce((n, g) => n + g.candidates.length, 0);
   const [placed, setPlaced] = useState<MovedEntry[]>([]);
   const [rejected, setRejected] = useState<MovedEntry[]>([]);
-  const [removed] = useState<MovedEntry[]>([]);
+  const [removed, setRemoved] = useState<MovedEntry[]>([]);
   const counts: Record<Tab, number> = { Queue: queueCount, Placed: placed.length, Rejected: rejected.length, Removed: removed.length };
 
   const take = (ids: string[], decrement: boolean): MovedEntry[] => {
@@ -48,6 +48,11 @@ function CrewMatchPage() {
   };
   const place = (ids: string[]) => { const moved = take(ids, true); setPlaced((p) => [...moved, ...p]); };
   const pass = (id: string, reason: string) => { const moved = take([id], false).map((m) => ({ ...m, reason })); setRejected((r) => [...moved, ...r]); };
+  const remove = (id: string, reason: string) => {
+    const next = removePlaced(placed, removed, id, reason, new Date());
+    setPlaced(next.placed);
+    setRemoved(next.removed);
+  };
 
   return (
     <AdminShell active="Applicants">
@@ -80,7 +85,7 @@ function CrewMatchPage() {
         </div>
         <div className="mt-6">
           {tab === "Queue" && <QueueTab groups={groups} onPlace={place} onPass={pass} />}
-          {tab === "Placed" && <MovedTable entries={placed} kind="placed" empty="No one placed yet" />}
+          {tab === "Placed" && <MovedTable entries={placed} kind="placed" empty="No one placed yet" onRemove={remove} />}
           {tab === "Rejected" && <MovedTable entries={rejected} kind="rejected" empty="No one rejected yet" />}
           {tab === "Removed" && <MovedTable entries={removed} kind="removed" empty="No one removed yet" />}
         </div>

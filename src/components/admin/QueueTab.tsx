@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
 import { initials, sortByCoverage, type Candidate, type ZoneGroup } from "@/lib/crew-match/data";
 
 interface Props {
@@ -51,7 +52,6 @@ export function QueueTab({ groups, onPlace, onPass }: Props) {
 
 function CandidateRow({ c, onPlace, onPass }: { c: Candidate; onPlace: () => void; onPass: (reason: string) => void }) {
   const [passing, setPassing] = useState(false);
-  const [reason, setReason] = useState("");
   const excluded = c.tier === "excluded";
   return (
     <li className={cn("px-5 py-3.5", excluded && "bg-muted")}>
@@ -83,27 +83,13 @@ function CandidateRow({ c, onPlace, onPass }: { c: Candidate; onPlace: () => voi
         </div>
       </div>
       {passing && (
-        <form
-          className="mt-3 flex items-center gap-2 pl-14"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (reason.trim()) onPass(reason.trim());
-          }}
-        >
-          <input
-            autoFocus
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Why are you passing? (short reason)"
-            className="h-9 flex-1 rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"
-          />
-          <button type="submit" disabled={!reason.trim()} className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-foreground disabled:text-neutral-subtle">
-            Confirm pass
-          </button>
-          <button type="button" onClick={() => { setPassing(false); setReason(""); }} className="px-2 text-sm text-neutral-muted hover:text-foreground">
-            Cancel
-          </button>
-        </form>
+        <ReasonPrompt
+          className="mt-3 pl-14"
+          placeholder="Why are you passing? (short reason)"
+          confirmLabel="Confirm pass"
+          onConfirm={(r) => onPass(r)}
+          onCancel={() => setPassing(false)}
+        />
       )}
     </li>
   );

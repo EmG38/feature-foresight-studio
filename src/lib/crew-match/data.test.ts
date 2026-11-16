@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MOCK_GROUPS, coverage, sortByCoverage } from "./data";
+import { MOCK_GROUPS, coverage, removePlaced, sortByCoverage, type MovedEntry } from "./data";
 
 describe("crew match ordering", () => {
   it("puts the worst-covered zone first", () => {
@@ -7,5 +7,59 @@ describe("crew match ordering", () => {
   });
   it("coverage is ready candidates over open slots", () => {
     expect(coverage(MOCK_GROUPS.find((g) => g.id === "z3-vip")!)).toBe(0.5);
+  });
+});
+
+const placedNoura = (): MovedEntry => ({
+  candidate: {
+    id: "c2",
+    name: "Noura Al-Shammari",
+    tier: "review",
+    score: 74,
+    reason: "Strong discipline (92%), no prior VIP-gate experience, nearest zone match by distance",
+  },
+  zone: "Zone 3",
+  role: "VIP Gate",
+  date: new Date("2026-11-16T09:00:00Z"),
+});
+
+describe("removing a placed person", () => {
+  it("moves them out of Placed and into Removed with the typed reason", () => {
+    const res = removePlaced([placedNoura()], [], "c2", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
+
+    expect(res.placed).toEqual([]);
+    expect(res.removed).toHaveLength(1);
+    expect(res.removed[0]!.candidate.id).toBe("c2");
+    expect(res.removed[0]!.reason).toBe("No-show on day 1");
+    expect(res.removed[0]!.date).toEqual(new Date("2026-11-16T10:30:00Z"));
+  });
+
+  it("keeps the zone and role from the placement", () => {
+    const res = removePlaced([placedNoura()], [], "c2", "Policy issue", new Date("2026-11-16T10:30:00Z"));
+
+    expect(res.removed[0]).toMatchObject({ zone: "Zone 3", role: "VIP Gate" });
+  });
+
+  it("shows the removal reason, not the original match reason", () => {
+    const res = removePlaced([placedNoura()], [], "c2", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
+
+    expect(res.removed[0]!.reason).toBe("No-show on day 1");
+    expect(res.removed[0]!.candidate.reason).toContain("no prior VIP-gate experience");
+  });
+
+  it("prepends the newest removal and leaves older ones below it", () => {
+    const earlier: MovedEntry = { ...placedNoura(), candidate: { ...placedNoura().candidate, id: "c7", name: "Lama Al-Otaibi" } };
+    const res = removePlaced([placedNoura()], [earlier], "c2", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
+
+    expect(res.removed.map((m) => m.candidate.id)).toEqual(["c2", "c7"]);
+  });
+
+  it("changes nothing when the person is not in Placed", () => {
+    const placed = [placedNoura()];
+    const removed: MovedEntry[] = [];
+    const res = removePlaced(placed, removed, "c8", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
+
+    expect(res.placed).toBe(placed);
+    expect(res.removed).toBe(removed);
   });
 });
