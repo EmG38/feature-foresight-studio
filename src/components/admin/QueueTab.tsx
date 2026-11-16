@@ -83,7 +83,7 @@ function RoleSection({ g, r, onPlace, onPass, onOverride, onPlaceAs }: { g: Zone
         <p className="px-5 py-3 text-sm text-neutral-subtle">No one waiting for this role</p>
       ) : r.candidates.length > 0 && (
         <ul className="divide-y divide-border">
-          {r.candidates.map((c) => (
+          {r.candidates.filter((c) => !(reviewing && ready.includes(c.id))).map((c) => (
             <CandidateRow key={c.id} c={c} zone={g} home={r} canPlace={canPlaceInto(r)} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} onOverride={(roleId) => onOverride(c.id, roleId)} />
           ))}
         </ul>
