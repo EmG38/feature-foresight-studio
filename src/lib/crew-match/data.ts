@@ -73,18 +73,24 @@ export function initials(name: string): string {
  * the reason typed at removal time (no-show, policy issue, ...). The reason shown
  * under their name is that removal reason, never their original match reason.
  * Rejected is for people who were never placed, so the two lists stay separate.
+ * The removal also reopens that zone's slot: the person isn't working the event,
+ * so the group's open count goes back up by one.
  */
 export function removePlaced(
   placed: MovedEntry[],
   removed: MovedEntry[],
+  groups: ZoneGroup[],
   id: string,
   reason: string,
   now: Date,
-): { placed: MovedEntry[]; removed: MovedEntry[] } {
+): { placed: MovedEntry[]; removed: MovedEntry[]; groups: ZoneGroup[] } {
   const target = placed.find((m) => m.candidate.id === id);
-  if (!target) return { placed, removed };
+  if (!target) return { placed, removed, groups };
   return {
     placed: placed.filter((m) => m.candidate.id !== id),
     removed: [{ ...target, reason, date: now }, ...removed],
+    groups: groups.map((g) =>
+      g.zone === target.zone && g.role === target.role ? { ...g, openSlots: g.openSlots + 1 } : g,
+    ),
   };
 }

@@ -49,9 +49,10 @@ function CrewMatchPage() {
   const place = (ids: string[]) => { const moved = take(ids, true); setPlaced((p) => [...moved, ...p]); };
   const pass = (id: string, reason: string) => { const moved = take([id], false).map((m) => ({ ...m, reason })); setRejected((r) => [...moved, ...r]); };
   const remove = (id: string, reason: string) => {
-    const next = removePlaced(placed, removed, id, reason, new Date());
+    const next = removePlaced(placed, removed, groups, id, reason, new Date());
     setPlaced(next.placed);
     setRemoved(next.removed);
+    setGroups(next.groups);
   };
 
   return (

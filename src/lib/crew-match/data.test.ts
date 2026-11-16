@@ -25,7 +25,7 @@ const placedNoura = (): MovedEntry => ({
 
 describe("removing a placed person", () => {
   it("moves them out of Placed and into Removed with the typed reason", () => {
-    const res = removePlaced([placedNoura()], [], "c2", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
+    const res = removePlaced([placedNoura()], [], MOCK_GROUPS, "c2", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
 
     expect(res.placed).toEqual([]);
     expect(res.removed).toHaveLength(1);
@@ -35,13 +35,13 @@ describe("removing a placed person", () => {
   });
 
   it("keeps the zone and role from the placement", () => {
-    const res = removePlaced([placedNoura()], [], "c2", "Policy issue", new Date("2026-11-16T10:30:00Z"));
+    const res = removePlaced([placedNoura()], [], MOCK_GROUPS, "c2", "Policy issue", new Date("2026-11-16T10:30:00Z"));
 
     expect(res.removed[0]).toMatchObject({ zone: "Zone 3", role: "VIP Gate" });
   });
 
   it("shows the removal reason, not the original match reason", () => {
-    const res = removePlaced([placedNoura()], [], "c2", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
+    const res = removePlaced([placedNoura()], [], MOCK_GROUPS, "c2", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
 
     expect(res.removed[0]!.reason).toBe("No-show on day 1");
     expect(res.removed[0]!.candidate.reason).toContain("no prior VIP-gate experience");
@@ -49,7 +49,7 @@ describe("removing a placed person", () => {
 
   it("prepends the newest removal and leaves older ones below it", () => {
     const earlier: MovedEntry = { ...placedNoura(), candidate: { ...placedNoura().candidate, id: "c7", name: "Lama Al-Otaibi" } };
-    const res = removePlaced([placedNoura()], [earlier], "c2", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
+    const res = removePlaced([placedNoura()], [earlier], MOCK_GROUPS, "c2", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
 
     expect(res.removed.map((m) => m.candidate.id)).toEqual(["c2", "c7"]);
   });
@@ -57,9 +57,23 @@ describe("removing a placed person", () => {
   it("changes nothing when the person is not in Placed", () => {
     const placed = [placedNoura()];
     const removed: MovedEntry[] = [];
-    const res = removePlaced(placed, removed, "c8", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
+    const res = removePlaced(placed, removed, MOCK_GROUPS, "c8", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
 
     expect(res.placed).toBe(placed);
     expect(res.removed).toBe(removed);
+  });
+});
+
+describe("removal reopens the slot", () => {
+  it("increments that zone's open count by one", () => {
+    const res = removePlaced([placedNoura()], [], MOCK_GROUPS, "c2", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
+
+    expect(res.groups.find((g) => g.id === "z3-vip")!.openSlots).toBe(3);
+  });
+
+  it("leaves other zones' open counts untouched", () => {
+    const res = removePlaced([placedNoura()], [], MOCK_GROUPS, "c2", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
+
+    expect(res.groups.find((g) => g.id === "z1-main")!.openSlots).toBe(5);
   });
 });
