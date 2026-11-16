@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { QueueTab } from "@/components/admin/QueueTab";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
+import { ZONES } from "@/lib/crew-match/zones";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -38,7 +39,8 @@ function CrewMatchPage() {
   const queueCount = groups.reduce((n, g) => n + g.candidates.length, 0);
   const counts: Record<Tab, number> = { Queue: queueCount, Placed: placed.length, Rejected: rejected.length, Removed: removed.length };
   const filterGroup = zone ? groups.find((g) => g.id === zone) : undefined;
-  const queueGroups = filterGroup ? [filterGroup] : groups;
+  const filterZone = zone ? ZONES.find((item) => item.id === zone) : undefined;
+  const queueGroups = zone ? groups.filter((group) => group.id === zone) : groups;
 
   return (
     <AdminShell active="Applicants">
@@ -92,14 +94,14 @@ function CrewMatchPage() {
             </button>
           ))}
         </div>
-        {tab === "Queue" && filterGroup && (
+        {tab === "Queue" && zone && (
           <div className="mt-4">
             <button
               type="button"
               onClick={() => navigate({ search: { zone: undefined } })}
               className="inline-flex items-center gap-1.5 rounded-pill border border-primary-soft bg-primary-subtle px-3 py-1 text-xs font-medium text-primary-hover hover:border-primary"
             >
-              Showing {filterGroup.zone} · {filterGroup.role}
+              Showing {filterGroup ? `${filterGroup.zone} · ${filterGroup.role}` : filterZone ? `${filterZone.name} · ${filterZone.type}` : "selected zone"}
               <span className="text-neutral-muted">· Clear filter</span>
               <X className="h-3.5 w-3.5" />
             </button>
