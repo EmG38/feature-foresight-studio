@@ -137,7 +137,9 @@ function MovedRow({ e, kind, onRemove, onOverride, checked, onToggle }: { e: Mov
       {overriding && onOverride && (
         <tr>
           <td colSpan={COLS} className="px-4 pb-4">
+            {/* Pinned to the visible width so the buttons stay on screen when the table scrolls sideways. */}
             <ReasonPrompt
+              className="sticky left-4 max-w-[calc(100vw-4rem)] flex-wrap md:max-w-none"
               placeholder="Why override this exclusion?"
               confirmLabel="Move to Review"
               onConfirm={(n) => { setOverriding(false); onOverride(e.candidate.id, n); }}
@@ -149,7 +151,9 @@ function MovedRow({ e, kind, onRemove, onOverride, checked, onToggle }: { e: Mov
       {removing && (
         <tr>
           <td colSpan={COLS} className="px-4 pb-4">
+            {/* Pinned to the visible width so the buttons stay on screen when the table scrolls sideways. */}
             <ReasonPrompt
+              className="sticky left-4 max-w-[calc(100vw-4rem)] flex-wrap md:max-w-none"
               placeholder="Why are you removing them? (short reason)"
               confirmLabel="Confirm remove"
               onConfirm={(r) => {
