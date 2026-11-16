@@ -1,17 +1,6 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { MOCK_GROUPS, removePlaced, type MovedEntry, type ZoneGroup } from "./data";
-
-interface CrewMatchState {
-  groups: ZoneGroup[];
-  placed: MovedEntry[];
-  rejected: MovedEntry[];
-  removed: MovedEntry[];
-  place: (ids: string[]) => void;
-  pass: (id: string, reason: string) => void;
-  remove: (id: string, reason: string) => void;
-}
-
-const Ctx = createContext<CrewMatchState | null>(null);
+import { CrewMatchContext } from "./context";
 
 /** Single in-memory source of truth shared by Crew Match and Zones (resets on reload). */
 export function CrewMatchProvider({ children }: { children: ReactNode }) {
@@ -41,11 +30,5 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setGroups(next.groups);
   };
 
-  return <Ctx.Provider value={{ groups, placed, rejected, removed, place, pass, remove }}>{children}</Ctx.Provider>;
-}
-
-export function useCrewMatch(): CrewMatchState {
-  const v = useContext(Ctx);
-  if (!v) throw new Error("useCrewMatch must be used inside CrewMatchProvider");
-  return v;
+  return <CrewMatchContext.Provider value={{ groups, placed, rejected, removed, place, pass, remove }}>{children}</CrewMatchContext.Provider>;
 }

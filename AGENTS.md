@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+<!-- AGENT-MEMORY:BEGIN -->
+- Keep Crew Match's context and consumer hook in a non-component module, separate from its refreshable provider; this preserves context identity during live updates. Mount the provider once above the root Outlet so Crew Match and Zones share in-memory state across navigation.
+<!-- AGENT-MEMORY:END -->

@@ -7,7 +7,7 @@ import { ChevronRight, Radar } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { cn } from "@/lib/utils";
 import { QueueTab } from "@/components/admin/QueueTab";
-import { useCrewMatch } from "@/lib/crew-match/store";
+import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
 
 export const Route = createFileRoute("/")({

@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
-import { useCrewMatch } from "@/lib/crew-match/store";
+import { useCrewMatch } from "@/lib/crew-match/context";
 import { sortByOpenSlots } from "@/lib/crew-match/data";
 
 export const Route = createFileRoute("/zones")({
