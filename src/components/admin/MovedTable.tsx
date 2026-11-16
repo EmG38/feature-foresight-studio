@@ -98,7 +98,10 @@ function MovedRow({ e, kind, onRemove, onOverride, checked, onToggle }: { e: Mov
         </td>
         <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">{e.candidate.nationality}</td>
         <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">{e.zone}</td>
-        <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">{e.role}</td>
+        <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">
+          {e.role}
+          {e.appliedRole && <div className="text-xs text-neutral-subtle">Applied as {e.appliedRole}</div>}
+        </td>
         <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">{e.shift}</td>
         <td className="px-4 py-3">
           {kind === "placed" ? (

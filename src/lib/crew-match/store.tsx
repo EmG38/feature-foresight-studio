@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { MOCK_GROUPS, MOCK_REJECTED, overrideExclusion, placeCandidates, rejectCandidate, removePlaced, toggleConfirm, type MovedEntry, type ZoneGroup } from "./data";
+import { MOCK_GROUPS, MOCK_REJECTED, overrideExclusion, placeAs as placeAsFn, placeCandidates, rejectCandidate, removePlaced, toggleConfirm, type MovedEntry, type ZoneGroup } from "./data";
 import { CrewMatchContext } from "./context";
 
 /** Single in-memory source of truth shared by Crew Match and Zones (resets on reload). */
@@ -17,7 +17,8 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
   };
   const confirm = (roleId: string) => setGroups((gs) => toggleConfirm(gs, roleId));
 
+  const placeAs = (id: string, roleId: string) => { const r = placeAsFn(groups, id, roleId, new Date()); setGroups(r.groups); setPlaced((p) => [...r.moved, ...p]); };
   const override = (id: string, note: string) => setGroups((gs) => overrideExclusion(gs, id, note));
 
-  return <CrewMatchContext.Provider value={{ groups, placed, rejected, removed, place, pass, remove, confirm, override }}>{children}</CrewMatchContext.Provider>;
+  return <CrewMatchContext.Provider value={{ groups, placed, rejected, removed, place, pass, remove, confirm, override, placeAs }}>{children}</CrewMatchContext.Provider>;
 }

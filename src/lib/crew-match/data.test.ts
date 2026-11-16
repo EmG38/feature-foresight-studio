@@ -122,3 +122,26 @@ describe("exclusion override & rejection sources", () => {
     expect(_rj(_G, "c7", "late", new Date()).moved[0]!.source).toBe("superAdmin");
   });
 });
+
+import { placeAs as _pa, suggestionsFor as _sg, isShortWithNoApplicants as _short } from "./data";
+describe("role override placement", () => {
+  it("placing as another role fills that role's slot, not the applied one", () => {
+    const r = _pa(_G, "c7", "z1-main:Cleaner", new Date());
+    const [usher, cleaner] = r.groups[0]!.roles;
+    expect(cleaner!.filled).toBe(1);
+    expect(usher!.filled).toBe(0);
+    expect(usher!.candidates.some((c) => c.id === "c7")).toBe(false);
+    expect(r.moved[0]).toMatchObject({ role: "Cleaner", appliedRole: "Usher" });
+  });
+  it("never places into a full or confirmed role, or an excluded candidate", () => {
+    expect(_pa(_G, "c2", "z3-vip:Host", new Date()).moved).toHaveLength(1);
+    const full = _pa(_G, "c2", "z3-vip:Host", new Date()).groups;
+    expect(_pa(full, "c1", "z3-vip:Host", new Date()).moved).toHaveLength(0);
+    expect(_pa(_G, "c3", "z3-vip:Host", new Date()).moved).toHaveLength(0);
+  });
+  it("short roles suggest same-zone Ready/Review candidates only", () => {
+    const vip = _G[2]!;
+    expect(_short(vip.roles[1]!)).toBe(true);
+    expect(_sg(vip, "z3-vip:Host").map((s) => s.candidate.id)).toEqual(["c1", "c2"]);
+  });
+});

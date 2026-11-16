@@ -56,6 +56,8 @@ export interface MovedEntry {
   date: Date;
   reason?: string;
   source?: RejectionSource;
+  /** Set when an admin placed them into a different role than they applied for. */
+  appliedRole?: Role;
 }
 
 const role = (zoneId: string, r: Role, quota: number, candidates: Candidate[] = [], filled = 0): RoleGroup => ({
@@ -189,6 +191,38 @@ export function placeCandidates(groups: ZoneGroup[], ids: string[], now: Date): 
   }));
   return { groups: next, moved };
 }
+
+/**
+ * Manually place one queued candidate into a chosen role in the SAME zone (role override).
+ * The target role's slot is used; the role they applied for is untouched. Never called automatically.
+ */
+export function placeAs(groups: ZoneGroup[], id: string, targetRoleId: string, now: Date): { groups: ZoneGroup[]; moved: MovedEntry[] } {
+  const g = groups.find((z) => z.roles.some((r) => r.candidates.some((c) => c.id === id)));
+  const source = g?.roles.find((r) => r.candidates.some((c) => c.id === id));
+  const target = g?.roles.find((r) => r.id === targetRoleId);
+  const c = source?.candidates.find((x) => x.id === id);
+  if (!g || !source || !target || !c || c.tier === "excluded" || source.confirmed || !canPlaceInto(target)) return { groups, moved: [] };
+  if (source.id === target.id) return placeCandidates(groups, [id], now);
+  const moved: MovedEntry[] = [{ candidate: c, zone: g.zone, role: target.role, shift: g.shift, date: now, appliedRole: source.role }];
+  return {
+    moved,
+    groups: groups.map((z) => z !== g ? z : {
+      ...z,
+      roles: z.roles.map((r) =>
+        r.id === source.id ? { ...r, candidates: r.candidates.filter((x) => x.id !== id) }
+        : r.id === target.id ? { ...r, filled: r.filled + 1 } : r),
+    }),
+  };
+}
+
+/** Ready/Review candidates from OTHER roles in the same zone who could cover a short role. */
+export function suggestionsFor(g: ZoneGroup, roleId: string): { candidate: Candidate; from: RoleGroup }[] {
+  return g.roles.filter((r) => r.id !== roleId && !r.confirmed)
+    .flatMap((r) => r.candidates.filter(canPass).map((candidate) => ({ candidate, from: r })));
+}
+
+/** A role is short with nobody of its own left to review: open slots but no Ready/Review applicants. */
+export const isShortWithNoApplicants = (r: RoleGroup) => canPlaceInto(r) && !r.candidates.some(canPass);
 
 /** Reject a queued candidate (never placed); slot counts are untouched. Confirmed roles are locked. */
 export function rejectCandidate(groups: ZoneGroup[], id: string, reason: string, now: Date): { groups: ZoneGroup[]; moved: MovedEntry[] } {
