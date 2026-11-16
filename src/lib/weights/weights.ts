@@ -25,10 +25,10 @@ export function rebalance(w: Weights, id: FactorId, value: number): Weights {
   const raw = others.map((k) => (otherSum === 0 ? remaining / others.length : (w[k] / otherSum) * remaining));
   const floors = raw.map(Math.floor);
   let left = remaining - floors.reduce((a, b) => a + b, 0);
-  const order = raw.map((r, i) => [r - floors[i], i] as const).sort((a, b) => b[0] - a[0]);
-  for (const [, i] of order) { if (left <= 0) break; floors[i]++; left--; }
+  const order = raw.map((r, i) => [r - (floors[i] ?? 0), i] as const).sort((a, b) => b[0] - a[0]);
+  for (const [, i] of order) { if (left <= 0) break; floors[i] = (floors[i] ?? 0) + 1; left--; }
   const next = { ...w, [id]: v } as Weights;
-  others.forEach((k, i) => (next[k] = floors[i]));
+  others.forEach((k, i) => (next[k] = floors[i] ?? 0));
   return next;
 }
 
