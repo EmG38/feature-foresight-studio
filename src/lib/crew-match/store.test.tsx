@@ -9,12 +9,12 @@ describe("Crew Match shared context", () => {
   it("connects consumers to the provider and preserves decisions across rerenders", () => {
     const { result, rerender } = renderHook(() => useCrewMatch(), { wrapper: CrewMatchProvider });
 
-    expect(result.current.groups.find((group) => group.id === "z3-vip")?.openSlots).toBe(2);
+    expect(result.current.groups.find((group) => group.id === "z3-vip")?.roles[0]?.filled).toBe(0);
     act(() => result.current.place(["c1"]));
     rerender();
 
     expect(result.current.placed.map((entry) => entry.candidate.id)).toEqual(["c1"]);
-    expect(result.current.groups.find((group) => group.id === "z3-vip")?.openSlots).toBe(1);
-    expect(result.current.groups.flatMap((group) => group.candidates).some((candidate) => candidate.id === "c1")).toBe(false);
+    expect(result.current.groups.find((group) => group.id === "z3-vip")?.roles[0]?.filled).toBe(1);
+    expect(result.current.groups.flatMap((group) => group.roles.flatMap((r) => r.candidates)).some((candidate) => candidate.id === "c1")).toBe(false);
   });
 });

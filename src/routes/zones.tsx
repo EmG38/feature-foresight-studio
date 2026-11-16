@@ -6,6 +6,7 @@ import { useCrewMatch } from "@/lib/crew-match/context";
 import { ZONES, sortZones, zoneSummary, type ZoneDetails } from "@/lib/crew-match/zones";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
+import { FullBadge } from "@/components/admin/FullBadge";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/zones")({
@@ -54,7 +55,7 @@ function ZonesPage() {
               <AccordionItem key={zone.id} value={zone.id} className="last:border-b-0">
                 <AccordionTrigger className="gap-3 px-4 py-5 hover:no-underline sm:px-5">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-primary-soft bg-primary-subtle text-sm font-semibold text-primary">{zone.badge}</span>
-                  <span className="min-w-0 flex-1"><span className="block text-base font-medium">{zone.name}</span><span className="mt-0.5 block text-xs font-normal text-neutral-muted">{zone.type}</span></span>
+                  <span className="min-w-0 flex-1"><span className="flex items-center gap-2 text-base font-medium">{zone.name}{summary.full && <FullBadge />}</span><span className="mt-0.5 block text-xs font-normal text-neutral-muted">{zone.type}</span></span>
                   <span className="text-right text-xs font-normal text-neutral-muted sm:text-sm">Total Staff: <span className="font-semibold text-foreground">{summary.totalStaff}</span></span>
                 </AccordionTrigger>
                 <AccordionContent className="px-4 pb-5 sm:px-5">
@@ -72,6 +73,14 @@ function ZonesPage() {
                         <div><dt className="text-xs text-neutral-muted">Total Applicants</dt><dd className="mt-1 text-xl font-semibold">{summary.applicants.length}</dd></div>
                         <div><dt className="text-xs text-neutral-muted">Open Slots</dt><dd className="mt-1 text-xl font-semibold text-primary">{summary.openSlots}</dd></div>
                       </dl>
+                      <ul className="mt-4 grid gap-1.5">
+                        {summary.roles.map((r) => (
+                          <li key={r.id} className="flex items-center justify-between gap-3 text-sm">
+                            <span>{r.role}{r.confirmed && <span className="ml-2 text-xs text-success-hover">✓ Confirmed</span>}</span>
+                            <span className="text-neutral-muted">{Math.min(r.filled, r.quota)}/{r.quota} filled</span>
+                          </li>
+                        ))}
+                      </ul>
                       <div className="mt-4 flex flex-wrap gap-2"><span className="rounded-pill border border-border px-3 py-1 text-xs text-neutral-muted">Male · {summary.male}</span><span className="rounded-pill border border-border px-3 py-1 text-xs text-neutral-muted">Female · {summary.female}</span></div>
                       <div className="mt-5 flex flex-wrap gap-2">
                         <Button variant="outline" onClick={() => setApplicantZone(zone)}>View Applicants List</Button>

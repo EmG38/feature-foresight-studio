@@ -11,6 +11,7 @@ import { QueueTab } from "@/components/admin/QueueTab";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
 import { ZONES } from "@/lib/crew-match/zones";
+import { zoneCandidates } from "@/lib/crew-match/data";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -36,8 +37,8 @@ function CrewMatchPage() {
   const { zone } = Route.useSearch();
   const navigate = useNavigate({ from: "/" });
   const [tab, setTab] = useState<Tab>("Queue");
-  const { groups, placed, rejected, removed, place, pass, remove } = useCrewMatch();
-  const queueCount = groups.reduce((n, g) => n + g.candidates.length, 0);
+  const { groups, placed, rejected, removed, place, pass, remove, confirm } = useCrewMatch();
+  const queueCount = groups.reduce((n, g) => n + zoneCandidates(g).length, 0);
   const counts: Record<Tab, number> = { Queue: queueCount, Placed: placed.length, Rejected: rejected.length, Removed: removed.length };
   const filterGroup = zone ? groups.find((g) => g.id === zone) : undefined;
   const filterZone = zone ? ZONES.find((item) => item.id === zone) : undefined;
@@ -99,14 +100,14 @@ function CrewMatchPage() {
               onClick={() => navigate({ search: { zone: undefined } })}
               className="inline-flex items-center gap-1.5 rounded-pill border border-primary-soft bg-primary-subtle px-3 py-1 text-xs font-medium text-primary-hover hover:border-primary"
             >
-              Showing {filterGroup ? `${filterGroup.zone} · ${filterGroup.role}` : filterZone ? `${filterZone.name} · ${filterZone.type}` : "selected zone"}
+              Showing {filterGroup ? `${filterGroup.zone} · ${filterGroup.area}` : filterZone ? `${filterZone.name} · ${filterZone.type}` : "selected zone"}
               <span className="text-neutral-muted">· Clear filter</span>
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
         )}
         <div className="mt-6">
-          {tab === "Queue" && <QueueTab groups={queueGroups} onPlace={place} onPass={pass} />}
+          {tab === "Queue" && <QueueTab groups={queueGroups} onPlace={place} onPass={pass} onConfirm={confirm} />}
           {tab === "Placed" && <MovedTable entries={placed} kind="placed" empty="No one placed yet" onRemove={remove} />}
           {tab === "Rejected" && <MovedTable entries={rejected} kind="rejected" empty="No one rejected yet" />}
           {tab === "Removed" && <MovedTable entries={removed} kind="removed" empty="No one removed yet" />}

@@ -1,3 +1,7 @@
+/** Fixed staffing roles used across the whole product. */
+export const ROLES = ["Traffic", "Usher", "Security", "Host", "Cleaner", "Photographer", "Supervisor", "Guard"] as const;
+export type Role = (typeof ROLES)[number];
+
 export type Tier = "ready" | "review" | "excluded";
 
 export interface Candidate {
@@ -13,15 +17,24 @@ export interface Candidate {
   scoredMinutesAgo: number;
 }
 
+/** One role inside a zone, with its own quota, fill count, confirmation and queue. */
+export interface RoleGroup {
+  id: string;
+  role: Role;
+  quota: number;
+  filled: number;
+  /** Deliberate admin sign-off; locks Place/Reject for this role until undone. */
+  confirmed: boolean;
+  candidates: Candidate[];
+}
+
 export interface ZoneGroup {
   id: string;
   zone: string;
-  role: string;
-  openSlots: number;
-  /** Total slots for the zone; filled = totalSlots - openSlots. */
-  totalSlots: number;
+  /** Short location label shown in Crew Match, e.g. "Main Entrance". */
+  area: string;
   shift: string;
-  candidates: Candidate[];
+  roles: RoleGroup[];
 }
 
 /** Someone who has left the Queue: placed, rejected (never placed), or removed after placement. */
@@ -34,64 +47,131 @@ export interface MovedEntry {
   reason?: string;
 }
 
+const role = (zoneId: string, r: Role, quota: number, candidates: Candidate[] = [], filled = 0): RoleGroup => ({
+  id: `${zoneId}:${r}`, role: r, quota, filled, confirmed: false, candidates,
+});
+
 export const MOCK_GROUPS: ZoneGroup[] = [
   {
-    id: "z1-main",
-    zone: "Zone 1",
-    role: "Main Entrance",
-    openSlots: 5,
-    totalSlots: 5,
-    shift: "Day · 14:00–22:00",
-    candidates: [
-      { id: "c4", staffId: "#114135", nationality: "Saudi Arabia", name: "Faisal Al-Qahtani", tier: "ready", score: 93, reason: "94% attendance, 15 prior entrance shifts, crowd-control cert valid until Aug 2027", scoredMinutesAgo: 3 },
-      { id: "c5", staffId: "#114142", nationality: "Saudi Arabia", name: "Reem Al-Dosari", tier: "ready", score: 90, reason: "Consistent on-time record, 7 main-entrance shifts this year, lives 4 km from venue", scoredMinutesAgo: 6 },
-      { id: "c6", staffId: "#114158", nationality: "Saudi Arabia", name: "Omar Al-Zahrani", tier: "ready", score: 88, reason: "Rated 4.8 by last three supervisors, ticket-scanner trained, available full event", scoredMinutesAgo: 11 },
-      { id: "c7", staffId: "#114163", nationality: "Saudi Arabia", name: "Lama Al-Otaibi", tier: "review", score: 68, reason: "Good ratings but two late arrivals last month, availability ends one day early", scoredMinutesAgo: 18 },
-      { id: "c8", staffId: "#114171", nationality: "Saudi Arabia", name: "Khalid Al-Mutairi", tier: "excluded", reason: "Already placed at another event on overlapping dates", scoredMinutesAgo: 26 },
+    id: "z1-main", zone: "Zone 1", area: "Main Entrance", shift: "Day · 14:00–22:00",
+    roles: [
+      role("z1-main", "Usher", 3, [
+        { id: "c4", staffId: "#114135", nationality: "Saudi Arabia", name: "Faisal Al-Qahtani", tier: "ready", score: 93, reason: "94% attendance, 15 prior entrance shifts, crowd-control cert valid until Aug 2027", scoredMinutesAgo: 3 },
+        { id: "c5", staffId: "#114142", nationality: "Saudi Arabia", name: "Reem Al-Dosari", tier: "ready", score: 90, reason: "Consistent on-time record, 7 main-entrance shifts this year, lives 4 km from venue", scoredMinutesAgo: 6 },
+        { id: "c6", staffId: "#114158", nationality: "Saudi Arabia", name: "Omar Al-Zahrani", tier: "ready", score: 88, reason: "Rated 4.8 by last three supervisors, ticket-scanner trained, available full event", scoredMinutesAgo: 11 },
+        { id: "c7", staffId: "#114163", nationality: "Saudi Arabia", name: "Lama Al-Otaibi", tier: "review", score: 68, reason: "Good ratings but two late arrivals last month, availability ends one day early", scoredMinutesAgo: 18 },
+        { id: "c8", staffId: "#114171", nationality: "Saudi Arabia", name: "Khalid Al-Mutairi", tier: "excluded", reason: "Already placed at another event on overlapping dates", scoredMinutesAgo: 26 },
+      ]),
+      role("z1-main", "Cleaner", 5),
+      role("z1-main", "Supervisor", 1),
     ],
   },
   {
-    id: "z3-vip",
-    zone: "Zone 3",
-    role: "VIP Gate",
-    openSlots: 2,
-    totalSlots: 2,
-    shift: "Evening · 18:00–02:00",
-    candidates: [
-      { id: "c1", staffId: "#114102", nationality: "Saudi Arabia", name: "Ahmed Al-Saud", tier: "ready", score: 96, reason: "96% attendance over 12 months, 9 prior VIP gate shifts, protocol cert valid until Mar 2027", scoredMinutesAgo: 2 },
-      { id: "c2", staffId: "#114117", nationality: "Saudi Arabia", name: "Noura Al-Shammari", tier: "review", score: 74, reason: "Strong discipline (92%), no prior VIP-gate experience, nearest zone match by distance", scoredMinutesAgo: 4 },
-      { id: "c3", staffId: "#114126", nationality: "Saudi Arabia", name: "Turki Al-Harbi", tier: "excluded", reason: "Protocol certificate expired 14 days ago", scoredMinutesAgo: 9 },
+    id: "z2-logistics", zone: "Zone 2", area: "Loading Dock", shift: "Day · 08:00–16:00",
+    roles: [role("z2-logistics", "Traffic", 2), role("z2-logistics", "Guard", 2)],
+  },
+  {
+    id: "z3-vip", zone: "Zone 3", area: "VIP Gate", shift: "Evening · 18:00–02:00",
+    roles: [
+      role("z3-vip", "Security", 2, [
+        { id: "c1", staffId: "#114102", nationality: "Saudi Arabia", name: "Ahmed Al-Saud", tier: "ready", score: 96, reason: "96% attendance over 12 months, 9 prior VIP gate shifts, protocol cert valid until Mar 2027", scoredMinutesAgo: 2 },
+        { id: "c2", staffId: "#114117", nationality: "Saudi Arabia", name: "Noura Al-Shammari", tier: "review", score: 74, reason: "Strong discipline (92%), no prior VIP-gate experience, nearest zone match by distance", scoredMinutesAgo: 4 },
+        { id: "c3", staffId: "#114126", nationality: "Saudi Arabia", name: "Turki Al-Harbi", tier: "excluded", reason: "Protocol certificate expired 14 days ago", scoredMinutesAgo: 9 },
+      ]),
+      role("z3-vip", "Host", 1),
     ],
+  },
+  {
+    id: "z4-media", zone: "Zone 4", area: "Media Pit", shift: "Evening · 17:00–23:00",
+    roles: [role("z4-media", "Photographer", 2, [], 2), role("z4-media", "Supervisor", 1, [], 1)],
+  },
+  {
+    id: "z5-food", zone: "Zone 5", area: "Food Court", shift: "Day · 12:00–22:00",
+    roles: [role("z5-food", "Cleaner", 4, [], 1), role("z5-food", "Host", 2), role("z5-food", "Usher", 1)],
   },
 ];
 
-/** Share of open slots that Ready candidates would fill (capped at 1). */
+export const openSlots = (r: RoleGroup) => Math.max(r.quota - r.filled, 0);
+export const zoneOpen = (g: ZoneGroup) => g.roles.reduce((n, r) => n + openSlots(r), 0);
+export const zoneQuota = (g: ZoneGroup) => g.roles.reduce((n, r) => n + r.quota, 0);
+export const zoneFilled = (g: ZoneGroup) => g.roles.reduce((n, r) => n + Math.min(r.filled, r.quota), 0);
+export const zoneCandidates = (g: ZoneGroup) => g.roles.flatMap((r) => r.candidates);
+/** A zone is Full once every role has hit its quota — confirmation is tracked separately. */
+export const isZoneFull = (g: ZoneGroup) => g.roles.length > 0 && g.roles.every((r) => r.filled >= r.quota);
+
+/** Share of a zone's open slots that Ready candidates would fill (capped per role). */
 export function coverage(g: ZoneGroup): number {
-  if (g.openSlots <= 0) return 1;
-  const ready = g.candidates.filter((c) => c.tier === "ready").length;
-  return Math.min(ready / g.openSlots, 1);
+  const open = zoneOpen(g);
+  if (open <= 0) return 1;
+  const ready = g.roles.reduce((n, r) => n + Math.min(r.candidates.filter((c) => c.tier === "ready").length, openSlots(r)), 0);
+  return ready / open;
 }
 
-/** Worst-covered zone first; ties go to the group with more open slots. */
+/** Worst-covered zone first; ties go to the zone with more open slots. */
 export function sortByCoverage(groups: ZoneGroup[]): ZoneGroup[] {
-  return [...groups].sort((a, b) => coverage(a) - coverage(b) || b.openSlots - a.openSlots);
+  return [...groups].sort((a, b) => coverage(a) - coverage(b) || zoneOpen(b) - zoneOpen(a));
 }
 
-/**
- * Whether the admin may pass this candidate individually. Ready rows get a Pass
- * too, so the engine's verdict can be overridden by hand; Excluded rows stay
- * action-less because they never entered scoring.
- */
+/** Reject is offered on scored rows; Excluded rows never entered scoring. */
 export function canPass(c: Candidate): boolean {
   return c.tier === "ready" || c.tier === "review";
 }
 
+/** Whether new people can still be placed into this role. */
+export const canPlaceInto = (r: RoleGroup) => !r.confirmed && openSlots(r) > 0;
+
 /**
- * Ids the group's "Place All Ready" bulk action touches: whoever is still Ready
- * at the moment it is clicked, so an individual pass removes them from the bulk.
+ * Ids this role's "Place All Ready" touches: whoever is still Ready right now,
+ * best score first, capped at the role's open slots so it never overfills.
  */
-export function readyIds(g: ZoneGroup): string[] {
-  return g.candidates.filter((c) => c.tier === "ready").map((c) => c.id);
+export function readyIds(r: RoleGroup): string[] {
+  if (r.confirmed) return [];
+  return r.candidates
+    .filter((c) => c.tier === "ready")
+    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+    .slice(0, openSlots(r))
+    .map((c) => c.id);
+}
+
+/** Place candidates into their roles; anyone beyond a role's open slots, or in a confirmed role, stays queued. */
+export function placeCandidates(groups: ZoneGroup[], ids: string[], now: Date): { groups: ZoneGroup[]; moved: MovedEntry[] } {
+  const moved: MovedEntry[] = [];
+  const next = groups.map((g) => ({
+    ...g,
+    roles: g.roles.map((r) => {
+      if (r.confirmed) return r;
+      let room = openSlots(r);
+      const taken = new Set<string>();
+      for (const c of r.candidates) {
+        if (room > 0 && ids.includes(c.id)) {
+          taken.add(c.id); room--;
+          moved.push({ candidate: c, zone: g.zone, role: r.role, shift: g.shift, date: now });
+        }
+      }
+      return taken.size ? { ...r, filled: r.filled + taken.size, candidates: r.candidates.filter((c) => !taken.has(c.id)) } : r;
+    }),
+  }));
+  return { groups: next, moved };
+}
+
+/** Reject a queued candidate (never placed); slot counts are untouched. Confirmed roles are locked. */
+export function rejectCandidate(groups: ZoneGroup[], id: string, reason: string, now: Date): { groups: ZoneGroup[]; moved: MovedEntry[] } {
+  const moved: MovedEntry[] = [];
+  const next = groups.map((g) => ({
+    ...g,
+    roles: g.roles.map((r) => {
+      const c = r.candidates.find((x) => x.id === id);
+      if (!c || r.confirmed) return r;
+      moved.push({ candidate: c, zone: g.zone, role: r.role, shift: g.shift, date: now, reason });
+      return { ...r, candidates: r.candidates.filter((x) => x.id !== id) };
+    }),
+  }));
+  return { groups: next, moved };
+}
+
+/** Toggle the admin's manual sign-off on one role; allowed at any fill level. */
+export function toggleConfirm(groups: ZoneGroup[], roleId: string): ZoneGroup[] {
+  return groups.map((g) => ({ ...g, roles: g.roles.map((r) => (r.id === roleId ? { ...r, confirmed: !r.confirmed } : r)) }));
 }
 
 export function initials(name: string): string {
@@ -99,12 +179,8 @@ export function initials(name: string): string {
 }
 
 /**
- * Take a placed person off the roster: they leave Placed and land in Removed with
- * the reason typed at removal time (no-show, policy issue, ...). The reason shown
- * under their name is that removal reason, never their original match reason.
- * Rejected is for people who were never placed, so the two lists stay separate.
- * The removal also reopens that zone's slot: the person isn't working the event,
- * so the group's open count goes back up by one.
+ * Take a placed person off the roster: they move to Removed with the typed reason,
+ * and that zone role's slot reopens. The roster changed, so its confirmation is cleared.
  */
 export function removePlaced(
   placed: MovedEntry[],
@@ -120,7 +196,10 @@ export function removePlaced(
     placed: placed.filter((m) => m.candidate.id !== id),
     removed: [{ ...target, reason, date: now }, ...removed],
     groups: groups.map((g) =>
-      g.zone === target.zone && g.role === target.role ? { ...g, openSlots: g.openSlots + 1 } : g,
+      g.zone !== target.zone ? g : {
+        ...g,
+        roles: g.roles.map((r) => (r.role === target.role ? { ...r, filled: Math.max(r.filled - 1, 0), confirmed: false } : r)),
+      },
     ),
   };
 }
@@ -133,10 +212,4 @@ export function formatScoredAgo(minutes: number): string {
   if (hours < 24) return `Scored ${hours} hr ago`;
   const days = Math.floor(hours / 24);
   return `Scored ${days} ${days === 1 ? "day" : "days"} ago`;
-}
-
-/** Zones overview order: most open slots first; ties by lower fill ratio. */
-export function sortByOpenSlots(groups: ZoneGroup[]): ZoneGroup[] {
-  const fill = (g: ZoneGroup) => (g.totalSlots ? (g.totalSlots - g.openSlots) / g.totalSlots : 1);
-  return [...groups].sort((a, b) => b.openSlots - a.openSlots || fill(a) - fill(b));
 }

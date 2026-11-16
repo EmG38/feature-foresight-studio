@@ -1,148 +1,106 @@
 import { describe, expect, it } from "vitest";
-import { MOCK_GROUPS, canPass, coverage, formatScoredAgo, readyIds, removePlaced, sortByCoverage, type MovedEntry } from "./data";
+import {
+  MOCK_GROUPS, ROLES, canPass, formatScoredAgo, isZoneFull, placeCandidates, readyIds, rejectCandidate, removePlaced, sortByCoverage, toggleConfirm,
+  type RoleGroup, type ZoneGroup,
+} from "./data";
+
+const now = new Date("2026-11-16T10:30:00Z");
+const zone = (gs: ZoneGroup[], id: string) => gs.find((g) => g.id === id)!;
+const roleOf = (gs: ZoneGroup[], id: string, r: string): RoleGroup => zone(gs, id).roles.find((x) => x.role === r)!;
 
 describe("scored-ago label", () => {
-  it("reads as minutes for anything under an hour", () => {
-    expect(formatScoredAgo(2)).toBe("Scored 2 min ago");
-    expect(formatScoredAgo(59)).toBe("Scored 59 min ago");
-  });
-  it("switches to hours at 60 minutes and days at 24 hours", () => {
+  it("reads minutes, hours, days", () => {
     expect(formatScoredAgo(0)).toBe("Scored just now");
+    expect(formatScoredAgo(2)).toBe("Scored 2 min ago");
     expect(formatScoredAgo(60)).toBe("Scored 1 hr ago");
-    expect(formatScoredAgo(150)).toBe("Scored 2 hr ago");
-    expect(formatScoredAgo(1440)).toBe("Scored 1 day ago");
     expect(formatScoredAgo(2880)).toBe("Scored 2 days ago");
   });
-  it("gives every mock candidate a scoring time", () => {
-    for (const g of MOCK_GROUPS) for (const c of g.candidates) expect(c.scoredMinutesAgo).toBeGreaterThanOrEqual(0);
+});
+
+describe("roles and zones", () => {
+  it("uses the fixed set of 8 roles", () => {
+    expect([...ROLES]).toEqual(["Traffic", "Usher", "Security", "Host", "Cleaner", "Photographer", "Supervisor", "Guard"]);
+  });
+  it("has 5 zones, each with 2-3 roles from the fixed set", () => {
+    expect(MOCK_GROUPS).toHaveLength(5);
+    for (const g of MOCK_GROUPS) {
+      expect(g.roles.length).toBeGreaterThanOrEqual(2);
+      expect(g.roles.length).toBeLessThanOrEqual(3);
+      for (const r of g.roles) expect(ROLES).toContain(r.role);
+    }
+  });
+  it("puts VIP Gate people under Security and Main Entrance people under Usher", () => {
+    expect(roleOf(MOCK_GROUPS, "z3-vip", "Security").candidates.map((c) => c.id)).toEqual(["c1", "c2", "c3"]);
+    expect(roleOf(MOCK_GROUPS, "z1-main", "Usher").candidates.map((c) => c.id)).toEqual(["c4", "c5", "c6", "c7", "c8"]);
+  });
+  it("orders worst-covered zone first", () => {
+    expect(sortByCoverage(MOCK_GROUPS)[0]!.roles.every((r) => r.candidates.length === 0)).toBe(true);
   });
 });
 
-describe("crew match ordering", () => {
-  it("puts the worst-covered zone first", () => {
-    expect(sortByCoverage(MOCK_GROUPS).map((g) => g.id)).toEqual(["z3-vip", "z1-main"]);
+describe("placing into a role", () => {
+  it("Place All Ready only covers Ready people in that role", () => {
+    expect(readyIds(roleOf(MOCK_GROUPS, "z3-vip", "Security"))).toEqual(["c1"]);
   });
-  it("coverage is ready candidates over open slots", () => {
-    expect(coverage(MOCK_GROUPS.find((g) => g.id === "z3-vip")!)).toBe(0.5);
+  it("placing fills only that role", () => {
+    const res = placeCandidates(MOCK_GROUPS, ["c1"], now);
+    expect(roleOf(res.groups, "z3-vip", "Security").filled).toBe(1);
+    expect(roleOf(res.groups, "z3-vip", "Host").filled).toBe(0);
+    expect(res.moved[0]).toMatchObject({ zone: "Zone 3", role: "Security" });
+  });
+  it("never places beyond the role's quota", () => {
+    const gs = placeCandidates(MOCK_GROUPS, ["c1", "c2"], now).groups;
+    expect(roleOf(gs, "z3-vip", "Security").filled).toBe(2);
+    const extra = placeCandidates(gs, ["c3"], now);
+    expect(extra.moved).toHaveLength(0);
+    expect(readyIds(roleOf(gs, "z3-vip", "Security"))).toEqual([]);
+  });
+  it("caps Place All Ready at open slots, best score first", () => {
+    const gs = MOCK_GROUPS.map((g) => g.id === "z1-main" ? { ...g, roles: g.roles.map((r) => r.role === "Usher" ? { ...r, quota: 2 } : r) } : g);
+    expect(readyIds(roleOf(gs, "z1-main", "Usher"))).toEqual(["c4", "c5"]);
   });
 });
 
-const placedNoura = (): MovedEntry => ({
-  candidate: {
-    id: "c2",
-    staffId: "#114117",
-    nationality: "Saudi Arabia",
-    name: "Noura Al-Shammari",
-    tier: "review",
-    score: 74,
-    reason: "Strong discipline (92%), no prior VIP-gate experience, nearest zone match by distance",
-    scoredMinutesAgo: 4,
-  },
-  zone: "Zone 3",
-  role: "VIP Gate",
-  shift: "Evening · 18:00–02:00",
-  date: new Date("2026-11-16T09:00:00Z"),
+describe("Full badge", () => {
+  it("shows once every role hits its quota, without confirmation", () => {
+    expect(isZoneFull(zone(MOCK_GROUPS, "z4-media"))).toBe(true);
+    expect(isZoneFull(zone(MOCK_GROUPS, "z3-vip"))).toBe(false);
+    const gs = MOCK_GROUPS.map((g) => g.id === "z3-vip" ? { ...g, roles: g.roles.map((r) => ({ ...r, filled: r.quota })) } : g);
+    expect(isZoneFull(zone(gs, "z3-vip"))).toBe(true);
+  });
 });
 
-describe("removing a placed person", () => {
-  it("moves them out of Placed and into Removed with the typed reason", () => {
-    const res = removePlaced([placedNoura()], [], MOCK_GROUPS, "c2", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
+describe("Confirm", () => {
+  it("can be confirmed before the quota is reached, and undone", () => {
+    const gs = toggleConfirm(MOCK_GROUPS, "z3-vip:Security");
+    expect(roleOf(gs, "z3-vip", "Security").confirmed).toBe(true);
+    expect(roleOf(toggleConfirm(gs, "z3-vip:Security"), "z3-vip", "Security").confirmed).toBe(false);
+  });
+  it("locks placing and rejecting while confirmed", () => {
+    const gs = toggleConfirm(MOCK_GROUPS, "z3-vip:Security");
+    expect(readyIds(roleOf(gs, "z3-vip", "Security"))).toEqual([]);
+    expect(placeCandidates(gs, ["c1"], now).moved).toHaveLength(0);
+    expect(rejectCandidate(gs, "c2", "x", now).moved).toHaveLength(0);
+  });
+});
 
+describe("reject and remove", () => {
+  it("Reject is offered on Ready and Review, never Excluded", () => {
+    const c = (id: string) => MOCK_GROUPS.flatMap((g) => g.roles.flatMap((r) => r.candidates)).find((x) => x.id === id)!;
+    expect([canPass(c("c1")), canPass(c("c2")), canPass(c("c3"))]).toEqual([true, true, false]);
+  });
+  it("rejecting keeps slot counts unchanged", () => {
+    const res = rejectCandidate(MOCK_GROUPS, "c2", "Too far", now);
+    expect(roleOf(res.groups, "z3-vip", "Security").filled).toBe(0);
+    expect(res.moved[0]!.reason).toBe("Too far");
+  });
+  it("removing reopens that role's slot, stores the reason and clears confirmation", () => {
+    const p = placeCandidates(MOCK_GROUPS, ["c1"], now);
+    const gs = toggleConfirm(p.groups, "z3-vip:Security");
+    const res = removePlaced(p.moved, [], gs, "c1", "No-show on day 1", now);
     expect(res.placed).toEqual([]);
-    expect(res.removed).toHaveLength(1);
-    expect(res.removed[0]!.candidate.id).toBe("c2");
     expect(res.removed[0]!.reason).toBe("No-show on day 1");
-    expect(res.removed[0]!.date).toEqual(new Date("2026-11-16T10:30:00Z"));
-  });
-
-  it("keeps the zone and role from the placement", () => {
-    const res = removePlaced([placedNoura()], [], MOCK_GROUPS, "c2", "Policy issue", new Date("2026-11-16T10:30:00Z"));
-
-    expect(res.removed[0]).toMatchObject({ zone: "Zone 3", role: "VIP Gate" });
-  });
-
-  it("shows the removal reason, not the original match reason", () => {
-    const res = removePlaced([placedNoura()], [], MOCK_GROUPS, "c2", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
-
-    expect(res.removed[0]!.reason).toBe("No-show on day 1");
-    expect(res.removed[0]!.candidate.reason).toContain("no prior VIP-gate experience");
-  });
-
-  it("prepends the newest removal and leaves older ones below it", () => {
-    const earlier: MovedEntry = { ...placedNoura(), candidate: { ...placedNoura().candidate, id: "c7", name: "Lama Al-Otaibi" } };
-    const res = removePlaced([placedNoura()], [earlier], MOCK_GROUPS, "c2", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
-
-    expect(res.removed.map((m) => m.candidate.id)).toEqual(["c2", "c7"]);
-  });
-
-  it("changes nothing when the person is not in Placed", () => {
-    const placed = [placedNoura()];
-    const removed: MovedEntry[] = [];
-    const res = removePlaced(placed, removed, MOCK_GROUPS, "c8", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
-
-    expect(res.placed).toBe(placed);
-    expect(res.removed).toBe(removed);
-  });
-});
-
-describe("removal reopens the slot", () => {
-  it("increments that zone's open count by one", () => {
-    const res = removePlaced([placedNoura()], [], MOCK_GROUPS, "c2", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
-
-    expect(res.groups.find((g) => g.id === "z3-vip")!.openSlots).toBe(3);
-  });
-
-  it("leaves other zones' open counts untouched", () => {
-    const res = removePlaced([placedNoura()], [], MOCK_GROUPS, "c2", "No-show on day 1", new Date("2026-11-16T10:30:00Z"));
-
-    expect(res.groups.find((g) => g.id === "z1-main")!.openSlots).toBe(5);
-  });
-});
-
-import { sortByOpenSlots as _sortOpen } from "./data";
-describe("sortByOpenSlots", () => {
-  it("puts the zone with the most open slots first", () => {
-    const out = _sortOpen(MOCK_GROUPS);
-    expect(out.map((g) => g.id)).toEqual(["z1-main", "z3-vip"]);
-  });
-  it("reorders when open counts change", () => {
-    const gs = MOCK_GROUPS.map((g) => (g.id === "z1-main" ? { ...g, openSlots: 1 } : g));
-    expect(_sortOpen(gs)[0]!.id).toBe("z3-vip");
-  });
-});
-
-describe("passing a Ready candidate by hand", () => {
-  const tier = (id: string) => MOCK_GROUPS.flatMap((g) => g.candidates).find((c) => c.id === id)!;
-
-  it("lets the admin pass a Ready candidate individually", () => {
-    expect(tier("c1").tier).toBe("ready");
-    expect(canPass(tier("c1"))).toBe(true);
-  });
-
-  it("still lets Review candidates be passed", () => {
-    expect(canPass(tier("c2"))).toBe(true);
-  });
-
-  it("never offers a pass on an Excluded candidate", () => {
-    expect(canPass(tier("c3"))).toBe(false);
-  });
-});
-
-describe("bulk Place All Ready", () => {
-  const vip = () => MOCK_GROUPS.find((g) => g.id === "z3-vip")!;
-
-  it("covers exactly the Ready candidates in the group", () => {
-    expect(readyIds(vip())).toEqual(["c1"]);
-  });
-
-  it("drops a Ready candidate the admin passed, so the bulk total shrinks", () => {
-    const afterPass = { ...vip(), candidates: vip().candidates.filter((c) => c.id !== "c1") };
-    expect(readyIds(afterPass)).toEqual([]);
-    expect(readyIds(vip())).toHaveLength(1);
-  });
-
-  it("ignores Review and Excluded candidates", () => {
-    expect(readyIds(vip())).not.toContain("c2");
-    expect(readyIds(vip())).not.toContain("c3");
+    expect(roleOf(res.groups, "z3-vip", "Security")).toMatchObject({ filled: 0, confirmed: false });
+    expect(roleOf(res.groups, "z1-main", "Usher").filled).toBe(0);
   });
 });

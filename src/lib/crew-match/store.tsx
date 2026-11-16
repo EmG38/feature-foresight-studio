@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { MOCK_GROUPS, removePlaced, type MovedEntry, type ZoneGroup } from "./data";
+import { MOCK_GROUPS, placeCandidates, rejectCandidate, removePlaced, toggleConfirm, type MovedEntry, type ZoneGroup } from "./data";
 import { CrewMatchContext } from "./context";
 
 /** Single in-memory source of truth shared by Crew Match and Zones (resets on reload). */
@@ -9,26 +9,13 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
   const [rejected, setRejected] = useState<MovedEntry[]>([]);
   const [removed, setRemoved] = useState<MovedEntry[]>([]);
 
-  const take = (ids: string[], decrement: boolean): MovedEntry[] => {
-    const now = new Date();
-    const out: MovedEntry[] = [];
-    for (const g of groups) for (const c of g.candidates) if (ids.includes(c.id)) out.push({ candidate: c, zone: g.zone, role: g.role, shift: g.shift, date: now });
-    setGroups((gs) =>
-      gs.map((g) => {
-        const n = g.candidates.filter((c) => ids.includes(c.id)).length;
-        return { ...g, openSlots: decrement ? Math.max(g.openSlots - n, 0) : g.openSlots, candidates: g.candidates.filter((c) => !ids.includes(c.id)) };
-      }),
-    );
-    return out;
-  };
-  const place = (ids: string[]) => { const moved = take(ids, true); setPlaced((p) => [...moved, ...p]); };
-  const pass = (id: string, reason: string) => { const moved = take([id], false).map((m) => ({ ...m, reason })); setRejected((r) => [...moved, ...r]); };
+  const place = (ids: string[]) => { const r = placeCandidates(groups, ids, new Date()); setGroups(r.groups); setPlaced((p) => [...r.moved, ...p]); };
+  const pass = (id: string, reason: string) => { const r = rejectCandidate(groups, id, reason, new Date()); setGroups(r.groups); setRejected((x) => [...r.moved, ...x]); };
   const remove = (id: string, reason: string) => {
     const next = removePlaced(placed, removed, groups, id, reason, new Date());
-    setPlaced(next.placed);
-    setRemoved(next.removed);
-    setGroups(next.groups);
+    setPlaced(next.placed); setRemoved(next.removed); setGroups(next.groups);
   };
+  const confirm = (roleId: string) => setGroups((gs) => toggleConfirm(gs, roleId));
 
-  return <CrewMatchContext.Provider value={{ groups, placed, rejected, removed, place, pass, remove }}>{children}</CrewMatchContext.Provider>;
+  return <CrewMatchContext.Provider value={{ groups, placed, rejected, removed, place, pass, remove, confirm }}>{children}</CrewMatchContext.Provider>;
 }
