@@ -29,6 +29,14 @@ export function AdminShell({ active, children }: { active: string; children: Rea
               "flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors",
               isActive ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
             );
+            if (label === "System Settings") {
+              return (
+                <Link key={label} to="/settings" aria-current={isActive ? "page" : undefined} className={cls}>
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </Link>
+              );
+            }
             if (label === "Applicants" || label === "Zones") {
               return label === "Zones" ? (
                 <Link key={label} to="/zones" aria-current={isActive ? "page" : undefined} className={cls}>
