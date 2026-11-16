@@ -147,7 +147,7 @@ function MovedRow({ e, kind, onRemove, onOverride, groups, checked, onToggle }: 
             {/* Pinned to the visible width so the buttons stay on screen when the table scrolls sideways. */}
             {zoneGroup && home && (
               <OverridePanel
-                className="sticky left-4 mt-0 max-w-[calc(100vw-4rem)] md:max-w-none"
+                className="sticky left-0 mt-0 w-[calc(100vw-6rem)] max-w-full md:w-auto"
                 c={e.candidate} zone={zoneGroup} home={home}
                 onConfirm={(roleId) => { setOverriding(false); onOverride(e.candidate.id, roleId); }}
                 onCancel={() => setOverriding(false)}
