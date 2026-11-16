@@ -14,9 +14,10 @@ interface Props {
   onPlace: (ids: string[]) => void;
   onPass: (id: string, reason: string) => void;
   onConfirm: (roleId: string) => void;
+  onOverride: (id: string, note: string) => void;
 }
 
-export function QueueTab({ groups, onPlace, onPass, onConfirm }: Props) {
+export function QueueTab({ groups, onPlace, onPass, onConfirm, onOverride }: Props) {
   if (groups.length === 0) {
     return (
       <div className="flex h-60 items-center justify-center rounded-surface border border-dashed border-border text-sm text-neutral-subtle">
@@ -36,7 +37,7 @@ export function QueueTab({ groups, onPlace, onPass, onConfirm }: Props) {
           </header>
           <div className="divide-y divide-border">
             {g.roles.map((r) => (
-              <RoleSection key={r.id} r={r} onPlace={onPlace} onPass={onPass} onConfirm={() => onConfirm(r.id)} />
+              <RoleSection key={r.id} r={r} onPlace={onPlace} onPass={onPass} onOverride={onOverride} onConfirm={() => onConfirm(r.id)} />
             ))}
           </div>
         </section>
@@ -45,7 +46,7 @@ export function QueueTab({ groups, onPlace, onPass, onConfirm }: Props) {
   );
 }
 
-function RoleSection({ r, onPlace, onPass, onConfirm }: { r: RoleGroup; onPlace: (ids: string[]) => void; onPass: (id: string, reason: string) => void; onConfirm: () => void }) {
+function RoleSection({ r, onPlace, onPass, onOverride, onConfirm }: { r: RoleGroup; onPlace: (ids: string[]) => void; onPass: (id: string, reason: string) => void; onOverride: (id: string, note: string) => void; onConfirm: () => void }) {
   const ready = readyIds(r);
   const pct = r.quota ? Math.min(r.filled / r.quota, 1) * 100 : 100;
   return (
@@ -84,7 +85,7 @@ function RoleSection({ r, onPlace, onPass, onConfirm }: { r: RoleGroup; onPlace:
       ) : (
         <ul className="divide-y divide-border">
           {r.candidates.map((c) => (
-            <CandidateRow key={c.id} c={c} locked={r.confirmed} canPlace={canPlaceInto(r)} onPlace={() => onPlace([c.id])} onPass={(reason) => onPass(c.id, reason)} />
+            <CandidateRow key={c.id} c={c} locked={r.confirmed} canPlace={canPlaceInto(r)} onPlace={() => onPlace([c.id])} onPass={(reason) => onPass(c.id, reason)} onOverride={(note) => onOverride(c.id, note)} />
           ))}
         </ul>
       )}
@@ -92,8 +93,9 @@ function RoleSection({ r, onPlace, onPass, onConfirm }: { r: RoleGroup; onPlace:
   );
 }
 
-function CandidateRow({ c, locked, canPlace, onPlace, onPass }: { c: Candidate; locked: boolean; canPlace: boolean; onPlace: () => void; onPass: (reason: string) => void }) {
+function CandidateRow({ c, locked, canPlace, onPlace, onPass, onOverride }: { c: Candidate; locked: boolean; canPlace: boolean; onPlace: () => void; onPass: (reason: string) => void; onOverride: (note: string) => void }) {
   const [passing, setPassing] = useState(false);
+  const [overriding, setOverriding] = useState(false);
   const excluded = c.tier === "excluded";
   return (
     <li className={cn("px-5 py-3.5", excluded && "bg-muted")}>
@@ -104,6 +106,7 @@ function CandidateRow({ c, locked, canPlace, onPlace, onPass }: { c: Candidate; 
         <div className="min-w-0 flex-1 basis-48">
           <div className={cn("text-sm font-medium", excluded && "text-neutral-muted")}>{c.name}</div>
           <p className={cn("text-sm", excluded ? "text-neutral-subtle" : "text-neutral-muted")}>{c.reason}</p>
+          {c.overrideNote && <p className="mt-1 text-xs text-warning">Exclusion overridden: {c.overrideNote}</p>}
           <p className="mt-1 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -118,10 +121,18 @@ function CandidateRow({ c, locked, canPlace, onPlace, onPass }: { c: Candidate; 
               Reject
             </button>
           )}
+          {!locked && excluded && !overriding && (
+            <button type="button" onClick={() => setOverriding(true)} className="rounded-lg border border-border bg-background px-3 py-1 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
+              Override
+            </button>
+          )}
         </div>
       </div>
       {passing && !locked && (
         <ReasonPrompt className="mt-3 pl-14" placeholder="Reason for rejecting (short reason)" confirmLabel="Confirm reject" onConfirm={(r) => onPass(r)} onCancel={() => setPassing(false)} />
+      )}
+      {overriding && !locked && (
+        <ReasonPrompt className="mt-3 pl-14" placeholder="Why override this exclusion?" confirmLabel="Move to Review" onConfirm={(n) => { setOverriding(false); onOverride(n); }} onCancel={() => setOverriding(false)} />
       )}
     </li>
   );
@@ -131,6 +142,6 @@ function TierChip({ c }: { c: Candidate }) {
   const base = "inline-flex items-center gap-1.5 rounded-pill px-2.5 py-1 text-xs font-medium whitespace-nowrap";
   const scan = <ScoringSpark className="h-3 w-3" />;
   if (c.tier === "ready") return <span className={cn(base, "bg-success-subtle text-success-hover")}>{scan}{c.score} · Ready</span>;
-  if (c.tier === "review") return <span className={cn(base, "bg-warning-subtle text-warning")}>{scan}{c.score} · Review</span>;
+  if (c.tier === "review") return <span className={cn(base, "bg-warning-subtle text-warning")}>{scan}{c.score != null ? `${c.score} · ` : ""}Review</span>;
   return <span className={cn(base, "bg-neutral-border text-neutral-muted")}>Excluded</span>;
 }

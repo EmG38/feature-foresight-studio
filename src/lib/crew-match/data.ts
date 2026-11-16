@@ -15,7 +15,17 @@ export interface Candidate {
   reason: string;
   /** How long ago the matching engine scored this request, in whole minutes. */
   scoredMinutesAgo: number;
+  /** Admin's note when a hard-filter exclusion was overridden into Review. */
+  overrideNote?: string;
 }
+
+/** Who took someone out of consideration: the matching engine's hard filters or a person. */
+export type RejectionSource = "ai" | "admin" | "superAdmin";
+export const SOURCE_LABEL: Record<RejectionSource, string> = {
+  ai: "Excluded by AI", admin: "Rejected by Admin", superAdmin: "Rejected by Super Admin",
+};
+/** Mock logged-in role used for every new manual rejection. */
+export const CURRENT_ROLE: RejectionSource = "superAdmin";
 
 /** One role inside a zone, with its own quota, fill count, confirmation and queue. */
 export interface RoleGroup {
@@ -45,6 +55,7 @@ export interface MovedEntry {
   shift: string;
   date: Date;
   reason?: string;
+  source?: RejectionSource;
 }
 
 const role = (zoneId: string, r: Role, quota: number, candidates: Candidate[] = [], filled = 0): RoleGroup => ({
@@ -90,6 +101,31 @@ export const MOCK_GROUPS: ZoneGroup[] = [
     roles: [role("z5-food", "Cleaner", 4, [], 1), role("z5-food", "Host", 2), role("z5-food", "Usher", 1)],
   },
 ];
+
+/** Earlier manual rejections so the Rejected tab starts with a mix of sources. */
+export const MOCK_REJECTED: MovedEntry[] = [
+  { candidate: { id: "r1", staffId: "#114089", nationality: "Egypt", name: "Hassan Mahmoud", tier: "review", score: 61, reason: "", scoredMinutesAgo: 95 },
+    zone: "Zone 1", role: "Usher", shift: "Day · 14:00–22:00", date: new Date("2026-11-15T10:20:00Z"), reason: "Declined two shift confirmations", source: "admin" },
+  { candidate: { id: "r2", staffId: "#114095", nationality: "Jordan", name: "Sara Haddad", tier: "review", score: 58, reason: "", scoredMinutesAgo: 140 },
+    zone: "Zone 3", role: "Security", shift: "Evening · 18:00–02:00", date: new Date("2026-11-15T12:05:00Z"), reason: "No VIP clearance on file", source: "superAdmin" },
+];
+
+/** Hard-filtered candidates still sitting in the Queue, shown in Rejected as "Excluded by AI". */
+export function excludedEntries(groups: ZoneGroup[]): MovedEntry[] {
+  return groups.flatMap((g) => g.roles.flatMap((r) => r.candidates
+    .filter((c) => c.tier === "excluded")
+    .map((c) => ({ candidate: c, zone: g.zone, role: r.role, shift: g.shift, date: new Date(), reason: c.reason, source: "ai" as const }))));
+}
+
+/** Override an exclusion: the candidate moves to Needs Review with the admin's note, never straight to placed. */
+export function overrideExclusion(groups: ZoneGroup[], id: string, note: string): ZoneGroup[] {
+  return groups.map((g) => ({
+    ...g,
+    roles: g.roles.map((r) => r.confirmed || !r.candidates.some((c) => c.id === id && c.tier === "excluded") ? r : {
+      ...r, candidates: r.candidates.map((c) => (c.id === id ? { ...c, tier: "review" as const, overrideNote: note } : c)),
+    }),
+  }));
+}
 
 export const openSlots = (r: RoleGroup) => Math.max(r.quota - r.filled, 0);
 export const zoneOpen = (g: ZoneGroup) => g.roles.reduce((n, r) => n + openSlots(r), 0);
@@ -162,7 +198,7 @@ export function rejectCandidate(groups: ZoneGroup[], id: string, reason: string,
     roles: g.roles.map((r) => {
       const c = r.candidates.find((x) => x.id === id);
       if (!c || r.confirmed) return r;
-      moved.push({ candidate: c, zone: g.zone, role: r.role, shift: g.shift, date: now, reason });
+      moved.push({ candidate: c, zone: g.zone, role: r.role, shift: g.shift, date: now, reason, source: CURRENT_ROLE });
       return { ...r, candidates: r.candidates.filter((x) => x.id !== id) };
     }),
   }));

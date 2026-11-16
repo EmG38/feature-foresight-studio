@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
-import { initials, type MovedEntry } from "@/lib/crew-match/data";
+import { initials, SOURCE_LABEL, type MovedEntry } from "@/lib/crew-match/data";
 
 interface Props {
   entries: MovedEntry[];
@@ -114,7 +114,14 @@ function MovedRow({ e, kind, onRemove, checked, onToggle }: { e: MovedEntry; kin
               )}
             </div>
           ) : (
-            <span className="text-neutral-muted">{e.reason}</span>
+            <div className="flex flex-col items-start gap-1">
+              <span className="text-neutral-muted">{e.reason}</span>
+              {kind === "rejected" && e.source && (
+                <span className={cn("whitespace-nowrap rounded-pill border px-2 py-0.5 text-xs font-medium", e.source === "ai" ? "border-border bg-muted text-neutral-muted" : "border-primary-soft text-primary")}>
+                  {SOURCE_LABEL[e.source]}
+                </span>
+              )}
+            </div>
           )}
         </td>
       </tr>

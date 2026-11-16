@@ -11,7 +11,7 @@ import { QueueTab } from "@/components/admin/QueueTab";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
 import { ZONES } from "@/lib/crew-match/zones";
-import { zoneCandidates } from "@/lib/crew-match/data";
+import { excludedEntries, zoneCandidates } from "@/lib/crew-match/data";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -37,9 +37,10 @@ function CrewMatchPage() {
   const { zone } = Route.useSearch();
   const navigate = useNavigate({ from: "/" });
   const [tab, setTab] = useState<Tab>("Queue");
-  const { groups, placed, rejected, removed, place, pass, remove, confirm } = useCrewMatch();
+  const { groups, placed, rejected, removed, place, pass, remove, confirm, override } = useCrewMatch();
+  const rejectedRows = [...rejected, ...excludedEntries(groups)];
   const queueCount = groups.reduce((n, g) => n + zoneCandidates(g).length, 0);
-  const counts: Record<Tab, number> = { Queue: queueCount, Placed: placed.length, Rejected: rejected.length, Removed: removed.length };
+  const counts: Record<Tab, number> = { Queue: queueCount, Placed: placed.length, Rejected: rejectedRows.length, Removed: removed.length };
   const filterGroup = zone ? groups.find((g) => g.id === zone) : undefined;
   const filterZone = zone ? ZONES.find((item) => item.id === zone) : undefined;
   const queueGroups = zone ? groups.filter((group) => group.id === zone) : groups;
@@ -107,9 +108,9 @@ function CrewMatchPage() {
           </div>
         )}
         <div className="mt-6">
-          {tab === "Queue" && <QueueTab groups={queueGroups} onPlace={place} onPass={pass} onConfirm={confirm} />}
+          {tab === "Queue" && <QueueTab groups={queueGroups} onPlace={place} onPass={pass} onConfirm={confirm} onOverride={override} />}
           {tab === "Placed" && <MovedTable entries={placed} kind="placed" empty="No one placed yet" onRemove={remove} />}
-          {tab === "Rejected" && <MovedTable entries={rejected} kind="rejected" empty="No one rejected yet" />}
+          {tab === "Rejected" && <MovedTable entries={rejectedRows} kind="rejected" empty="No one rejected yet" />}
           {tab === "Removed" && <MovedTable entries={removed} kind="removed" empty="No one removed yet" />}
         </div>
       </section>

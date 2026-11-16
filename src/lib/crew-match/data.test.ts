@@ -104,3 +104,21 @@ describe("reject and remove", () => {
     expect(roleOf(res.groups, "z1-main", "Usher").filled).toBe(0);
   });
 });
+
+import { overrideExclusion as _ov, excludedEntries as _ex, rejectCandidate as _rj, MOCK_GROUPS as _G } from "./data";
+describe("exclusion override & rejection sources", () => {
+  it("override moves an excluded candidate to Review with the note, not placed", () => {
+    const g = _ov(_G, "c8", "Overlap resolved");
+    const c = g[0]!.roles[0]!.candidates.find((x) => x.id === "c8")!;
+    expect(c.tier).toBe("review");
+    expect(c.overrideNote).toBe("Overlap resolved");
+    expect(g[0]!.roles[0]!.filled).toBe(0);
+  });
+  it("excluded candidates appear as Excluded by AI rows", () => {
+    expect(_ex(_G).map((e) => [e.candidate.name, e.source])).toEqual([["Khalid Al-Mutairi", "ai"], ["Turki Al-Harbi", "ai"]]);
+    expect(_ex(_ov(_G, "c8", "x")).length).toBe(1);
+  });
+  it("new manual rejections are tagged Super Admin", () => {
+    expect(_rj(_G, "c7", "late", new Date()).moved[0]!.source).toBe("superAdmin");
+  });
+});
