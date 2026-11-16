@@ -104,7 +104,7 @@ function MovedRow({ e, kind, onRemove, onOverride, groups, checked, onToggle }: 
         <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">{e.zone}</td>
         <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">
           {e.role}
-          {e.appliedRole && <div className="text-xs text-neutral-subtle">Applied as {e.appliedRole}</div>}
+          {e.appliedRole && <div className="text-xs text-neutral-subtle">Applied as {e.appliedRole}{e.appliedZone ? ` · ${e.appliedZone}` : ""}</div>}
         </td>
         <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">{e.shift}</td>
         <td className="px-4 py-3">

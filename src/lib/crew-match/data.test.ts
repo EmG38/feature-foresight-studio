@@ -136,7 +136,7 @@ describe("role override placement", () => {
     expect(guard.filled).toBe(1);
     expect(usher.filled).toBe(0);
     expect(usher.candidates.some((c) => c.id === "c4")).toBe(false);
-    expect(r.moved[0]).toMatchObject({ zone: "Zone 2", role: "Guard", appliedRole: "Usher" });
+    expect(r.moved[0]).toMatchObject({ zone: "Zone 2", role: "Guard", appliedRole: "Usher", appliedZone: "Zone 1" });
   });
 });
 

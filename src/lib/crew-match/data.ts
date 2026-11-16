@@ -56,6 +56,8 @@ export interface MovedEntry {
   source?: RejectionSource;
   /** Set when an admin placed them into a different role than they applied for. */
   appliedRole?: Role;
+  /** Set when placed into a different zone than the one they applied to. */
+  appliedZone?: string;
 }
 
 const role = (zoneId: string, r: Role, quota: number, candidates: Candidate[] = [], filled = 0): RoleGroup => ({
@@ -213,7 +215,7 @@ export function placeAs(groups: ZoneGroup[], id: string, targetRoleId: string, n
   const c = source?.candidates.find((x) => x.id === id);
   if (!g || !tz || !source || !target || !c || c.tier === "excluded" || !canPlaceInto(target)) return { groups, moved: [] };
   if (source.id === target.id) return placeCandidates(groups, [id], now);
-  const moved: MovedEntry[] = [{ candidate: c, zone: tz.zone, role: target.role, shift: tz.shift, date: now, appliedRole: source.role }];
+  const moved: MovedEntry[] = [{ candidate: c, zone: tz.zone, role: target.role, shift: tz.shift, date: now, appliedRole: source.role, ...(g !== tz ? { appliedZone: g.zone } : {}) }];
   return {
     moved,
     groups: groups.map((z) => z !== g && z !== tz ? z : {
