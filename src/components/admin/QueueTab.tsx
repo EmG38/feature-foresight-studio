@@ -79,7 +79,7 @@ function CandidateRow({ c, onPlace, onPass }: { c: Candidate; onPlace: () => voi
           )}
           {canPass(c) && !passing && (
             <button type="button" onClick={() => setPassing(true)} className="rounded-lg border border-border px-3 py-1 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
-              Pass
+              Reject
             </button>
           )}
         </div>
@@ -87,8 +87,8 @@ function CandidateRow({ c, onPlace, onPass }: { c: Candidate; onPlace: () => voi
       {passing && (
         <ReasonPrompt
           className="mt-3 pl-14"
-          placeholder="Why are you passing? (short reason)"
-          confirmLabel="Confirm pass"
+          placeholder="Reason for rejecting (short reason)"
+          confirmLabel="Confirm reject"
           onConfirm={(r) => onPass(r)}
           onCancel={() => setPassing(false)}
         />

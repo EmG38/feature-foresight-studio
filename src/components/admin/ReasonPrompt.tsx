@@ -9,7 +9,7 @@ interface Props {
   className?: string;
 }
 
-/** Inline "why?" prompt shared by Pass (Queue) and Remove (Placed). */
+/** Inline "why?" prompt shared by Reject (Queue) and Remove (Placed). */
 export function ReasonPrompt({ placeholder, confirmLabel, onConfirm, onCancel, className }: Props) {
   const [reason, setReason] = useState("");
   return (
