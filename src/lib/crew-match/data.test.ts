@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { MOCK_GROUPS, coverage, removePlaced, sortByCoverage, type MovedEntry } from "./data";
+import { MOCK_GROUPS, coverage, formatScoredAgo, removePlaced, sortByCoverage, type MovedEntry } from "./data";
+
+describe("scored-ago label", () => {
+  it("reads as minutes for anything under an hour", () => {
+    expect(formatScoredAgo(2)).toBe("Scored 2 min ago");
+    expect(formatScoredAgo(59)).toBe("Scored 59 min ago");
+  });
+  it("switches to hours at 60 minutes and days at 24 hours", () => {
+    expect(formatScoredAgo(0)).toBe("Scored just now");
+    expect(formatScoredAgo(60)).toBe("Scored 1 hr ago");
+    expect(formatScoredAgo(150)).toBe("Scored 2 hr ago");
+    expect(formatScoredAgo(1440)).toBe("Scored 1 day ago");
+    expect(formatScoredAgo(2880)).toBe("Scored 2 days ago");
+  });
+  it("gives every mock candidate a scoring time", () => {
+    for (const g of MOCK_GROUPS) for (const c of g.candidates) expect(c.scoredMinutesAgo).toBeGreaterThanOrEqual(0);
+  });
+});
 
 describe("crew match ordering", () => {
   it("puts the worst-covered zone first", () => {
@@ -19,6 +36,7 @@ const placedNoura = (): MovedEntry => ({
     tier: "review",
     score: 74,
     reason: "Strong discipline (92%), no prior VIP-gate experience, nearest zone match by distance",
+    scoredMinutesAgo: 4,
   },
   zone: "Zone 3",
   role: "VIP Gate",

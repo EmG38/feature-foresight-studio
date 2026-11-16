@@ -3,7 +3,7 @@ import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { X } from "lucide-react";
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Radar } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { cn } from "@/lib/utils";
 import { QueueTab } from "@/components/admin/QueueTab";
@@ -66,7 +66,16 @@ function CrewMatchPage() {
         ))}
       </nav>
       <section className="px-8 py-6">
-        <h1 className="text-2xl font-semibold">Crew Match</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-semibold">Crew Match</h1>
+          <span className="inline-flex items-center gap-1.5 rounded-pill border border-primary-soft bg-primary-subtle px-2.5 py-1 text-xs font-medium text-primary-hover">
+            <Radar className="h-3.5 w-3.5" aria-hidden />
+            Auto-scored
+          </span>
+        </div>
+        <p className="mt-1.5 text-sm text-neutral-muted">
+          Every request below was scored automatically the moment it came in — you make the final call.
+        </p>
         <div role="tablist" className="mt-5 inline-flex gap-1 rounded-pill border border-border p-1">
           {TABS.map((t) => (
             <button

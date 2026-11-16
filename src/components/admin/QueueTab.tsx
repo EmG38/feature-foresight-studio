@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { Radar } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
-import { initials, sortByCoverage, type Candidate, type ZoneGroup } from "@/lib/crew-match/data";
+import { formatScoredAgo, initials, sortByCoverage, type Candidate, type ZoneGroup } from "@/lib/crew-match/data";
 
 interface Props {
   groups: ZoneGroup[];
@@ -67,6 +68,7 @@ function CandidateRow({ c, onPlace, onPass }: { c: Candidate; onPlace: () => voi
         <div className="min-w-0 flex-1">
           <div className={cn("text-sm font-medium", excluded && "text-neutral-muted")}>{c.name}</div>
           <p className={cn("text-sm", excluded ? "text-neutral-subtle" : "text-neutral-muted")}>{c.reason}</p>
+          <p className="mt-1 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <TierChip c={c} />
@@ -96,8 +98,9 @@ function CandidateRow({ c, onPlace, onPass }: { c: Candidate; onPlace: () => voi
 }
 
 function TierChip({ c }: { c: Candidate }) {
-  const base = "rounded-pill px-2.5 py-1 text-xs font-medium whitespace-nowrap";
-  if (c.tier === "ready") return <span className={cn(base, "bg-success-subtle text-success-hover")}>{c.score} · Ready</span>;
-  if (c.tier === "review") return <span className={cn(base, "bg-warning-subtle text-warning")}>{c.score} · Review</span>;
+  const base = "inline-flex items-center gap-1.5 rounded-pill px-2.5 py-1 text-xs font-medium whitespace-nowrap";
+  const scan = <Radar className="h-3 w-3" aria-hidden />;
+  if (c.tier === "ready") return <span className={cn(base, "bg-success-subtle text-success-hover")}>{scan}{c.score} · Ready</span>;
+  if (c.tier === "review") return <span className={cn(base, "bg-warning-subtle text-warning")}>{scan}{c.score} · Review</span>;
   return <span className={cn(base, "bg-neutral-border text-neutral-muted")}>Excluded</span>;
 }

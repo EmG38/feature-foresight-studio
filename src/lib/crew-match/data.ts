@@ -9,6 +9,8 @@ export interface Candidate {
   tier: Tier;
   score?: number;
   reason: string;
+  /** How long ago the matching engine scored this request, in whole minutes. */
+  scoredMinutesAgo: number;
 }
 
 export interface ZoneGroup {
@@ -41,11 +43,11 @@ export const MOCK_GROUPS: ZoneGroup[] = [
     totalSlots: 5,
     shift: "Day · 14:00–22:00",
     candidates: [
-      { id: "c4", staffId: "#114135", nationality: "Saudi Arabia", name: "Faisal Al-Qahtani", tier: "ready", score: 93, reason: "94% attendance, 15 prior entrance shifts, crowd-control cert valid until Aug 2027" },
-      { id: "c5", staffId: "#114142", nationality: "Saudi Arabia", name: "Reem Al-Dosari", tier: "ready", score: 90, reason: "Consistent on-time record, 7 main-entrance shifts this year, lives 4 km from venue" },
-      { id: "c6", staffId: "#114158", nationality: "Saudi Arabia", name: "Omar Al-Zahrani", tier: "ready", score: 88, reason: "Rated 4.8 by last three supervisors, ticket-scanner trained, available full event" },
-      { id: "c7", staffId: "#114163", nationality: "Saudi Arabia", name: "Lama Al-Otaibi", tier: "review", score: 68, reason: "Good ratings but two late arrivals last month, availability ends one day early" },
-      { id: "c8", staffId: "#114171", nationality: "Saudi Arabia", name: "Khalid Al-Mutairi", tier: "excluded", reason: "Already placed at another event on overlapping dates" },
+      { id: "c4", staffId: "#114135", nationality: "Saudi Arabia", name: "Faisal Al-Qahtani", tier: "ready", score: 93, reason: "94% attendance, 15 prior entrance shifts, crowd-control cert valid until Aug 2027", scoredMinutesAgo: 3 },
+      { id: "c5", staffId: "#114142", nationality: "Saudi Arabia", name: "Reem Al-Dosari", tier: "ready", score: 90, reason: "Consistent on-time record, 7 main-entrance shifts this year, lives 4 km from venue", scoredMinutesAgo: 6 },
+      { id: "c6", staffId: "#114158", nationality: "Saudi Arabia", name: "Omar Al-Zahrani", tier: "ready", score: 88, reason: "Rated 4.8 by last three supervisors, ticket-scanner trained, available full event", scoredMinutesAgo: 11 },
+      { id: "c7", staffId: "#114163", nationality: "Saudi Arabia", name: "Lama Al-Otaibi", tier: "review", score: 68, reason: "Good ratings but two late arrivals last month, availability ends one day early", scoredMinutesAgo: 18 },
+      { id: "c8", staffId: "#114171", nationality: "Saudi Arabia", name: "Khalid Al-Mutairi", tier: "excluded", reason: "Already placed at another event on overlapping dates", scoredMinutesAgo: 26 },
     ],
   },
   {
@@ -56,9 +58,9 @@ export const MOCK_GROUPS: ZoneGroup[] = [
     totalSlots: 2,
     shift: "Evening · 18:00–02:00",
     candidates: [
-      { id: "c1", staffId: "#114102", nationality: "Saudi Arabia", name: "Ahmed Al-Saud", tier: "ready", score: 96, reason: "96% attendance over 12 months, 9 prior VIP gate shifts, protocol cert valid until Mar 2027" },
-      { id: "c2", staffId: "#114117", nationality: "Saudi Arabia", name: "Noura Al-Shammari", tier: "review", score: 74, reason: "Strong discipline (92%), no prior VIP-gate experience, nearest zone match by distance" },
-      { id: "c3", staffId: "#114126", nationality: "Saudi Arabia", name: "Turki Al-Harbi", tier: "excluded", reason: "Protocol certificate expired 14 days ago" },
+      { id: "c1", staffId: "#114102", nationality: "Saudi Arabia", name: "Ahmed Al-Saud", tier: "ready", score: 96, reason: "96% attendance over 12 months, 9 prior VIP gate shifts, protocol cert valid until Mar 2027", scoredMinutesAgo: 2 },
+      { id: "c2", staffId: "#114117", nationality: "Saudi Arabia", name: "Noura Al-Shammari", tier: "review", score: 74, reason: "Strong discipline (92%), no prior VIP-gate experience, nearest zone match by distance", scoredMinutesAgo: 4 },
+      { id: "c3", staffId: "#114126", nationality: "Saudi Arabia", name: "Turki Al-Harbi", tier: "excluded", reason: "Protocol certificate expired 14 days ago", scoredMinutesAgo: 9 },
     ],
   },
 ];
@@ -104,6 +106,16 @@ export function removePlaced(
       g.zone === target.zone && g.role === target.role ? { ...g, openSlots: g.openSlots + 1 } : g,
     ),
   };
+}
+
+/** Plain-English label for when the matching engine last scored a request. */
+export function formatScoredAgo(minutes: number): string {
+  if (minutes < 1) return "Scored just now";
+  if (minutes < 60) return `Scored ${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Scored ${hours} hr ago`;
+  const days = Math.floor(hours / 24);
+  return `Scored ${days} ${days === 1 ? "day" : "days"} ago`;
 }
 
 /** Zones overview order: most open slots first; ties by lower fill ratio. */
