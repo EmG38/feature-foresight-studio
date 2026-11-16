@@ -77,3 +77,15 @@ describe("removal reopens the slot", () => {
     expect(res.groups.find((g) => g.id === "z1-main")!.openSlots).toBe(5);
   });
 });
+
+import { sortByOpenSlots as _sortOpen } from "./data";
+describe("sortByOpenSlots", () => {
+  it("puts the zone with the most open slots first", () => {
+    const out = _sortOpen(MOCK_GROUPS);
+    expect(out.map((g) => g.id)).toEqual(["z1-main", "z3-vip"]);
+  });
+  it("reorders when open counts change", () => {
+    const gs = MOCK_GROUPS.map((g) => (g.id === "z1-main" ? { ...g, openSlots: 1 } : g));
+    expect(_sortOpen(gs)[0]!.id).toBe("z3-vip");
+  });
+});

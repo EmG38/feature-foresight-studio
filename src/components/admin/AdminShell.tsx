@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Building2, CalendarDays, LayoutDashboard, MapPin, Settings, Users } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -27,6 +28,23 @@ export function AdminShell({ active, children }: { active: string; children: Rea
         <nav className="flex flex-col gap-0.5">
           {NAV.map(({ label, icon: Icon }) => {
             const isActive = label === active;
+            const cls = cn(
+              "flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors",
+              isActive ? "bg-primary-subtle text-primary-hover" : "text-neutral-muted hover:bg-muted hover:text-foreground",
+            );
+            if (label === "Applicants" || label === "Zones") {
+              return label === "Zones" ? (
+                <Link key={label} to="/zones" aria-current={isActive ? "page" : undefined} className={cls}>
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </Link>
+              ) : (
+                <Link key={label} to="/" search={{ zone: undefined }} aria-current={isActive ? "page" : undefined} className={cls}>
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </Link>
+              );
+            }
             return (
               <button
                 key={label}

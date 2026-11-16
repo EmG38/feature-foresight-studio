@@ -13,6 +13,8 @@ export interface ZoneGroup {
   zone: string;
   role: string;
   openSlots: number;
+  /** Total slots for the zone; filled = totalSlots - openSlots. */
+  totalSlots: number;
   candidates: Candidate[];
 }
 
@@ -31,6 +33,7 @@ export const MOCK_GROUPS: ZoneGroup[] = [
     zone: "Zone 1",
     role: "Main Entrance",
     openSlots: 5,
+    totalSlots: 5,
     candidates: [
       { id: "c4", name: "Faisal Al-Qahtani", tier: "ready", score: 93, reason: "94% attendance, 15 prior entrance shifts, crowd-control cert valid until Aug 2027" },
       { id: "c5", name: "Reem Al-Dosari", tier: "ready", score: 90, reason: "Consistent on-time record, 7 main-entrance shifts this year, lives 4 km from venue" },
@@ -44,6 +47,7 @@ export const MOCK_GROUPS: ZoneGroup[] = [
     zone: "Zone 3",
     role: "VIP Gate",
     openSlots: 2,
+    totalSlots: 2,
     candidates: [
       { id: "c1", name: "Ahmed Al-Saud", tier: "ready", score: 96, reason: "96% attendance over 12 months, 9 prior VIP gate shifts, protocol cert valid until Mar 2027" },
       { id: "c2", name: "Noura Al-Shammari", tier: "review", score: 74, reason: "Strong discipline (92%), no prior VIP-gate experience, nearest zone match by distance" },
@@ -93,4 +97,10 @@ export function removePlaced(
       g.zone === target.zone && g.role === target.role ? { ...g, openSlots: g.openSlots + 1 } : g,
     ),
   };
+}
+
+/** Zones overview order: most open slots first; ties by lower fill ratio. */
+export function sortByOpenSlots(groups: ZoneGroup[]): ZoneGroup[] {
+  const fill = (g: ZoneGroup) => (g.totalSlots ? (g.totalSlots - g.openSlots) / g.totalSlots : 1);
+  return [...groups].sort((a, b) => b.openSlots - a.openSlots || fill(a) - fill(b));
 }

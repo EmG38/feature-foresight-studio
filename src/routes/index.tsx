@@ -1,10 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { zodValidator } from "@tanstack/zod-adapter";
+import { z } from "zod";
+import { X } from "lucide-react";
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { cn } from "@/lib/utils";
 import { QueueTab } from "@/components/admin/QueueTab";
-import { MOCK_GROUPS, removePlaced, type MovedEntry, type ZoneGroup } from "@/lib/crew-match/data";
+import { useCrewMatch } from "@/lib/crew-match/store";
 import { MovedTable } from "@/components/admin/MovedTable";
 
 export const Route = createFileRoute("/")({
@@ -18,6 +21,7 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  validateSearch: zodValidator(z.object({ zone: z.string().optional().catch(undefined) })),
   component: CrewMatchPage,
 });
 
@@ -26,34 +30,14 @@ const TABS = ["Queue", "Placed", "Rejected", "Removed"] as const;
 type Tab = (typeof TABS)[number];
 
 function CrewMatchPage() {
+  const { zone } = Route.useSearch();
+  const navigate = useNavigate({ from: "/" });
   const [tab, setTab] = useState<Tab>("Queue");
-  const [groups, setGroups] = useState<ZoneGroup[]>(MOCK_GROUPS);
+  const { groups, placed, rejected, removed, place, pass, remove } = useCrewMatch();
   const queueCount = groups.reduce((n, g) => n + g.candidates.length, 0);
-  const [placed, setPlaced] = useState<MovedEntry[]>([]);
-  const [rejected, setRejected] = useState<MovedEntry[]>([]);
-  const [removed, setRemoved] = useState<MovedEntry[]>([]);
   const counts: Record<Tab, number> = { Queue: queueCount, Placed: placed.length, Rejected: rejected.length, Removed: removed.length };
-
-  const take = (ids: string[], decrement: boolean): MovedEntry[] => {
-    const now = new Date();
-    const out: MovedEntry[] = [];
-    for (const g of groups) for (const c of g.candidates) if (ids.includes(c.id)) out.push({ candidate: c, zone: g.zone, role: g.role, date: now });
-    setGroups((gs) =>
-      gs.map((g) => {
-        const n = g.candidates.filter((c) => ids.includes(c.id)).length;
-        return { ...g, openSlots: decrement ? Math.max(g.openSlots - n, 0) : g.openSlots, candidates: g.candidates.filter((c) => !ids.includes(c.id)) };
-      }),
-    );
-    return out;
-  };
-  const place = (ids: string[]) => { const moved = take(ids, true); setPlaced((p) => [...moved, ...p]); };
-  const pass = (id: string, reason: string) => { const moved = take([id], false).map((m) => ({ ...m, reason })); setRejected((r) => [...moved, ...r]); };
-  const remove = (id: string, reason: string) => {
-    const next = removePlaced(placed, removed, groups, id, reason, new Date());
-    setPlaced(next.placed);
-    setRemoved(next.removed);
-    setGroups(next.groups);
-  };
+  const filterGroup = zone ? groups.find((g) => g.id === zone) : undefined;
+  const queueGroups = filterGroup ? [filterGroup] : groups;
 
   return (
     <AdminShell active="Applicants">
@@ -84,8 +68,21 @@ function CrewMatchPage() {
             </button>
           ))}
         </div>
+        {tab === "Queue" && filterGroup && (
+          <div className="mt-4">
+            <button
+              type="button"
+              onClick={() => navigate({ search: { zone: undefined } })}
+              className="inline-flex items-center gap-1.5 rounded-pill border border-primary-soft bg-primary-subtle px-3 py-1 text-xs font-medium text-primary-hover hover:border-primary"
+            >
+              Showing {filterGroup.zone} · {filterGroup.role}
+              <span className="text-neutral-muted">· Clear filter</span>
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
         <div className="mt-6">
-          {tab === "Queue" && <QueueTab groups={groups} onPlace={place} onPass={pass} />}
+          {tab === "Queue" && <QueueTab groups={queueGroups} onPlace={place} onPass={pass} />}
           {tab === "Placed" && <MovedTable entries={placed} kind="placed" empty="No one placed yet" onRemove={remove} />}
           {tab === "Rejected" && <MovedTable entries={rejected} kind="rejected" empty="No one rejected yet" />}
           {tab === "Removed" && <MovedTable entries={removed} kind="removed" empty="No one removed yet" />}
