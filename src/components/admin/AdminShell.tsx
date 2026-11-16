@@ -15,7 +15,7 @@ const NAV = [
 export function AdminShell({ active, children }: { active: string; children: ReactNode }) {
   return (
     <div className="flex min-h-screen w-full bg-background">
-      <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col bg-sidebar-gradient px-3 py-5 text-sidebar-foreground">
+      <aside className="sticky top-0 hidden h-screen md:flex w-60 shrink-0 flex-col bg-sidebar-gradient px-3 py-5 text-sidebar-foreground">
         <div className="mb-8 flex items-center gap-2.5 px-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-logo-gradient text-base font-semibold text-sidebar-accent-foreground">
             Y

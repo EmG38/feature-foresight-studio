@@ -97,16 +97,16 @@ function CandidateRow({ c, locked, canPlace, onPlace, onPass }: { c: Candidate; 
   const excluded = c.tier === "excluded";
   return (
     <li className={cn("px-5 py-3.5", excluded && "bg-muted")}>
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-pill text-sm font-semibold", excluded ? "bg-neutral-border text-neutral-muted" : "bg-primary-subtle text-primary")}>
           {initials(c.name)}
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-48">
           <div className={cn("text-sm font-medium", excluded && "text-neutral-muted")}>{c.name}</div>
           <p className={cn("text-sm", excluded ? "text-neutral-subtle" : "text-neutral-muted")}>{c.reason}</p>
           <p className="mt-1 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           <TierChip c={c} />
           {!locked && c.tier === "review" && canPlace && !passing && (
             <button type="button" onClick={onPlace} className="rounded-lg border border-primary px-3 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary-subtle">
