@@ -7,4 +7,4 @@
 # Auto-scored identity
 - [x] Share the scoring badge and spark across Crew Match and weights preview.
 - [x] Add scoped glow and reduced-motion handling without changing other surfaces.
-- [x] Verify both pages and plain Excluded chips.
+- [x] Verify both pages and plain Excluded chips.- [x] Role-override Place flow: confirm step with role dropdown, per-candidate review inside Place All Ready, suggestions open the same flow

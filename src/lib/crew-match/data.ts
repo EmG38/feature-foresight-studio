@@ -215,6 +215,12 @@ export function placeAs(groups: ZoneGroup[], id: string, targetRoleId: string, n
   };
 }
 
+/** Apply several manual placements in order (each one may use a different role in its zone). */
+export function placeAsMany(groups: ZoneGroup[], picks: { id: string; roleId: string }[], now: Date): { groups: ZoneGroup[]; moved: MovedEntry[] } {
+  return picks.reduce((acc, p) => { const r = placeAs(acc.groups, p.id, p.roleId, now); return { groups: r.groups, moved: [...acc.moved, ...r.moved] }; },
+    { groups, moved: [] as MovedEntry[] });
+}
+
 /** Ready/Review candidates from OTHER roles in the same zone who could cover a short role. */
 export function suggestionsFor(g: ZoneGroup, roleId: string): { candidate: Candidate; from: RoleGroup }[] {
   return g.roles.filter((r) => r.id !== roleId && !r.confirmed)

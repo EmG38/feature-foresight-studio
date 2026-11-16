@@ -15,7 +15,7 @@ interface Props {
   onPass: (id: string, reason: string) => void;
   onConfirm: (roleId: string) => void;
   onOverride: (id: string, note: string) => void;
-  onPlaceAs: (id: string, roleId: string) => void;
+  onPlaceAs: (picks: { id: string; roleId: string }[]) => void;
 }
 
 export function QueueTab({ groups, onPlace, onPass, onConfirm, onOverride, onPlaceAs }: Props) {
@@ -47,9 +47,11 @@ export function QueueTab({ groups, onPlace, onPass, onConfirm, onOverride, onPla
   );
 }
 
-function RoleSection({ g, r, onPlace, onPass, onOverride, onConfirm, onPlaceAs }: { g: ZoneGroup; r: RoleGroup; onPlaceAs: (id: string, roleId: string) => void; onPlace: (ids: string[]) => void; onPass: (id: string, reason: string) => void; onOverride: (id: string, note: string) => void; onConfirm: () => void }) {
+function RoleSection({ g, r, onPlace, onPass, onOverride, onConfirm, onPlaceAs }: { g: ZoneGroup; r: RoleGroup; onPlaceAs: (picks: { id: string; roleId: string }[]) => void; onPlace: (ids: string[]) => void; onPass: (id: string, reason: string) => void; onOverride: (id: string, note: string) => void; onConfirm: () => void }) {
   const ready = readyIds(r);
   const [suggesting, setSuggesting] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
   const short = isShortWithNoApplicants(r);
   const suggestions = short ? suggestionsFor(g, r.id) : [];
   const pct = r.quota ? Math.min(r.filled / r.quota, 1) * 100 : 100;
@@ -69,6 +71,11 @@ function RoleSection({ g, r, onPlace, onPass, onOverride, onConfirm, onPlaceAs }
               Place All Ready ({ready.length})
             </button>
           )}
+          {ready.length > 0 && (
+            <button type="button" onClick={() => setReviewing((v) => !v)} aria-expanded={reviewing} className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
+              {reviewing ? "Close review" : "Review each"}
+            </button>
+          )}
           <button
             type="button"
             onClick={onConfirm}
@@ -84,12 +91,15 @@ function RoleSection({ g, r, onPlace, onPass, onOverride, onConfirm, onPlaceAs }
           </button>
         </div>
       </div>
+      {reviewing && ready.length > 0 && (
+        <BulkReview zone={g} home={r} ids={ready} onCancel={() => setReviewing(false)} onConfirm={(picks) => { setReviewing(false); onPlaceAs(picks); }} />
+      )}
       {r.candidates.length === 0 && !short ? (
         <p className="px-5 py-3 text-sm text-neutral-subtle">No one waiting for this role</p>
       ) : r.candidates.length > 0 && (
         <ul className="divide-y divide-border">
           {r.candidates.map((c) => (
-            <CandidateRow key={c.id} c={c} zone={g} home={r} target={r.id} locked={r.confirmed} canPlace={canPlaceInto(r)} onPlaceAs={(roleId) => onPlaceAs(c.id, roleId)} onPass={(reason) => onPass(c.id, reason)} onOverride={(note) => onOverride(c.id, note)} />
+            <CandidateRow key={c.id} c={c} zone={g} home={r} target={r.id} locked={r.confirmed} canPlace={canPlaceInto(r)} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} onOverride={(note) => onOverride(c.id, note)} />
           ))}
         </ul>
       )}
@@ -106,7 +116,17 @@ function RoleSection({ g, r, onPlace, onPass, onOverride, onConfirm, onPlaceAs }
           {suggesting && suggestions.length > 0 && (
             <ul className="mt-3 divide-y divide-border rounded-lg border border-border">
               {suggestions.map(({ candidate: c, from }) => (
-                <CandidateRow key={c.id} c={c} zone={g} home={from} target={r.id} appliedNote={`Applied as ${from.role}`} locked={false} canPlace onPlaceAs={(roleId) => onPlaceAs(c.id, roleId)} />
+                <li key={c.id} className="px-4 py-3">
+                  <button type="button" onClick={() => setPicked(picked === c.id ? null : c.id)} aria-expanded={picked === c.id} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-left">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-primary-subtle text-xs font-semibold text-primary">{initials(c.name)}</span>
+                    <span className="font-medium">{c.name}</span>
+                    <span className="text-xs text-neutral-subtle">Applied as {from.role}</span>
+                    <span className="ml-auto"><TierChip c={c} /></span>
+                  </button>
+                  {picked === c.id && (
+                    <PlacePanel c={c} zone={g} home={from} initialTarget={r.id} onCancel={() => setPicked(null)} onConfirm={(roleId) => { setPicked(null); onPlaceAs([{ id: c.id, roleId }]); }} />
+                  )}
+                </li>
               ))}
             </ul>
           )}
@@ -116,15 +136,13 @@ function RoleSection({ g, r, onPlace, onPass, onOverride, onConfirm, onPlaceAs }
   );
 }
 
-function CandidateRow({ c, zone, home, target: initialTarget, appliedNote, locked, canPlace, onPlaceAs, onPass, onOverride }: {
-  c: Candidate; zone: ZoneGroup; home: RoleGroup; target: string; appliedNote?: string; locked: boolean; canPlace: boolean;
+function CandidateRow({ c, zone, home, locked, canPlace, onPlaceAs, onPass, onOverride }: {
+  c: Candidate; zone: ZoneGroup; home: RoleGroup; locked: boolean; canPlace: boolean;
   onPlaceAs: (roleId: string) => void; onPass?: (reason: string) => void; onOverride?: (note: string) => void;
 }) {
-  const [target, setTarget] = useState(initialTarget);
-  // Roles they can be placed into: their own, plus any open, unconfirmed role in this zone.
-  const options = zone.roles.filter((r) => r.id === home.id || canPlaceInto(r));
-  const targetRole = zone.roles.find((r) => r.id === target);
-  const canPlaceHere = target === home.id ? canPlace : !!targetRole && canPlaceInto(targetRole);
+  const [placing, setPlacing] = useState(false);
+  // Place is offered while this role or any other role in the zone still has room.
+  const anyRoom = canPlace || zone.roles.some((r) => r.id !== home.id && canPlaceInto(r));
   const [passing, setPassing] = useState(false);
   const [overriding, setOverriding] = useState(false);
   const excluded = c.tier === "excluded";
@@ -137,30 +155,17 @@ function CandidateRow({ c, zone, home, target: initialTarget, appliedNote, locke
         <div className="min-w-0 flex-1 basis-48">
           <div className={cn("text-sm font-medium", excluded && "text-neutral-muted")}>{c.name}</div>
           <p className={cn("text-sm", excluded ? "text-neutral-subtle" : "text-neutral-muted")}>{c.reason}</p>
-          {appliedNote && <p className="mt-1 text-xs text-neutral-subtle">{appliedNote}</p>}
           {c.overrideNote && <p className="mt-1 text-xs text-warning">Exclusion overridden: {c.overrideNote}</p>}
           <p className="mt-1 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <TierChip c={c} />
-          {!locked && canPass(c) && !passing && options.length > 0 && (
-            <>
-              <select
-                aria-label={`Role for ${c.name}`}
-                value={target}
-                onChange={(e) => setTarget(e.target.value)}
-                className={cn("h-8 rounded-lg border bg-background px-2 text-sm outline-none focus:border-primary", target !== home.id ? "border-warning text-warning" : "border-border text-neutral-muted")}
-              >
-                {options.map((r) => <option key={r.id} value={r.id}>{r.role}{r.id === home.id ? " (applied)" : ""}</option>)}
-              </select>
-              {canPlaceHere && (
-                <button type="button" onClick={() => onPlaceAs(target)} className="rounded-lg border border-primary px-3 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary-subtle">
-                  {target === home.id ? "Place" : `Place as ${targetRole?.role}`}
-                </button>
-              )}
-            </>
+          {!locked && canPass(c) && !passing && !placing && anyRoom && (
+            <button type="button" onClick={() => setPlacing(true)} className="rounded-lg border border-primary px-3 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary-subtle">
+              Place
+            </button>
           )}
-          {!locked && onPass && canPass(c) && !passing && (
+          {!locked && onPass && canPass(c) && !passing && !placing && (
             <button type="button" onClick={() => setPassing(true)} className="rounded-lg border border-border px-3 py-1 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
               Reject
             </button>
@@ -172,6 +177,9 @@ function CandidateRow({ c, zone, home, target: initialTarget, appliedNote, locke
           )}
         </div>
       </div>
+      {placing && !locked && (
+        <PlacePanel c={c} zone={zone} home={home} initialTarget={canPlace ? home.id : undefined} onCancel={() => setPlacing(false)} onConfirm={(roleId) => { setPlacing(false); onPlaceAs(roleId); }} />
+      )}
       {passing && !locked && (
         <ReasonPrompt className="mt-3 pl-14" placeholder="Reason for rejecting (short reason)" confirmLabel="Confirm reject" onConfirm={(r) => onPass?.(r)} onCancel={() => setPassing(false)} />
       )}
@@ -179,6 +187,72 @@ function CandidateRow({ c, zone, home, target: initialTarget, appliedNote, locke
         <ReasonPrompt className="mt-3 pl-14" placeholder="Why override this exclusion?" confirmLabel="Move to Review" onConfirm={(n) => { setOverriding(false); onOverride(n); }} onCancel={() => setOverriding(false)} />
       )}
     </li>
+  );
+}
+
+/** Roles someone can be placed into: their own (if it has room) plus any open, unconfirmed role in the same zone. */
+function placeOptions(zone: ZoneGroup, home: RoleGroup) {
+  return zone.roles.filter((r) => canPlaceInto(r));
+}
+
+function RoleSelect({ zone, home, value, onChange, label }: { zone: ZoneGroup; home: RoleGroup; value: string; onChange: (v: string) => void; label: string }) {
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={cn("h-8 rounded-lg border bg-background px-2 text-sm outline-none focus:border-primary", value !== home.id ? "border-warning text-warning" : "border-border text-foreground")}
+    >
+      {placeOptions(zone, home).map((r) => <option key={r.id} value={r.id}>{r.role}{r.id === home.id ? " (applied)" : ""}</option>)}
+    </select>
+  );
+}
+
+/** The single reviewed Place step: choose the role (defaults to what they applied for), then confirm. */
+function PlacePanel({ c, zone, home, initialTarget, onConfirm, onCancel }: { c: Candidate; zone: ZoneGroup; home: RoleGroup; initialTarget?: string | undefined; onConfirm: (roleId: string) => void; onCancel: () => void }) {
+  const opts = placeOptions(zone, home);
+  const [target, setTarget] = useState(initialTarget && opts.some((r) => r.id === initialTarget) ? initialTarget : opts[0]?.id ?? home.id);
+  const t = zone.roles.find((r) => r.id === target);
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2.5 text-sm">
+      <span>Place {c.name.split(" ")[0]} as</span>
+      <RoleSelect zone={zone} home={home} value={target} onChange={setTarget} label={`Role for ${c.name}`} />
+      {target !== home.id && t && (
+        <span className="basis-full text-xs text-warning">Role override: fills a {t.role} slot. {home.role} keeps its open spot.</span>
+      )}
+      <div className="ml-auto flex items-center gap-2">
+        <button type="button" onClick={() => onConfirm(target)} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
+          {target === home.id ? "Confirm place" : `Confirm as ${t?.role}`}
+        </button>
+        <button type="button" onClick={onCancel} className="px-2 text-sm text-neutral-muted hover:text-foreground">Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+/** Place All Ready, opened per candidate: each Ready person gets their own role dropdown before one confirm. */
+function BulkReview({ zone, home, ids, onConfirm, onCancel }: { zone: ZoneGroup; home: RoleGroup; ids: string[]; onConfirm: (picks: { id: string; roleId: string }[]) => void; onCancel: () => void }) {
+  const people = ids.map((id) => home.candidates.find((c) => c.id === id)!).filter(Boolean);
+  const [roles, setRoles] = useState<Record<string, string>>(() => Object.fromEntries(people.map((c) => [c.id, home.id])));
+  return (
+    <div className="border-b border-border px-5 py-3">
+      <p className="mb-2 text-xs text-neutral-muted">Check each person's role, then place them together. Changing a role uses that role's slot instead.</p>
+      <ul className="divide-y divide-border rounded-lg border border-border">
+        {people.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
+            <span className="font-medium">{c.name}</span>
+            <TierChip c={c} />
+            <span className="ml-auto"><RoleSelect zone={zone} home={home} value={roles[c.id]!} onChange={(v) => setRoles((m) => ({ ...m, [c.id]: v }))} label={`Role for ${c.name}`} /></span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 flex items-center justify-end gap-2">
+        <button type="button" onClick={onCancel} className="px-2 text-sm text-neutral-muted hover:text-foreground">Cancel</button>
+        <button type="button" onClick={() => onConfirm(people.map((c) => ({ id: c.id, roleId: roles[c.id]! })))} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
+          Confirm place ({people.length})
+        </button>
+      </div>
+    </div>
   );
 }
 

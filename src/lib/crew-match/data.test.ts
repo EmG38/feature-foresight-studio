@@ -145,3 +145,13 @@ describe("role override placement", () => {
     expect(_sg(vip, "z3-vip:Host").map((s) => s.candidate.id)).toEqual(["c1", "c2"]);
   });
 });
+
+import { placeAsMany as _pam } from "./data";
+describe("Place All Ready reviewed per candidate", () => {
+  it("each pick uses its chosen role's slot", () => {
+    const r = _pam(_G, [{ id: "c4", roleId: "z1-main:Usher" }, { id: "c5", roleId: "z1-main:Supervisor" }], new Date());
+    const [usher, , sup] = r.groups[0]!.roles;
+    expect(usher!.filled).toBe(1);
+    expect(sup!.filled).toBe(1);
+  });
+});
