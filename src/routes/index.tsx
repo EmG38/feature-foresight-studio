@@ -5,6 +5,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { cn } from "@/lib/utils";
 import { QueueTab } from "@/components/admin/QueueTab";
 import { MOCK_GROUPS, type ZoneGroup } from "@/lib/crew-match/data";
+import { MovedTable, type MovedEntry } from "@/components/admin/MovedTable";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -28,17 +29,26 @@ function CrewMatchPage() {
   const [tab, setTab] = useState<Tab>("Queue");
   const [groups, setGroups] = useState<ZoneGroup[]>(MOCK_GROUPS);
   const queueCount = groups.reduce((n, g) => n + g.candidates.length, 0);
-  const removeFromQueue = (ids: string[], placed: boolean) =>
+  const [placed, setPlaced] = useState<MovedEntry[]>([]);
+  const [rejected, setRejected] = useState<MovedEntry[]>([]);
+  const [removed] = useState<MovedEntry[]>([]);
+  const counts: Record<Tab, number> = { Queue: queueCount, Placed: placed.length, Rejected: rejected.length, Removed: removed.length };
+
+  const take = (ids: string[], decrement: boolean): MovedEntry[] => {
+    const now = new Date();
+    const out: MovedEntry[] = [];
+    for (const g of groups) for (const c of g.candidates) if (ids.includes(c.id)) out.push({ candidate: c, zone: g.zone, role: g.role, date: now });
     setGroups((gs) =>
       gs.map((g) => {
-        const placedHere = placed ? g.candidates.filter((c) => ids.includes(c.id)).length : 0;
-        return {
-          ...g,
-          openSlots: Math.max(g.openSlots - placedHere, 0),
-          candidates: g.candidates.filter((c) => !ids.includes(c.id)),
-        };
+        const n = g.candidates.filter((c) => ids.includes(c.id)).length;
+        return { ...g, openSlots: decrement ? Math.max(g.openSlots - n, 0) : g.openSlots, candidates: g.candidates.filter((c) => !ids.includes(c.id)) };
       }),
     );
+    return out;
+  };
+  const place = (ids: string[]) => { const moved = take(ids, true); setPlaced((p) => [...moved, ...p]); };
+  const pass = (id: string, reason: string) => { const moved = take([id], false).map((m) => ({ ...m, reason })); setRejected((r) => [...moved, ...r]); };
+
   return (
     <AdminShell active="Applicants">
       <header className="border-b border-border px-8 py-4">
@@ -64,22 +74,15 @@ function CrewMatchPage() {
                 tab === t ? "bg-primary text-primary-foreground" : "text-neutral-muted hover:text-foreground",
               )}
             >
-              {t === "Queue" ? `Queue · ${queueCount}` : t}
+              {`${t} · ${counts[t]}`}
             </button>
           ))}
         </div>
         <div className="mt-6">
-          {tab === "Queue" ? (
-            <QueueTab
-              groups={groups}
-              onPlace={(ids) => removeFromQueue(ids, true)}
-              onPass={(id) => removeFromQueue([id], false)}
-            />
-          ) : (
-        <div className="flex h-80 items-center justify-center rounded-surface border border-dashed border-border text-sm text-neutral-subtle">
-          {tab} content coming next
-        </div>
-          )}
+          {tab === "Queue" && <QueueTab groups={groups} onPlace={place} onPass={pass} />}
+          {tab === "Placed" && <MovedTable entries={placed} kind="placed" empty="No one placed yet" />}
+          {tab === "Rejected" && <MovedTable entries={rejected} kind="rejected" empty="No one rejected yet" />}
+          {tab === "Removed" && <MovedTable entries={removed} kind="removed" empty="No one removed yet" />}
         </div>
       </section>
     </AdminShell>
