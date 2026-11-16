@@ -32,4 +32,5 @@ use the editor.
 <!-- AGENT-MEMORY:BEGIN -->
 - Keep Crew Match's context and consumer hook in a non-component module, separate from its refreshable provider; this preserves context identity during live updates. Mount the provider once above the root Outlet so Crew Match and Zones share in-memory state across navigation.
 - Keep zone display metadata separate from Crew Match candidate groups; derive overview counts from shared groups and moved candidates so empty zones remain visible without seeding extra applicants. A zone-filtered queue must stay empty when no group matches, never fall back to the full queue.
+- Render scoring badges and score icons through shared AutoScoredBadge/ScoringSpark components, with effects scoped in global semantic CSS tokens; this keeps the marker consistent without affecting other surfaces.
 <!-- AGENT-MEMORY:END -->

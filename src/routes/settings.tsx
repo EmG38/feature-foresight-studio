@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { ChevronRight, Radar, Check } from "lucide-react";
+import { ChevronRight, Check } from "lucide-react";
+import { AutoScoredBadge, ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { AHMED_FACTORS, DEFAULT_WEIGHTS, FACTORS, rebalance, scoreWith, totalOf, type Weights } from "@/lib/weights/weights";
 
@@ -39,10 +40,7 @@ function SettingsPage() {
       <section className="max-w-3xl px-8 py-6">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-semibold">AI Matching Weights</h1>
-          <span className="inline-flex items-center gap-1.5 rounded-pill border border-primary-soft bg-primary-subtle px-2.5 py-1 text-xs font-medium text-primary-hover">
-            <Radar className="h-3.5 w-3.5" aria-hidden />
-            Auto-scored
-          </span>
+          <AutoScoredBadge />
         </div>
         <p className="mt-1.5 text-sm text-neutral-muted">These weights decide how Crew Match scores every applicant request.</p>
 
@@ -81,7 +79,7 @@ function SettingsPage() {
           </div>
           <div className="text-right">
             <span className="inline-flex items-center gap-1 rounded-pill bg-success-subtle px-2.5 py-1 text-sm font-semibold text-success-hover">
-              <Radar className="h-3.5 w-3.5" aria-hidden />
+              <ScoringSpark />
               {score}
             </span>
             <div className="mt-1 text-xs text-neutral-muted" data-testid="delta">

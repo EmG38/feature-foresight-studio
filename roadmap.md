@@ -3,3 +3,8 @@
 - [x] Share live open counts and retain zone-filtered Queue navigation, including zones with no candidates.
 - [x] Add default most-open expansion and zone/applicant controls.
 - [x] Verify tests, layout, and cross-page placement/removal counts.
+
+# Auto-scored identity
+- [x] Share the scoring badge and spark across Crew Match and weights preview.
+- [x] Add scoped glow and reduced-motion handling without changing other surfaces.
+- [x] Verify both pages and plain Excluded chips.

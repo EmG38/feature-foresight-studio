@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Radar } from "lucide-react";
+import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { cn } from "@/lib/utils";
 import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
 import { canPass, formatScoredAgo, initials, readyIds, sortByCoverage, type Candidate, type ZoneGroup } from "@/lib/crew-match/data";
@@ -99,7 +99,7 @@ function CandidateRow({ c, onPlace, onPass }: { c: Candidate; onPlace: () => voi
 
 function TierChip({ c }: { c: Candidate }) {
   const base = "inline-flex items-center gap-1.5 rounded-pill px-2.5 py-1 text-xs font-medium whitespace-nowrap";
-  const scan = <Radar className="h-3 w-3" aria-hidden />;
+  const scan = <ScoringSpark className="h-3 w-3" />;
   if (c.tier === "ready") return <span className={cn(base, "bg-success-subtle text-success-hover")}>{scan}{c.score} · Ready</span>;
   if (c.tier === "review") return <span className={cn(base, "bg-warning-subtle text-warning")}>{scan}{c.score} · Review</span>;
   return <span className={cn(base, "bg-neutral-border text-neutral-muted")}>Excluded</span>;
