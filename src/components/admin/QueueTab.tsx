@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
 import { OverridePanel } from "@/components/admin/OverridePanel";
 import {
-  canPass, canPlaceInto, formatScoredAgo, isShortWithNoApplicants, suggestionsFor, suggestionReason, initials, isZoneFull, openSlots, readyIds, sortByCoverage, zoneOpen,
+  canPass, canPlaceInto, formatScoredAgo, isActionable, isShortWithNoApplicants, suggestionsFor, suggestionReason, initials, isZoneFull, openSlots, readyIds, sortByCoverage, zoneOpen,
   type Candidate, type RoleGroup, type ZoneGroup,
 } from "@/lib/crew-match/data";
 
@@ -32,12 +32,20 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
   }
   return (
     <div className="flex flex-col gap-4">
-      {sortByCoverage(groups).map((g) => (
-        <section key={g.id} className="overflow-hidden rounded-card border border-border bg-card">
+      {sortByCoverage(groups).map((g, i) => (
+        <section
+          key={g.id}
+          style={{ animationDelay: `${Math.min(i * 50, 250)}ms` }}
+          className={cn(
+            "enter-rise overflow-hidden rounded-card border border-border border-l-4 bg-card",
+            isZoneFull(g) ? "border-l-success" : isActionable(g) ? "border-l-primary" : "border-l-transparent",
+          )}
+        >
           <header className="flex items-center gap-3 border-b border-border px-5 py-3.5">
             <h2 className="text-base font-semibold">
-              {g.zone} · {g.area} · <span className="text-neutral-muted">{zoneOpen(g)} open</span>
+              {g.zone} · {g.area}
             </h2>
+            <span className="rounded-pill bg-primary-subtle px-2.5 py-0.5 text-xs font-medium text-primary-hover">{zoneOpen(g)} open</span>
             {isZoneFull(g) && <FullBadge />}
           </header>
           <div className="divide-y divide-border">
@@ -64,8 +72,8 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 bg-muted/50 px-5 py-3">
         <h3 className="text-sm font-semibold">{r.role} <span className="font-normal text-neutral-muted">({r.quota} needed)</span></h3>
         <div className="flex items-center gap-2">
-          <div className="h-1.5 w-24 overflow-hidden rounded-pill bg-neutral-border">
-            <div className={cn("h-full rounded-pill", openSlots(r) === 0 ? "bg-success" : "bg-primary")} style={{ width: `${pct}%` }} />
+          <div className="h-2 w-24 overflow-hidden rounded-pill bg-neutral-border/60 shadow-[inset_0_1px_1px_rgba(0,0,0,0.04)]">
+            <div className={cn("h-full rounded-pill transition-[width] duration-500 ease-out", openSlots(r) === 0 ? "bg-success" : "bg-primary")} style={{ width: `${pct}%` }} />
           </div>
           <span className="text-xs text-neutral-muted">{Math.min(r.filled, r.quota)}/{r.quota} filled</span>
         </div>
@@ -151,7 +159,7 @@ function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggestFor, su
           <p className={cn("text-sm", excluded ? "text-neutral-subtle" : "text-neutral-muted")}>{c.reason}</p>
           {suggestFor && <p className="mt-1 text-xs text-neutral-subtle">{suggestReason ?? `Applied as ${c.overriddenFrom ?? home.role}`}</p>}
           {c.overriddenFrom && <p className="mt-1 text-xs text-warning">AI exclusion overridden{c.overriddenFrom !== home.role ? ` · applied as ${c.overriddenFrom}` : ""}</p>}
-          <p className="mt-1 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
+          <p className={cn("mt-1 text-xs", c.scoredMinutesAgo < 5 ? "font-medium text-primary" : "text-neutral-subtle")}>{formatScoredAgo(c.scoredMinutesAgo)}</p>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <TierChip c={c} role={home.role} zoneLabel={`${zone.zone} · ${zone.area}`} />

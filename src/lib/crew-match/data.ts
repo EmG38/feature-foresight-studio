@@ -149,6 +149,8 @@ export const zoneFilled = (g: ZoneGroup) => g.roles.reduce((n, r) => n + Math.mi
 export const zoneCandidates = (g: ZoneGroup) => g.roles.flatMap((r) => r.candidates);
 /** A zone is Full once every role has hit its quota. */
 export const isZoneFull = (g: ZoneGroup) => g.roles.length > 0 && g.roles.every((r) => r.filled >= r.quota);
+/** Ready/Review candidates waiting anywhere in a zone right now — the number Crew Match would act on. */
+export const zoneReadyCount = (g: ZoneGroup) => zoneCandidates(g).filter(canPass).length;
 
 /** Share of a zone's open slots that Ready candidates would fill (capped per role). */
 export function coverage(g: ZoneGroup): number {

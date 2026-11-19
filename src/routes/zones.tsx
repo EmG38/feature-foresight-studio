@@ -1,12 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ChevronRight, Plus, UserRound } from "lucide-react";
+import { ChevronRight, MapPin, Plus, UserRound } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { ZONES, sortZones, zoneSummary, type ZoneDetails } from "@/lib/crew-match/zones";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { FullBadge } from "@/components/admin/FullBadge";
+import { CoverageRing } from "@/components/admin/CoverageRing";
+import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
+import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/zones")({
@@ -49,13 +52,35 @@ function ZonesPage() {
           <Button onClick={() => setAdding(true)}><Plus />Add Zone</Button>
         </div>
         <Accordion type="single" collapsible value={expanded} onValueChange={setExpanded} className="mt-6 overflow-hidden rounded-lg border border-border">
-          {zones.map((zone) => {
+          {zones.map((zone, i) => {
             const summary = zoneSummary(zone, groups, moved);
+            const ringState = summary.full ? "full" as const : summary.readyCount > 0 ? "actionable" as const : "quiet" as const;
+            const ringValue = summary.quota > 0 ? summary.totalStaff / summary.quota : 0;
+            const fillPct = summary.quota > 0 ? Math.round((summary.totalStaff / summary.quota) * 100) : 0;
             return (
-              <AccordionItem key={zone.id} value={zone.id} className="last:border-b-0">
+              <AccordionItem
+                key={zone.id} value={zone.id}
+                style={{ animationDelay: `${Math.min(i * 50, 250)}ms` }}
+                className={cn(
+                  "enter-rise border-l-4 last:border-b-0",
+                  ringState === "actionable" ? "border-l-primary" : ringState === "full" ? "border-l-success" : "border-l-transparent",
+                )}
+              >
                 <AccordionTrigger className="gap-3 px-4 py-5 hover:no-underline sm:px-5">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-primary-soft bg-primary-subtle text-sm font-semibold text-primary">{zone.badge}</span>
-                  <span className="min-w-0 flex-1"><span className="flex items-center gap-2 text-base font-medium">{zone.name}{summary.full && <FullBadge />}</span><span className="mt-0.5 block text-xs font-normal text-neutral-muted">{zone.type}</span></span>
+                  <CoverageRing value={ringValue} state={ringState}>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-primary-soft bg-primary-subtle text-sm font-semibold text-primary">{zone.badge}</span>
+                  </CoverageRing>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2 text-base font-medium">
+                      {zone.name}{summary.full && <FullBadge />}
+                      {summary.readyCount > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-pill bg-primary-subtle px-2 py-0.5 text-xs font-medium text-primary-hover">
+                          <ScoringSpark className="h-3 w-3" />{summary.readyCount} ready now
+                        </span>
+                      )}
+                    </span>
+                    <span className="mt-0.5 block text-xs font-normal text-neutral-muted">{zone.type} · {fillPct}% filled</span>
+                  </span>
                   <span className="text-right text-xs font-normal text-neutral-muted sm:text-sm">Total Staff: <span className="font-semibold text-foreground">{summary.totalStaff}</span></span>
                 </AccordionTrigger>
                 <AccordionContent className="px-4 pb-5 sm:px-5">
@@ -73,6 +98,17 @@ function ZonesPage() {
                         <div><dt className="text-xs text-neutral-muted">Total Requests</dt><dd className="mt-1 text-xl font-semibold">{summary.applicants.length}</dd><p className="mt-0.5 text-[11px] text-neutral-subtle">Includes already placed or rejected</p></div>
                         <div><dt className="text-xs text-neutral-muted">Open Slots</dt><dd className="mt-1 text-xl font-semibold text-primary">{summary.openSlots}</dd><p className="mt-0.5 text-[11px] text-neutral-subtle">Same number Crew Match shows as "{summary.openSlots} open"</p></div>
                       </dl>
+                      {summary.quota > 0 && (
+                        <div className="mt-4">
+                          <div className="h-2 overflow-hidden rounded-pill bg-neutral-border/60 shadow-[inset_0_1px_1px_rgba(0,0,0,0.04)]">
+                            <div
+                              className={cn("h-full rounded-pill transition-[width] duration-500 ease-out", summary.full ? "bg-success" : "bg-primary")}
+                              style={{ width: `${fillPct}%` }}
+                            />
+                          </div>
+                          <p className="mt-1 text-[11px] text-neutral-subtle">{summary.totalStaff} of {summary.quota} roles staffed</p>
+                        </div>
+                      )}
                       <ul className="mt-4 grid gap-1.5">
                         {summary.roles.map((r) => (
                           <li key={r.id} className="flex items-center justify-between gap-3 text-sm">
@@ -95,7 +131,10 @@ function ZonesPage() {
         </Accordion>
         <div className="mt-8">
           <h2 className="text-base font-semibold">Zone Map</h2>
-          <div aria-label="Zone map placeholder" className="mt-3 h-48 rounded-lg border border-border bg-muted" />
+          <div className="mt-3 flex h-48 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border text-neutral-subtle">
+            <MapPin className="h-5 w-5" />
+            <p className="text-sm">Map view coming soon</p>
+          </div>
         </div>
       </section>
       <Dialog open={adding} onOpenChange={setAdding}>

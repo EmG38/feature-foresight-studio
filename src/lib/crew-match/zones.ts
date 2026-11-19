@@ -1,4 +1,4 @@
-import { coverage, isActionable, isZoneFull, zoneCandidates, zoneFilled, zoneOpen, type MovedEntry, type ZoneGroup } from "./data";
+import { coverage, isActionable, isZoneFull, zoneCandidates, zoneFilled, zoneOpen, zoneQuota, zoneReadyCount, type MovedEntry, type ZoneGroup } from "./data";
 
 export interface ZoneDetails {
   id: string;
@@ -33,6 +33,9 @@ export function zoneSummary(zone: ZoneDetails, groups: ZoneGroup[], moved: Moved
     male: applicants.length - female,
     openSlots: group ? zoneOpen(group) : 0,
     totalStaff: group ? zoneFilled(group) : 0,
+    quota: group ? zoneQuota(group) : 0,
+    readyCount: group ? zoneReadyCount(group) : 0,
+    actionable: group ? isActionable(group) : false,
     full: group ? isZoneFull(group) : false,
     roles: group?.roles ?? [],
   };
