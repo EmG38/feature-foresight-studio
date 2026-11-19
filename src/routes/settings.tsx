@@ -75,7 +75,8 @@ function SettingsPage() {
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-subtle text-sm font-semibold text-primary">AA</div>
           <div className="flex-1">
             <div className="text-sm font-medium">Preview · Ahmed Al-Saud</div>
-            <div className="text-xs text-neutral-muted">Zone 3 · VIP Gate — currently scored {base} in the Queue</div>
+            <div className="text-xs text-neutral-muted">Currently scored {base} for Security in Zone 3 · VIP Gate</div>
+            <div className="text-xs text-neutral-subtle">Scores are per zone and role — the same applicant can score differently elsewhere</div>
           </div>
           <div className="text-right">
             <span className="inline-flex items-center gap-1 rounded-pill bg-success-subtle px-2.5 py-1 text-sm font-semibold text-success-hover">

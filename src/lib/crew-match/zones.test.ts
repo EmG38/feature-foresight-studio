@@ -12,8 +12,8 @@ describe("Zones overview", () => {
     expect(zoneSummary(z("z1-main"), MOCK_GROUPS, []).openSlots).toBe(9);
     expect(zoneSummary(z("z2-logistics"), MOCK_GROUPS, []).applicants).toHaveLength(0);
   });
-  it("defaults to the zone with most open slots", () => {
-    expect(sortZones(ZONES, MOCK_GROUPS)[0]?.id).toBe("z1-main");
+  it("defaults to the worst-covered zone that still has someone to review — same order Crew Match uses", () => {
+    expect(sortZones(ZONES, MOCK_GROUPS)[0]?.id).toBe("z5-food");
   });
   it("marks a zone Full when all roles hit quota", () => {
     expect(zoneSummary(z("z4-media"), MOCK_GROUPS, []).full).toBe(true);

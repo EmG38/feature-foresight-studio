@@ -4,7 +4,7 @@ export type Weights = Record<FactorId, number>;
 export const FACTORS: { id: FactorId; label: string; hint: string }[] = [
   { id: "attendance", label: "Attendance history", hint: "Show-up rate over the last 12 months" },
   { id: "experience", label: "Role experience", hint: "Prior shifts in the same role" },
-  { id: "proximity", label: "Proximity to zone", hint: "Distance from home to assigned zone" },
+  { id: "proximity", label: "Proximity to zone", hint: "Distance from home to the zone being matched — computed per zone, not a fixed applicant attribute" },
   { id: "certification", label: "Certification validity", hint: "Required certificates current" },
   { id: "supervisor", label: "Supervisor rating", hint: "Average rating from past supervisors" },
 ];

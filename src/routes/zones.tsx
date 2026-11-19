@@ -70,8 +70,8 @@ function ZonesPage() {
                     <div>
                       <h2 className="text-sm font-semibold">Staffing Summary</h2>
                       <dl className="mt-4 grid grid-cols-2 gap-4">
-                        <div><dt className="text-xs text-neutral-muted">Total Applicants</dt><dd className="mt-1 text-xl font-semibold">{summary.applicants.length}</dd></div>
-                        <div><dt className="text-xs text-neutral-muted">Open Slots</dt><dd className="mt-1 text-xl font-semibold text-primary">{summary.openSlots}</dd></div>
+                        <div><dt className="text-xs text-neutral-muted">Total Requests</dt><dd className="mt-1 text-xl font-semibold">{summary.applicants.length}</dd><p className="mt-0.5 text-[11px] text-neutral-subtle">Includes already placed or rejected</p></div>
+                        <div><dt className="text-xs text-neutral-muted">Open Slots</dt><dd className="mt-1 text-xl font-semibold text-primary">{summary.openSlots}</dd><p className="mt-0.5 text-[11px] text-neutral-subtle">Same number Crew Match shows as "{summary.openSlots} open"</p></div>
                       </dl>
                       <ul className="mt-4 grid gap-1.5">
                         {summary.roles.map((r) => (

@@ -33,8 +33,12 @@ describe("roles and zones", () => {
     expect(roleOf(MOCK_GROUPS, "z3-vip", "Security").candidates.map((c) => c.id)).toEqual(["c1", "c2", "c3"]);
     expect(roleOf(MOCK_GROUPS, "z1-main", "Usher").candidates.map((c) => c.id)).toEqual(["c4", "c5", "c6", "c7", "c8"]);
   });
-  it("orders worst-covered zone first", () => {
-    expect(sortByCoverage(MOCK_GROUPS)[0]!.roles.every((r) => r.candidates.length === 0)).toBe(true);
+  it("orders the worst-covered zone with someone to review first, empty zones last", () => {
+    const sorted = sortByCoverage(MOCK_GROUPS);
+    // z5-food has the worst ready-coverage among zones that actually have Ready/Review people.
+    expect(sorted[0]!.id).toBe("z5-food");
+    // A zone with nobody waiting anywhere isn't "worst covered" — it has nothing to act on, so it sorts last.
+    expect(sorted.at(-1)!.roles.every((r) => r.candidates.length === 0)).toBe(true);
   });
 });
 

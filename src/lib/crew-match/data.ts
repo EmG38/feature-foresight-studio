@@ -158,14 +158,25 @@ export function coverage(g: ZoneGroup): number {
   return ready / open;
 }
 
-/** Worst-covered zone first; ties go to the zone with more open slots. */
-export function sortByCoverage(groups: ZoneGroup[]): ZoneGroup[] {
-  return [...groups].sort((a, b) => coverage(a) - coverage(b) || zoneOpen(b) - zoneOpen(a));
-}
-
 /** Reject is offered on scored rows; Excluded rows never entered scoring. */
 export function canPass(c: Candidate): boolean {
   return c.tier === "ready" || c.tier === "review";
+}
+
+/** A zone has real work waiting when at least one of its roles has a Ready or Review applicant. */
+export const isActionable = (g: ZoneGroup) => zoneCandidates(g).some(canPass);
+
+/**
+ * Zones with a real pending decision first (worst-covered among those first); zones with
+ * nobody to review right now sort last regardless of how many slots they have open — an
+ * empty zone isn't "worst covered", it's just nothing to act on yet.
+ */
+export function sortByCoverage(groups: ZoneGroup[]): ZoneGroup[] {
+  return [...groups].sort((a, b) => {
+    const aActionable = isActionable(a), bActionable = isActionable(b);
+    if (aActionable !== bActionable) return aActionable ? -1 : 1;
+    return coverage(a) - coverage(b) || zoneOpen(b) - zoneOpen(a);
+  });
 }
 
 /** Whether new people can still be placed into this role. */
@@ -233,10 +244,18 @@ export function placeAsMany(groups: ZoneGroup[], picks: { id: string; roleId: st
     { groups, moved: [] as MovedEntry[] });
 }
 
-/** Ready/Review candidates from every OTHER role in ANY zone of the event who could cover a short role. */
+/** Ready/Review candidates from every OTHER role in ANY zone of the event who could cover a short role, best score first. */
 export function suggestionsFor(groups: ZoneGroup[], roleId: string): { candidate: Candidate; from: RoleGroup; fromZone: ZoneGroup }[] {
   return groups.flatMap((z) => z.roles.filter((r) => r.id !== roleId)
-    .flatMap((r) => r.candidates.filter(canPass).map((candidate) => ({ candidate, from: r, fromZone: z }))));
+    .flatMap((r) => r.candidates.filter(canPass).map((candidate) => ({ candidate, from: r, fromZone: z }))))
+    .sort((a, b) => (b.candidate.score ?? 0) - (a.candidate.score ?? 0));
+}
+
+/** Short, honest reason to show on a cross-role suggestion row — never implies they're a role match, just a candidate worth a look. */
+export function suggestionReason(candidate: Candidate, from: RoleGroup): string {
+  return candidate.tier === "ready"
+    ? `Scored ${candidate.score} as ${from.role} — strong general record, no history in this specific role`
+    : `Scored ${candidate.score} as ${from.role} — borderline even there, review closely before placing`;
 }
 
 /** A role is short with nobody of its own left to review: open slots but no Ready/Review applicants. */

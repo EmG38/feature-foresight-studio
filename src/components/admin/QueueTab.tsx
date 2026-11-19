@@ -5,9 +5,12 @@ import { cn } from "@/lib/utils";
 import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
 import { OverridePanel } from "@/components/admin/OverridePanel";
 import {
-  canPass, canPlaceInto, formatScoredAgo, isShortWithNoApplicants, suggestionsFor, initials, isZoneFull, openSlots, readyIds, sortByCoverage, zoneOpen,
+  canPass, canPlaceInto, formatScoredAgo, isShortWithNoApplicants, suggestionsFor, suggestionReason, initials, isZoneFull, openSlots, readyIds, sortByCoverage, zoneOpen,
   type Candidate, type RoleGroup, type ZoneGroup,
 } from "@/lib/crew-match/data";
+
+/** Suggestion rows shown before a "Show N more" expander appears. */
+const SUGGESTIONS_SHOWN = 3;
 
 interface Props {
   groups: ZoneGroup[];
@@ -52,6 +55,7 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
   const ready = readyIds(r);
   const [suggesting, setSuggesting] = useState(false);
   const [reviewing, setReviewing] = useState(false);
+  const [suggestLimit, setSuggestLimit] = useState(SUGGESTIONS_SHOWN);
   const short = isShortWithNoApplicants(r);
   const suggestions = short ? suggestionsFor(all, r.id) : [];
   const pct = r.quota ? Math.min(r.filled / r.quota, 1) * 100 : 100;
@@ -101,10 +105,17 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
           )}
           {suggesting && suggestions.length > 0 && (
             <ul className="-mx-5 mt-3 divide-y divide-border border-y border-border">
-              <li className="bg-muted/50 px-5 py-2 text-xs text-neutral-muted">From other roles and zones across this event</li>
-              {suggestions.map(({ candidate: c, from, fromZone }) => (
-                <CandidateRow key={c.id} all={all} c={c} zone={fromZone} targetZone={g} home={from} canPlace={canPlaceInto(from)} suggestFor={r} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} />
+              <li className="bg-muted/50 px-5 py-2 text-xs text-neutral-muted">From other roles and zones across this event, best score first</li>
+              {suggestions.slice(0, suggestLimit).map(({ candidate: c, from, fromZone }) => (
+                <CandidateRow key={c.id} all={all} c={c} zone={fromZone} targetZone={g} home={from} canPlace={canPlaceInto(from)} suggestFor={r} suggestReason={suggestionReason(c, from)} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} />
               ))}
+              {suggestions.length > suggestLimit && (
+                <li className="px-5 py-2">
+                  <button type="button" onClick={() => setSuggestLimit(suggestions.length)} className="text-xs font-medium text-primary hover:underline">
+                    Show {suggestions.length - suggestLimit} more
+                  </button>
+                </li>
+              )}
             </ul>
           )}
         </div>
@@ -113,12 +124,14 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
   );
 }
 
-function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggestFor, onPlaceAs, onPass, onOverride }: {
+function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggestFor, suggestReason, onPlaceAs, onPass, onOverride }: {
   all: ZoneGroup[]; c: Candidate; zone: ZoneGroup; home: RoleGroup; canPlace: boolean;
   /** Zone of the short role this row is suggested for (may differ from the candidate's own zone). */
   targetZone?: ZoneGroup;
   /** Set when this row is a suggestion to cover a short role; Place opens pre-set to it. */
   suggestFor?: RoleGroup;
+  /** Honest one-line reason this suggestion is here, shown instead of "Applied as X" when set. */
+  suggestReason?: string;
   onPlaceAs: (roleId: string) => void; onPass?: (reason: string) => void; onOverride?: (roleId: string) => void;
 }) {
   const [placing, setPlacing] = useState(false);
@@ -136,12 +149,12 @@ function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggestFor, on
         <div className="min-w-0 flex-1 basis-48">
           <div className={cn("text-sm font-medium", excluded && "text-neutral-muted")}>{c.name}</div>
           <p className={cn("text-sm", excluded ? "text-neutral-subtle" : "text-neutral-muted")}>{c.reason}</p>
-          {suggestFor && <p className="mt-1 text-xs text-neutral-subtle">Applied as {c.overriddenFrom ?? home.role}</p>}
+          {suggestFor && <p className="mt-1 text-xs text-neutral-subtle">{suggestReason ?? `Applied as ${c.overriddenFrom ?? home.role}`}</p>}
           {c.overriddenFrom && <p className="mt-1 text-xs text-warning">AI exclusion overridden{c.overriddenFrom !== home.role ? ` · applied as ${c.overriddenFrom}` : ""}</p>}
           <p className="mt-1 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <TierChip c={c} />
+          <TierChip c={c} role={home.role} zoneLabel={`${zone.zone} · ${zone.area}`} />
           {canPass(c) && !passing && !placing && anyRoom && (
             <button type="button" onClick={() => setPlacing(true)} className="rounded-lg border border-primary px-3 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary-subtle">
               Place
@@ -230,7 +243,7 @@ function BulkReview({ all, zone, home, ids, onConfirm, onCancel }: { all: ZoneGr
           <li key={c.id} className="text-sm">
             <button type="button" aria-expanded={open === c.id} onClick={() => setOpen((v) => (v === c.id ? null : c.id))} className="flex w-full flex-wrap items-center gap-3 px-3 py-2 text-left hover:bg-muted/50">
               <span className="font-medium">{c.name}</span>
-              <TierChip c={c} />
+              <TierChip c={c} role={home.role} zoneLabel={`${zone.zone} · ${zone.area}`} />
               <span className="ml-auto text-xs text-neutral-subtle">Applied as {c.overriddenFrom ?? home.role}</span>
             </button>
             {open === c.id && (
@@ -245,10 +258,12 @@ function BulkReview({ all, zone, home, ids, onConfirm, onCancel }: { all: ZoneGr
   );
 }
 
-function TierChip({ c }: { c: Candidate }) {
+/** role/zoneLabel are optional: when given, the chip explains the score is specific to that slot. */
+function TierChip({ c, role, zoneLabel }: { c: Candidate; role?: string; zoneLabel?: string }) {
   const base = "inline-flex items-center gap-1.5 rounded-pill px-2.5 py-1 text-xs font-medium whitespace-nowrap";
   const scan = <ScoringSpark className="h-3 w-3" />;
-  if (c.tier === "ready") return <span className={cn(base, "bg-success-subtle text-success-hover")}>{scan}{c.score} · Ready</span>;
-  if (c.tier === "review") return <span className={cn(base, "bg-warning-subtle text-warning")}>{scan}{c.score != null ? `${c.score} · ` : ""}Review</span>;
+  const title = role && zoneLabel ? `Scored for ${role} · ${zoneLabel} — the same applicant can score differently for another role or zone` : undefined;
+  if (c.tier === "ready") return <span title={title} className={cn(base, "bg-success-subtle text-success-hover")}>{scan}{c.score} · Ready</span>;
+  if (c.tier === "review") return <span title={title} className={cn(base, "bg-warning-subtle text-warning")}>{scan}{c.score != null ? `${c.score} · ` : ""}Review</span>;
   return <span className={cn(base, "bg-neutral-border text-neutral-muted")}>Excluded</span>;
 }

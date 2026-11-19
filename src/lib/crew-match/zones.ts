@@ -1,4 +1,4 @@
-import { isZoneFull, zoneCandidates, zoneFilled, zoneOpen, type MovedEntry, type ZoneGroup } from "./data";
+import { coverage, isActionable, isZoneFull, zoneCandidates, zoneFilled, zoneOpen, type MovedEntry, type ZoneGroup } from "./data";
 
 export interface ZoneDetails {
   id: string;
@@ -38,7 +38,19 @@ export function zoneSummary(zone: ZoneDetails, groups: ZoneGroup[], moved: Moved
   };
 }
 
+/**
+ * Same ranking as the Queue (zones with a real pending decision first, worst-covered among
+ * those first, empty zones last) so this page and Crew Match never disagree on zone order.
+ */
 export function sortZones(zones: ZoneDetails[], groups: ZoneGroup[]): ZoneDetails[] {
-  const open = (zone: ZoneDetails) => { const g = groups.find((group) => group.id === zone.id); return g ? zoneOpen(g) : 0; };
-  return [...zones].sort((a, b) => open(b) - open(a) || a.name.localeCompare(b.name));
+  const group = (zone: ZoneDetails) => groups.find((g) => g.id === zone.id);
+  return [...zones].sort((a, b) => {
+    const ga = group(a), gb = group(b);
+    const aActionable = ga ? isActionable(ga) : false, bActionable = gb ? isActionable(gb) : false;
+    if (aActionable !== bActionable) return aActionable ? -1 : 1;
+    const covDiff = (ga ? coverage(ga) : 1) - (gb ? coverage(gb) : 1);
+    if (covDiff !== 0) return covDiff;
+    const openDiff = (gb ? zoneOpen(gb) : 0) - (ga ? zoneOpen(ga) : 0);
+    return openDiff !== 0 ? openDiff : a.name.localeCompare(b.name);
+  });
 }
