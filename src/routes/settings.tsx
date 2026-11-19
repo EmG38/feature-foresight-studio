@@ -29,7 +29,7 @@ function SettingsPage() {
   const dirty = FACTORS.some((f) => w[f.id] !== saved[f.id]);
 
   return (
-    <AdminShell active="System Settings">
+    <AdminShell active="Settings">
       <header className="border-b border-border px-8 py-4">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-neutral-muted">
           <span>System Settings</span>

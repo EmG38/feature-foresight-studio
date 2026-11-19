@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { X } from "lucide-react";
@@ -46,7 +46,7 @@ function CrewMatchPage() {
   const queueGroups = zone ? groups.filter((group) => group.id === zone) : groups;
 
   return (
-    <AdminShell active="Applicants">
+    <AdminShell active="My Applicants">
       <header className="border-b border-border px-8 py-4">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-neutral-muted">
           <span>Events</span>
@@ -57,18 +57,17 @@ function CrewMatchPage() {
         </nav>
       </header>
       <nav aria-label="Event sections" className="flex gap-6 overflow-x-auto border-b border-border px-8">
-        {EVENT_TABS.map((t) => (
-          <span
-            key={t}
-            aria-current={t === "Applicants" ? "page" : undefined}
-            className={cn(
-              "-mb-px whitespace-nowrap border-b-2 py-3 text-sm font-medium",
-              t === "Applicants" ? "border-primary text-primary" : "border-transparent text-neutral-muted",
-            )}
-          >
-            {t}
-          </span>
-        ))}
+        {EVENT_TABS.map((t) => {
+          const cls = cn(
+            "-mb-px whitespace-nowrap border-b-2 py-3 text-sm font-medium",
+            t === "Applicants" ? "border-primary text-primary" : "border-transparent text-neutral-muted",
+          );
+          // Zones lives on its own route (not a sidebar page) — this tab is its real home, matching Figma.
+          if (t === "Zones") {
+            return <Link key={t} to="/zones" className={cn(cls, "hover:text-foreground")}>{t}</Link>;
+          }
+          return <span key={t} aria-current={t === "Applicants" ? "page" : undefined} className={cls}>{t}</span>;
+        })}
       </nav>
       <section className="px-8 py-6">
         <div className="flex items-center gap-3">

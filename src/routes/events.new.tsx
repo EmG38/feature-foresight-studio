@@ -55,7 +55,7 @@ function CreateEventPage() {
   };
 
   return (
-    <AdminShell active="Create Event">
+    <AdminShell active="Events">
       <header className="border-b border-border px-8 py-4">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-neutral-muted">
           <span>Events</span>

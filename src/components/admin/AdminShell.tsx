@@ -1,16 +1,19 @@
 import type { ReactNode } from "react";
-import { Bell, Globe, Building2, CalendarDays, CalendarPlus, LayoutDashboard, MapPin, Settings, Users } from "lucide-react";
+import { Bell, ChevronDown, Globe, Building2, CalendarDays, LayoutDashboard, Settings, UserCog, Users, Wallet } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 
+// Matches the real Figma sidebar exactly (labels + order) — re-pulled from the file, not guessed.
+// "Create Event" and "Zones" are intentionally NOT here: in the real product neither is a top-level
+// page — Create Event lives under Events, and Zones is a per-event tab (see index.tsx's EVENT_TABS).
 const NAV = [
   { label: "Dashboard", icon: LayoutDashboard },
-  { label: "Companies", icon: Building2 },
   { label: "Events", icon: CalendarDays },
-  { label: "Create Event", icon: CalendarPlus },
-  { label: "Applicants", icon: Users },
-  { label: "Zones", icon: MapPin },
-  { label: "System Settings", icon: Settings },
+  { label: "Clients Managements", icon: Building2 },
+  { label: "Team & Permissions", icon: UserCog },
+  { label: "Finance", icon: Wallet },
+  { label: "My Applicants", icon: Users },
+  { label: "Settings", icon: Settings },
 ];
 
 export function AdminShell({ active, children }: { active: string; children: ReactNode }) {
@@ -30,23 +33,18 @@ export function AdminShell({ active, children }: { active: string; children: Rea
               "flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors",
               isActive ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
             );
-            if (label === "System Settings") {
+            if (label === "Settings") {
+              // Figma shows an expand chevron here (likely holds sub-pages like System Settings) — kept visual-only for now, no sub-items built yet.
               return (
                 <Link key={label} to="/settings" aria-current={isActive ? "page" : undefined} className={cls}>
                   <Icon className="h-4 w-4" />
-                  {label}
+                  <span className="flex-1">{label}</span>
+                  <ChevronDown className="h-3.5 w-3.5 opacity-70" />
                 </Link>
               );
             }
-            if (label === "Zones") {
-              return (
-                <Link key={label} to="/zones" aria-current={isActive ? "page" : undefined} className={cls}>
-                  <Icon className="h-4 w-4" />
-                  {label}
-                </Link>
-              );
-            }
-            if (label === "Create Event") {
+            if (label === "Events") {
+              // No Events list page exists yet in this prototype — Create Event is the one built screen under it.
               return (
                 <Link key={label} to="/events/new" aria-current={isActive ? "page" : undefined} className={cls}>
                   <Icon className="h-4 w-4" />
@@ -54,7 +52,7 @@ export function AdminShell({ active, children }: { active: string; children: Rea
                 </Link>
               );
             }
-            if (label === "Applicants") {
+            if (label === "My Applicants") {
               return (
                 <Link key={label} to="/" search={{ zone: undefined }} aria-current={isActive ? "page" : undefined} className={cls}>
                   <Icon className="h-4 w-4" />
