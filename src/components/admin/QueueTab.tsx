@@ -50,7 +50,7 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
               style={{ animationDelay: `${Math.min(i * 50, 250)}ms` }}
               className={cn(
                 "enter-rise overflow-hidden rounded-card border border-border border-l-4 bg-card",
-                isZoneFull(g) ? "border-l-success" : isActionable(g) ? "border-l-primary" : "border-l-transparent",
+                isZoneFull(g) ? "border-l-success" : isActionable(g) ? "border-l-primary" : "border-l-border",
               )}
             >
               <AccordionTrigger className="gap-3 px-5 py-3.5 hover:no-underline">

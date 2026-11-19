@@ -1,21 +1,64 @@
-/** One staffing role defined for the whole event, with its event-wide male/female targets. */
+/** Step 1 — matches the real "Basic Information" screen: Event Identity, Location, Event Timeline, Management & Client. */
+export interface ProjectManager { id: string; name: string; role: string; }
+
+export interface BasicInfo {
+  eventName: string;
+  eventType: string;
+  city: string;
+  location: string;
+  brief: string;
+  recurrency: "Daily" | "Monthly";
+  singleDayEvent: boolean;
+  numberOfDays: string;
+  paidDaysOff: string;
+  locationBoundaries: string;
+  buildUpStart: string; buildUpEnd: string;
+  actualStart: string; actualEnd: string;
+  dismantlingStart: string; dismantlingEnd: string;
+  checkInMethod: string;
+  managers: ProjectManager[];
+  clientName: string;
+}
+
+/** Step 2 — the real screen is a SaaS pricing-tier picker, not a "who defines crew size" choice. */
+export type CrewSizeTierId = "small" | "medium" | "large" | "huge";
+export interface CrewSizeTier { id: CrewSizeTierId; name: string; range: string; rateLabel: string; ratePerDay: number; note: string }
+export const CREW_SIZE_TIERS: CrewSizeTier[] = [
+  { id: "small", name: "Small", range: "Up to 15 applicants", rateLabel: "175 SAR/day", ratePerDay: 175, note: "+10 free extra capacity" },
+  { id: "medium", name: "Medium", range: "26 – 65 applicants", rateLabel: "175 SAR/day", ratePerDay: 175, note: "+10 free extra capacity" },
+  { id: "large", name: "Large", range: "76 – 140 applicants", rateLabel: "175 SAR/day", ratePerDay: 175, note: "+10 free extra capacity" },
+  { id: "huge", name: "Huge", range: "151 – 290 applicants", rateLabel: "175 SAR/day", ratePerDay: 175, note: "+10 free extra capacity" },
+];
+
+/** Step 3 — per role: identity + one shift configuration (Paid Training Session sub-form deferred, not built). */
+export interface Shift {
+  id: string;
+  shiftRole: string;
+  payrollAmountHourly: string;
+  startTime: string;
+  endTime: string;
+  checkInMargin: string;
+  checkOutMargin: string;
+}
 export interface DraftRole {
   id: string;
   name: string;
   male: number;
   female: number;
+  uniformCode: string;
+  shifts: Shift[];
 }
-
 export const roleTotal = (r: DraftRole) => r.male + r.female;
 
-/** One zone being configured in the wizard. */
+/** Step 4 — Zone Management (identity + manager contact) and a separate, event-wide Logistical Requirements list. */
 export interface DraftZone {
   id: string;
   name: string;
-  supervisor: string;
-  /** Staffing need per role id for THIS zone. A role missing from the map (or undefined) means "not set yet" — distinct from 0. */
-  needs: Record<string, number | undefined>;
+  zoneManager: string;
+  managerEmail: string;
+  managerPhone: string;
 }
+export interface LogisticalRequirement { id: string; name: string; quantity: string; explanation: string }
 
-/** A zone "has needs" once any role has an explicit number (0 counts — it means "none needed here", not "unknown"). */
-export const zoneHasNeeds = (zone: DraftZone) => Object.values(zone.needs).some((v) => v !== undefined);
+/** Step 5 — Publish & Pay. */
+export type PaymentMethod = "offline" | "online";

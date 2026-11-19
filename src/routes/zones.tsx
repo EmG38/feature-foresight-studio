@@ -63,7 +63,7 @@ function ZonesPage() {
                 style={{ animationDelay: `${Math.min(i * 50, 250)}ms` }}
                 className={cn(
                   "enter-rise border-l-4 last:border-b-0",
-                  ringState === "actionable" ? "border-l-primary" : ringState === "full" ? "border-l-success" : "border-l-transparent",
+                  ringState === "actionable" ? "border-l-primary" : ringState === "full" ? "border-l-success" : "border-l-border",
                 )}
               >
                 <AccordionTrigger className="gap-3 px-4 py-5 hover:no-underline sm:px-5">

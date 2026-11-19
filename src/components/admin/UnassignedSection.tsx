@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
 import { formatScoredAgo, initials, type UnassignedGroup } from "@/lib/crew-match/data";
 
@@ -55,7 +56,13 @@ function RoleGroupRow({ group, onReject, onAddCapacity }: { group: UnassignedGro
               </button>
             </li>
           ))}
-          {group.offeredIn.length === 0 && <li className="text-xs text-neutral-subtle">No zone offers {group.role} yet — add it from Create Event · Zones &amp; Requirements.</li>}
+          {group.offeredIn.length === 0 && (
+            <li>
+              <Link to="/events/new" className="inline-flex items-center gap-1 rounded-pill border border-primary-soft bg-primary-subtle px-3 py-1 text-xs font-medium text-primary-hover transition-colors hover:border-primary">
+                No zone offers {group.role} yet — edit event to add a zone
+              </Link>
+            </li>
+          )}
         </ul>
       )}
       <ul className="mt-2 divide-y divide-warning/10">
