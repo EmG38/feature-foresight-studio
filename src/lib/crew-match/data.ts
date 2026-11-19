@@ -96,7 +96,14 @@ export const MOCK_GROUPS: ZoneGroup[] = [
   },
   {
     id: "z4-media", zone: "Zone 4", area: "Media Pit", shift: "Evening · 17:00–23:00",
-    roles: [role("z4-media", "Photographer", 2, [], 2), role("z4-media", "Supervisor", 1, [], 1)],
+    roles: [
+      // Photographer only exists in this one zone, and it's already full — anyone scored here is stuck until a zone adds capacity.
+      role("z4-media", "Photographer", 2, [
+        { id: "c12", staffId: "#114203", nationality: "Saudi Arabia", name: "Nawaf Al-Rashid", tier: "ready", score: 89, reason: "Covered 6 past events, owns gear, portfolio includes 3 prior festivals", scoredMinutesAgo: 7 },
+        { id: "c13", staffId: "#114210", nationality: "Saudi Arabia", name: "Rania Al-Fahad", tier: "review", score: 70, reason: "Strong portfolio, no prior festival-scale event experience", scoredMinutesAgo: 20 },
+      ], 2),
+      role("z4-media", "Supervisor", 1, [], 1),
+    ],
   },
   {
     id: "z5-food", zone: "Zone 5", area: "Food Court", shift: "Day · 12:00–22:00",
@@ -142,6 +149,14 @@ export function overrideExclusion(groups: ZoneGroup[], id: string, targetRoleId:
   }));
 }
 
+/** Add open slots to one role by raising its quota — never below how many are already filled. Used to unblock stuck candidates. */
+export function addCapacity(groups: ZoneGroup[], roleId: string, amount: number): ZoneGroup[] {
+  return groups.map((z) => ({
+    ...z,
+    roles: z.roles.map((r) => (r.id === roleId ? { ...r, quota: Math.max(r.filled, r.quota + amount) } : r)),
+  }));
+}
+
 export const openSlots = (r: RoleGroup) => Math.max(r.quota - r.filled, 0);
 export const zoneOpen = (g: ZoneGroup) => g.roles.reduce((n, r) => n + openSlots(r), 0);
 export const zoneQuota = (g: ZoneGroup) => g.roles.reduce((n, r) => n + r.quota, 0);
@@ -183,6 +198,33 @@ export function sortByCoverage(groups: ZoneGroup[]): ZoneGroup[] {
 
 /** Whether new people can still be placed into this role. */
 export const canPlaceInto = (r: RoleGroup) => openSlots(r) > 0;
+
+/** No zone offering this role (anywhere in the event) has an open slot for it right now — genuinely nowhere for its queue to go. */
+export function isRoleStuck(all: ZoneGroup[], r: RoleGroup): boolean {
+  return !all.some((z) => z.roles.some((other) => other.role === r.role && canPlaceInto(other)));
+}
+
+export interface UnassignedGroup {
+  role: Role;
+  waiting: { candidate: Candidate; from: RoleGroup; zone: ZoneGroup }[];
+  /** Every zone currently offering this role, even though none have room right now — targets for adding capacity. */
+  offeredIn: { zone: ZoneGroup; role: RoleGroup }[];
+}
+
+/** Ready/Review candidates stuck in a role with no open slot anywhere in the event right now, grouped by role. */
+export function unassignedByRole(all: ZoneGroup[]): UnassignedGroup[] {
+  const byRole = new Map<Role, UnassignedGroup>();
+  for (const zone of all) {
+    for (const r of zone.roles) {
+      if (!isRoleStuck(all, r)) continue;
+      const group = byRole.get(r.role) ?? { role: r.role, waiting: [], offeredIn: [] };
+      group.offeredIn.push({ zone, role: r });
+      for (const candidate of r.candidates) if (canPass(candidate)) group.waiting.push({ candidate, from: r, zone });
+      byRole.set(r.role, group);
+    }
+  }
+  return [...byRole.values()].filter((g) => g.waiting.length > 0);
+}
 
 /**
  * Ids this role's "Place All Ready" touches: whoever is still Ready right now,

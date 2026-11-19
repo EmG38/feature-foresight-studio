@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { FullBadge } from "@/components/admin/FullBadge";
+import { UnassignedSection } from "@/components/admin/UnassignedSection";
 import { cn } from "@/lib/utils";
 import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
 import { OverridePanel } from "@/components/admin/OverridePanel";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import {
-  canPass, canPlaceInto, formatScoredAgo, isActionable, isShortWithNoApplicants, suggestionsFor, suggestionReason, initials, isZoneFull, openSlots, readyIds, sortByCoverage, zoneOpen,
+  canPass, canPlaceInto, formatScoredAgo, isActionable, isRoleStuck, isShortWithNoApplicants, suggestionsFor, suggestionReason, initials, isZoneFull, openSlots, readyIds, sortByCoverage, unassignedByRole, zoneOpen,
   type Candidate, type RoleGroup, type ZoneGroup,
 } from "@/lib/crew-match/data";
 
@@ -20,10 +22,16 @@ interface Props {
   onPass: (id: string, reason: string) => void;
   onOverride: (id: string, roleId: string) => void;
   onPlaceAs: (picks: { id: string; roleId: string }[]) => void;
+  onAddCapacity: (roleId: string, roleName: string, zoneLabel: string, amount: number) => void;
 }
 
-export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPlaceAs }: Props) {
-  if (groups.length === 0) {
+export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPlaceAs, onAddCapacity }: Props) {
+  const all = allGroups ?? groups;
+  const unassigned = unassignedByRole(all);
+  const sorted = sortByCoverage(groups);
+  const [expanded, setExpanded] = useState(sorted[0]?.id ?? "");
+
+  if (groups.length === 0 && unassigned.length === 0) {
     return (
       <div className="flex h-60 items-center justify-center rounded-surface border border-dashed border-border text-sm text-neutral-subtle">
         Queue is clear
@@ -32,29 +40,35 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
   }
   return (
     <div className="flex flex-col gap-4">
-      {sortByCoverage(groups).map((g, i) => (
-        <section
-          key={g.id}
-          style={{ animationDelay: `${Math.min(i * 50, 250)}ms` }}
-          className={cn(
-            "enter-rise overflow-hidden rounded-card border border-border border-l-4 bg-card",
-            isZoneFull(g) ? "border-l-success" : isActionable(g) ? "border-l-primary" : "border-l-transparent",
-          )}
-        >
-          <header className="flex items-center gap-3 border-b border-border px-5 py-3.5">
-            <h2 className="text-base font-semibold">
-              {g.zone} · {g.area}
-            </h2>
-            <span className="rounded-pill bg-primary-subtle px-2.5 py-0.5 text-xs font-medium text-primary-hover">{zoneOpen(g)} open</span>
-            {isZoneFull(g) && <FullBadge />}
-          </header>
-          <div className="divide-y divide-border">
-            {g.roles.map((r) => (
-              <RoleSection key={r.id} all={allGroups ?? groups} g={g} r={r} onPlaceAs={onPlaceAs} onPlace={onPlace} onPass={onPass} onOverride={onOverride} />
-            ))}
-          </div>
-        </section>
-      ))}
+      {unassigned.length > 0 && <UnassignedSection groups={unassigned} onReject={onPass} onAddCapacity={onAddCapacity} />}
+      {groups.length > 0 && (
+        // Single-open accordion: expanding one zone collapses the rest, so a long event doesn't overwhelm the page.
+        <Accordion type="single" collapsible value={expanded} onValueChange={setExpanded} className="flex flex-col gap-4">
+          {sorted.map((g, i) => (
+            <AccordionItem
+              key={g.id} value={g.id}
+              style={{ animationDelay: `${Math.min(i * 50, 250)}ms` }}
+              className={cn(
+                "enter-rise overflow-hidden rounded-card border border-border border-l-4 bg-card",
+                isZoneFull(g) ? "border-l-success" : isActionable(g) ? "border-l-primary" : "border-l-transparent",
+              )}
+            >
+              <AccordionTrigger className="gap-3 px-5 py-3.5 hover:no-underline">
+                <h2 className="text-base font-semibold">{g.zone} · {g.area}</h2>
+                <span className="rounded-pill bg-primary-subtle px-2.5 py-0.5 text-xs font-medium text-primary-hover">{zoneOpen(g)} open</span>
+                {isZoneFull(g) && <FullBadge />}
+              </AccordionTrigger>
+              <AccordionContent className="border-t border-border pt-0 pb-0">
+                <div className="divide-y divide-border">
+                  {g.roles.map((r) => (
+                    <RoleSection key={r.id} all={all} g={g} r={r} onPlaceAs={onPlaceAs} onPlace={onPlace} onPass={onPass} onOverride={onOverride} />
+                  ))}
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      )}
     </div>
   );
 }
@@ -67,6 +81,10 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
   const short = isShortWithNoApplicants(r);
   const suggestions = short ? suggestionsFor(all, r.id) : [];
   const pct = r.quota ? Math.min(r.filled / r.quota, 1) * 100 : 100;
+  // Candidates with nowhere to go right now surface in the Unassigned section above instead of here.
+  const stuck = isRoleStuck(all, r);
+  const visible = r.candidates.filter((c) => !(stuck && canPass(c)));
+  const hiddenCount = r.candidates.length - visible.length;
   return (
     <div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 bg-muted/50 px-5 py-3">
@@ -93,11 +111,14 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
       {reviewing && ready.length > 0 && (
         <BulkReview all={all} zone={g} home={r} ids={ready} onCancel={() => setReviewing(false)} onConfirm={(picks) => onPlaceAs(picks)} />
       )}
-      {r.candidates.length === 0 && !short ? (
+      {hiddenCount > 0 && (
+        <p className="px-5 py-2 text-xs text-neutral-subtle">{hiddenCount} more waiting in Unassigned above — this role is full here and has no room elsewhere.</p>
+      )}
+      {visible.length === 0 && !short ? (
         <p className="px-5 py-3 text-sm text-neutral-subtle">No one waiting for this role</p>
-      ) : r.candidates.length > 0 && (
+      ) : visible.length > 0 && (
         <ul className="divide-y divide-border">
-          {r.candidates.filter((c) => !(reviewing && ready.includes(c.id))).map((c) => (
+          {visible.filter((c) => !(reviewing && ready.includes(c.id))).map((c) => (
             <CandidateRow key={c.id} all={all} c={c} zone={g} home={r} canPlace={canPlaceInto(r)} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} onOverride={(roleId) => onOverride(c.id, roleId)} />
           ))}
         </ul>

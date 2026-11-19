@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { MOCK_GROUPS, MOCK_REJECTED, overrideExclusion, placeAsMany, placeCandidates, rejectCandidate, removePlaced, type MovedEntry, type ZoneGroup } from "./data";
+import { addCapacity as addCapacityTo, MOCK_GROUPS, MOCK_REJECTED, overrideExclusion, placeAsMany, placeCandidates, rejectCandidate, removePlaced, type MovedEntry, type ZoneGroup } from "./data";
 import { CrewMatchContext } from "./context";
 
 interface Snapshot { groups: ZoneGroup[]; placed: MovedEntry[]; rejected: MovedEntry[]; removed: MovedEntry[]; }
@@ -51,6 +51,11 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setGroups((gs) => overrideExclusion(gs, id, roleId));
     notify("Exclusion overridden", prev, "Moved to Needs Review");
   };
+  const addCapacity = (roleId: string, roleName: string, zoneLabel: string, amount: number) => {
+    const prev = snapshot();
+    setGroups((gs) => addCapacityTo(gs, roleId, amount));
+    notify(`Added ${amount} ${roleName} slot${amount === 1 ? "" : "s"}`, prev, zoneLabel);
+  };
 
-  return <CrewMatchContext.Provider value={{ groups, placed, rejected, removed, place, pass, remove, override, placeAs }}>{children}</CrewMatchContext.Provider>;
+  return <CrewMatchContext.Provider value={{ groups, placed, rejected, removed, place, pass, remove, override, placeAs, addCapacity }}>{children}</CrewMatchContext.Provider>;
 }

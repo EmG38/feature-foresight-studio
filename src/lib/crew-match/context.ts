@@ -11,6 +11,7 @@ export interface CrewMatchState {
   remove: (id: string, reason: string) => void;
   placeAs: (picks: { id: string; roleId: string }[]) => void;
   override: (id: string, roleId: string) => void;
+  addCapacity: (roleId: string, roleName: string, zoneLabel: string, amount: number) => void;
 }
 
 // Keep context identity outside the refreshable provider component module.
