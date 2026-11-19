@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Bell, Globe, Building2, CalendarDays, LayoutDashboard, MapPin, Settings, Users } from "lucide-react";
+import { Bell, Globe, Building2, CalendarDays, CalendarPlus, LayoutDashboard, MapPin, Settings, Users } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 
@@ -7,6 +7,7 @@ const NAV = [
   { label: "Dashboard", icon: LayoutDashboard },
   { label: "Companies", icon: Building2 },
   { label: "Events", icon: CalendarDays },
+  { label: "Create Event", icon: CalendarPlus },
   { label: "Applicants", icon: Users },
   { label: "Zones", icon: MapPin },
   { label: "System Settings", icon: Settings },
@@ -37,13 +38,24 @@ export function AdminShell({ active, children }: { active: string; children: Rea
                 </Link>
               );
             }
-            if (label === "Applicants" || label === "Zones") {
-              return label === "Zones" ? (
+            if (label === "Zones") {
+              return (
                 <Link key={label} to="/zones" aria-current={isActive ? "page" : undefined} className={cls}>
                   <Icon className="h-4 w-4" />
                   {label}
                 </Link>
-              ) : (
+              );
+            }
+            if (label === "Create Event") {
+              return (
+                <Link key={label} to="/events/new" aria-current={isActive ? "page" : undefined} className={cls}>
+                  <Icon className="h-4 w-4" />
+                  {label}
+                </Link>
+              );
+            }
+            if (label === "Applicants") {
+              return (
                 <Link key={label} to="/" search={{ zone: undefined }} aria-current={isActive ? "page" : undefined} className={cls}>
                   <Icon className="h-4 w-4" />
                   {label}
