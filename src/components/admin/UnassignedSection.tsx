@@ -40,7 +40,7 @@ function RoleGroupRow({ group, onReject, onAddCapacity }: { group: UnassignedGro
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h3 className="text-sm font-semibold">{group.role} <span className="font-normal text-neutral-muted">({group.waiting.length} waiting)</span></h3>
         <button type="button" onClick={() => setShowCapacity((v) => !v)} aria-expanded={showCapacity} className="ml-auto text-sm font-medium text-primary hover:underline">
-          {showCapacity ? "Hide capacity options" : "Add capacity"}
+          {showCapacity ? "Hide capacity options" : "Edit Event"}
         </button>
       </div>
       {showCapacity && (
