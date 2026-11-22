@@ -46,7 +46,7 @@ export function AdminShell({ active, children, topLeft, className }: { active: s
             if (label === "Events") {
               // No Events list page exists yet in this prototype — Create Event is the one built screen under it.
               return (
-                <Link key={label} to="/events/new" aria-current={isActive ? "page" : undefined} className={cls}>
+                <Link key={label} to="/" search={{ zone: undefined }} aria-current={isActive ? "page" : undefined} className={cls}>
                   <Icon className="h-4 w-4" />
                   {label}
                 </Link>

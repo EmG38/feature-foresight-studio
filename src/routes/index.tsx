@@ -3,7 +3,7 @@ import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { X } from "lucide-react";
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Pencil } from "lucide-react";
 import { AutoScoredBadge } from "@/components/admin/AutoScoredBadge";
 import { ScoringRulesDialog } from "@/components/admin/ScoringRulesDialog";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -49,15 +49,28 @@ function CrewMatchPage() {
   const queueGroups = zone ? groups.filter((group) => group.id === zone) : groups;
 
   return (
-    <AdminShell active="My Applicants">
-      <header className="border-b border-border px-8 py-4">
+    <AdminShell active="Events">
+      <header className="px-8 pt-4">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-neutral-muted">
-          <span>Events</span>
-          <ChevronRight className="h-3.5 w-3.5 text-neutral-subtle" />
-          <span>{EVENT_NAME}</span>
-          <ChevronRight className="h-3.5 w-3.5 text-neutral-subtle" />
-          <span className="font-medium text-foreground">Crew Match</span>
+          <span>Events List</span>
+          <span className="text-neutral-subtle">/</span>
+          <span>Ongoing</span>
+          <span className="text-neutral-subtle">/</span>
+          <span className="font-medium text-primary">{EVENT_NAME}</span>
         </nav>
+        <div className="mt-4 flex flex-wrap items-center gap-4 rounded-2xl bg-sidebar-gradient px-6 py-5 text-sidebar-accent-foreground">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-pill bg-background text-lg font-semibold text-primary-hover">SS</div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-xl font-semibold">{EVENT_NAME}</h1>
+              <span className="rounded-pill bg-success px-3 py-0.5 text-xs font-medium text-sidebar-accent-foreground">Ongoing</span>
+            </div>
+            <p className="mt-1 text-sm text-sidebar-foreground">Riyadh Boulevard · Event ID: #EV-2026-0962</p>
+          </div>
+          <Link to="/events/new" className="inline-flex items-center gap-2 rounded-lg bg-logo-gradient px-5 py-2.5 text-sm font-medium text-sidebar-accent-foreground hover:opacity-90">
+            <Pencil className="h-4 w-4" /> Edit Event
+          </Link>
+        </div>
       </header>
       <nav aria-label="Event sections" className="flex gap-6 overflow-x-auto border-b border-border px-8">
         {EVENT_TABS.map((t) => {
@@ -74,7 +87,7 @@ function CrewMatchPage() {
       </nav>
       <section className="px-8 py-6">
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold">Crew Match</h1>
+          <h2 className="text-2xl font-semibold">Crew Match</h2>
           <AutoScoredBadge />
         </div>
         <p className="mt-1.5 text-sm text-neutral-muted">
