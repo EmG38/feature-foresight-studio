@@ -61,7 +61,7 @@ function WaitingRow({ candidate: c, role, zone, onReject }: { candidate: Candida
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-background text-xs font-semibold text-primary">{initials(c.name)}</div>
         <div className="min-w-0 flex-1 basis-48">
-          <div className="text-sm font-medium">{c.name}</div>
+          <div className="text-sm font-medium"><span className="mr-1.5 text-xs font-normal text-neutral-subtle">{c.staffId}</span>{c.name}</div>
           <p className="text-sm text-neutral-muted">{c.reason}</p>
           <p className="mt-1 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
           <button type="button" onClick={() => setDetailsOpen(true)} className="mt-1 text-xs font-medium text-primary hover:underline">See more details</button>

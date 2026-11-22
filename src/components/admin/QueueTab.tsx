@@ -185,7 +185,9 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
           {initials(c.name)}
         </div>
         <div className="min-w-0 flex-1 basis-48">
-          <div className={cn("text-sm font-medium", excluded && "text-neutral-muted")}>{c.name}</div>
+          <div className={cn("text-sm font-medium", excluded && "text-neutral-muted")}>
+            <span className="mr-1.5 text-xs font-normal text-neutral-subtle">{c.staffId}</span>{c.name}
+          </div>
           <p className={cn("text-sm", excluded ? "text-neutral-subtle" : "text-neutral-muted")}>{c.reason}</p>
           {suggestFor && <p className="mt-1 text-xs text-neutral-subtle">{suggestReason ?? `Applied as ${c.overriddenFrom ?? home.role}`}</p>}
           {c.overriddenFrom && <p className="mt-1 text-xs text-warning">AI exclusion overridden{c.overriddenFrom !== home.role ? ` · applied as ${c.overriddenFrom}` : ""}</p>}
@@ -283,7 +285,7 @@ function BulkReview({ all, zone, home, ids, onConfirm, onCancel }: { all: ZoneGr
         {people.map((c) => (
           <li key={c.id} className="text-sm">
             <button type="button" aria-expanded={open === c.id} onClick={() => setOpen((v) => (v === c.id ? null : c.id))} className="flex w-full flex-wrap items-center gap-3 px-3 py-2 text-left hover:bg-muted/50">
-              <span className="font-medium">{c.name}</span>
+              <span className="font-medium"><span className="mr-1.5 text-xs font-normal text-neutral-subtle">{c.staffId}</span>{c.name}</span>
               {closeCallRival(home, c) && <span className="rounded-pill bg-warning-subtle px-2 py-0.5 text-[11px] font-medium text-warning">Close call</span>}
               <TierChip c={c} role={home.role} zoneLabel={`${zone.zone} · ${zone.area}`} />
               <span className="ml-auto text-xs text-neutral-subtle">Applied as {c.overriddenFrom ?? home.role}</span>
