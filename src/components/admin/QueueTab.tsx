@@ -50,10 +50,10 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
               style={{ animationDelay: `${Math.min(i * 50, 250)}ms` }}
               className="enter-rise overflow-hidden rounded-card border border-border bg-muted"
             >
-              {/* Violet header bar; the rest of the zone section sits on light grey. */}
-              <AccordionTrigger className="gap-3 bg-primary px-5 py-3.5 text-primary-foreground hover:no-underline [&>svg]:text-primary-foreground">
-                <h2 className="text-base font-semibold">{g.zone} · {g.area}</h2>
-                <span className="rounded-pill bg-primary-foreground/15 px-2.5 py-0.5 text-xs font-medium text-primary-foreground">{zoneOpen(g)} open</span>
+              {/* Soft violet header bar; the rest of the zone section sits on light grey. */}
+              <AccordionTrigger className="gap-3 bg-primary-soft px-5 py-3.5 text-primary-hover hover:no-underline [&>svg]:text-primary-hover">
+                <h2 className="text-base font-medium">{g.zone} · {g.area}</h2>
+                <span className="rounded-pill bg-background px-2.5 py-0.5 text-xs font-medium text-primary-hover">{zoneOpen(g)} open</span>
                 {isZoneFull(g) && <FullBadge />}
               </AccordionTrigger>
               <AccordionContent className="pt-0 pb-0">
