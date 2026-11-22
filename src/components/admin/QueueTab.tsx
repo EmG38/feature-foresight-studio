@@ -182,7 +182,7 @@ function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggestFor, su
           <p className={cn("text-sm", excluded ? "text-neutral-subtle" : "text-neutral-muted")}>{c.reason}</p>
           {suggestFor && <p className="mt-1 text-xs text-neutral-subtle">{suggestReason ?? `Applied as ${c.overriddenFrom ?? home.role}`}</p>}
           {c.overriddenFrom && <p className="mt-1 text-xs text-warning">AI exclusion overridden{c.overriddenFrom !== home.role ? ` · applied as ${c.overriddenFrom}` : ""}</p>}
-          <p className={cn("mt-1 text-xs", c.scoredMinutesAgo < 5 ? "font-medium text-primary" : "text-neutral-subtle")}>{formatScoredAgo(c.scoredMinutesAgo)}</p>
+          <p className="mt-1 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
           <button type="button" onClick={() => setDetailsOpen(true)} className="mt-1 text-xs font-medium text-primary hover:underline">See more details</button>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
