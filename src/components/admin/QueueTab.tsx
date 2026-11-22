@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { FullBadge } from "@/components/admin/FullBadge";
 import { UnassignedSection } from "@/components/admin/UnassignedSection";
 import { ApplicantDetailDialog } from "@/components/admin/ApplicantDetailDialog";
@@ -58,7 +59,8 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
                 {isZoneFull(g) && <FullBadge />}
               </AccordionTrigger>
               <AccordionContent className="border-t border-border pt-0 pb-0">
-                <div className="divide-y divide-border">
+                {/* Tree layout: roles hang off the zone with a guide line, like a folder tree. */}
+                <div className="ml-7 border-l border-border py-1">
                   {g.roles.map((r) => (
                     <RoleSection key={r.id} all={all} g={g} r={r} onPlaceAs={onPlaceAs} onPlace={onPlace} onPass={onPass} onOverride={onOverride} />
                   ))}
@@ -85,9 +87,14 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
   const stuck = isRoleStuck(all, r);
   const visible = r.candidates.filter((c) => !(stuck && canPass(c)));
   const hiddenCount = r.candidates.length - visible.length;
+  const [open, setOpen] = useState(true);
   return (
-    <div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 bg-muted/50 px-5 py-3">
+    <div className="relative">
+      <span aria-hidden className="absolute left-0 top-6 h-px w-4 bg-border" />
+      <div className="ml-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-muted/50 px-3 py-3 my-1 mr-3">
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={`${open ? "Collapse" : "Expand"} ${r.role}`} className="-ml-1 rounded p-0.5 text-neutral-muted hover:bg-muted">
+          <ChevronDown className={cn("h-4 w-4 transition-transform", !open && "-rotate-90")} />
+        </button>
         <h3 className="text-sm font-semibold">{r.role} <span className="font-normal text-neutral-muted">({r.quota} needed)</span></h3>
         <div className="flex items-center gap-2">
           <div className="h-2 w-24 overflow-hidden rounded-pill bg-neutral-border/60 shadow-[inset_0_1px_1px_rgba(0,0,0,0.04)]">
@@ -108,6 +115,7 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
           )}
         </div>
       </div>
+      {open && <div className="ml-10 mr-3 border-l border-border">
       {reviewing && ready.length > 0 && (
         <BulkReview all={all} zone={g} home={r} ids={ready} onCancel={() => setReviewing(false)} onConfirm={(picks) => onPlaceAs(picks)} />
       )}
@@ -149,6 +157,7 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
           )}
         </div>
       )}
+      </div>}
     </div>
   );
 }
