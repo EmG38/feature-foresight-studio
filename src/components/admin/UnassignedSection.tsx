@@ -12,7 +12,7 @@ interface Props {
 }
 
 /**
- * Event-wide, always visible above the per-zone accordion: candidates whose role has no open
+ * Event-wide, always visible below the per-zone accordion: candidates whose role has no open
  * slot anywhere right now. They're real, scored requests — not hidden, just blocked on capacity.
  * Informational, not an error — styled with the same AI accent used everywhere else, not a warning color.
  */

@@ -40,7 +40,6 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
   }
   return (
     <div className="flex flex-col gap-4">
-      {unassigned.length > 0 && <UnassignedSection groups={unassigned} onReject={onPass} />}
       {groups.length > 0 && (
         // Single-open accordion: expanding one zone collapses the rest, so a long event doesn't overwhelm the page.
         <Accordion type="single" collapsible value={expanded} onValueChange={setExpanded} className="flex flex-col gap-4">
@@ -69,6 +68,7 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
           ))}
         </Accordion>
       )}
+      {unassigned.length > 0 && <UnassignedSection groups={unassigned} onReject={onPass} />}
     </div>
   );
 }
@@ -81,7 +81,7 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
   const short = isShortWithNoApplicants(r);
   const suggestions = short ? suggestionsFor(all, r.id) : [];
   const pct = r.quota ? Math.min(r.filled / r.quota, 1) * 100 : 100;
-  // Candidates with nowhere to go right now surface in the Unassigned section above instead of here.
+  // Candidates with nowhere to go right now surface in the Unassigned section below instead of here.
   const stuck = isRoleStuck(all, r);
   const visible = r.candidates.filter((c) => !(stuck && canPass(c)));
   const hiddenCount = r.candidates.length - visible.length;
@@ -112,7 +112,7 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
         <BulkReview all={all} zone={g} home={r} ids={ready} onCancel={() => setReviewing(false)} onConfirm={(picks) => onPlaceAs(picks)} />
       )}
       {hiddenCount > 0 && (
-        <p className="px-5 py-2 text-xs text-neutral-subtle">{hiddenCount} more waiting in Unassigned above — this role is full here and has no room elsewhere.</p>
+        <p className="px-5 py-2 text-xs text-neutral-subtle">{hiddenCount} more waiting in Unassigned below — this role is full here and has no room elsewhere.</p>
       )}
       {visible.length === 0 && !short ? (
         <p className="px-5 py-3 text-sm text-neutral-subtle">No one waiting for this role</p>
