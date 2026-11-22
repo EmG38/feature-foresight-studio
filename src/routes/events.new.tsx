@@ -41,7 +41,7 @@ const SEED_ROLES: DraftRole[] = [
 ];
 const SEED_ZONES: DraftZone[] = [
   { id: "zone-1", name: "", zoneManager: "", managerEmail: "", managerPhone: "", roles: emptyZoneRoles() },
-  { id: "zone-2", name: "", zoneManager: "", managerEmail: "", managerPhone: "", roles: emptyZoneRoles() },
+  { id: "zone-2", name: "", zoneManager: "", managerEmail: "", managerPhone: "", roles: [{ role: "Usher", male: 0, female: 0 }] },
 ];
 const SEED_REQUIREMENTS: LogisticalRequirement[] = [
   { id: "req-1", name: "Walkie Talkies", quantity: "15", explanation: "Required for supervisors and team leads" },
