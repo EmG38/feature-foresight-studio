@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  MOCK_GROUPS, ROLES, canPass, closeCallRival, formatScoredAgo, isRoleStuck, isZoneFull, placeCandidates, readyIds, rejectCandidate, removePlaced, sortByCoverage, unassignedByRole,
+  BASE_GROUPS, ROLES, canPass, closeCallRival, formatScoredAgo, isRoleStuck, isZoneFull, placeCandidates, readyIds, rejectCandidate, removePlaced, sortByCoverage, unassignedByRole,
   type RoleGroup, type ZoneGroup,
 } from "./data";
 
@@ -22,19 +22,19 @@ describe("roles and zones", () => {
     expect([...ROLES]).toEqual(["Traffic", "Usher", "Security", "Host", "Cleaner", "Photographer", "Supervisor", "Guard"]);
   });
   it("has 5 zones, each with 2-3 roles from the fixed set", () => {
-    expect(MOCK_GROUPS).toHaveLength(5);
-    for (const g of MOCK_GROUPS) {
+    expect(BASE_GROUPS).toHaveLength(5);
+    for (const g of BASE_GROUPS) {
       expect(g.roles.length).toBeGreaterThanOrEqual(2);
       expect(g.roles.length).toBeLessThanOrEqual(3);
       for (const r of g.roles) expect(ROLES).toContain(r.role);
     }
   });
   it("puts VIP Gate people under Security and Main Entrance people under Usher", () => {
-    expect(roleOf(MOCK_GROUPS, "z3-vip", "Security").candidates.map((c) => c.id)).toEqual(["c1", "c2", "c3"]);
-    expect(roleOf(MOCK_GROUPS, "z1-main", "Usher").candidates.map((c) => c.id)).toEqual(["c4", "c5", "c6", "c7", "c8"]);
+    expect(roleOf(BASE_GROUPS, "z3-vip", "Security").candidates.map((c) => c.id)).toEqual(["c1", "c2", "c3"]);
+    expect(roleOf(BASE_GROUPS, "z1-main", "Usher").candidates.map((c) => c.id)).toEqual(["c4", "c5", "c6", "c7", "c8"]);
   });
   it("orders the worst-covered zone with someone to review first, empty zones last", () => {
-    const sorted = sortByCoverage(MOCK_GROUPS);
+    const sorted = sortByCoverage(BASE_GROUPS);
     // z5-food has the worst ready-coverage among zones that actually have Ready/Review people.
     expect(sorted[0]!.id).toBe("z5-food");
     // A zone with nobody waiting anywhere isn't "worst covered" — it has nothing to act on, so it sorts last.
@@ -44,48 +44,48 @@ describe("roles and zones", () => {
 
 describe("placing into a role", () => {
   it("Place All Ready only covers Ready people in that role", () => {
-    expect(readyIds(roleOf(MOCK_GROUPS, "z3-vip", "Security"))).toEqual(["c1"]);
+    expect(readyIds(roleOf(BASE_GROUPS, "z3-vip", "Security"))).toEqual(["c1"]);
   });
   it("placing fills only that role", () => {
-    const res = placeCandidates(MOCK_GROUPS, ["c1"], now);
+    const res = placeCandidates(BASE_GROUPS, ["c1"], now);
     expect(roleOf(res.groups, "z3-vip", "Security").filled).toBe(1);
     expect(roleOf(res.groups, "z3-vip", "Host").filled).toBe(0);
     expect(res.moved[0]).toMatchObject({ zone: "Zone 3", role: "Security" });
   });
   it("never places beyond the role's quota", () => {
-    const gs = placeCandidates(MOCK_GROUPS, ["c1", "c2"], now).groups;
+    const gs = placeCandidates(BASE_GROUPS, ["c1", "c2"], now).groups;
     expect(roleOf(gs, "z3-vip", "Security").filled).toBe(2);
     const extra = placeCandidates(gs, ["c3"], now);
     expect(extra.moved).toHaveLength(0);
     expect(readyIds(roleOf(gs, "z3-vip", "Security"))).toEqual([]);
   });
   it("caps Place All Ready at open slots, best score first", () => {
-    const gs = MOCK_GROUPS.map((g) => g.id === "z1-main" ? { ...g, roles: g.roles.map((r) => r.role === "Usher" ? { ...r, quota: 2 } : r) } : g);
+    const gs = BASE_GROUPS.map((g) => g.id === "z1-main" ? { ...g, roles: g.roles.map((r) => r.role === "Usher" ? { ...r, quota: 2 } : r) } : g);
     expect(readyIds(roleOf(gs, "z1-main", "Usher"))).toEqual(["c4", "c5"]);
   });
 });
 
 describe("Full badge", () => {
   it("shows once every role hits its quota, without confirmation", () => {
-    expect(isZoneFull(zone(MOCK_GROUPS, "z4-media"))).toBe(true);
-    expect(isZoneFull(zone(MOCK_GROUPS, "z3-vip"))).toBe(false);
-    const gs = MOCK_GROUPS.map((g) => g.id === "z3-vip" ? { ...g, roles: g.roles.map((r) => ({ ...r, filled: r.quota })) } : g);
+    expect(isZoneFull(zone(BASE_GROUPS, "z4-media"))).toBe(true);
+    expect(isZoneFull(zone(BASE_GROUPS, "z3-vip"))).toBe(false);
+    const gs = BASE_GROUPS.map((g) => g.id === "z3-vip" ? { ...g, roles: g.roles.map((r) => ({ ...r, filled: r.quota })) } : g);
     expect(isZoneFull(zone(gs, "z3-vip"))).toBe(true);
   });
 });
 
 describe("reject and remove", () => {
   it("Reject is offered on Ready and Review, never Excluded", () => {
-    const c = (id: string) => MOCK_GROUPS.flatMap((g) => g.roles.flatMap((r) => r.candidates)).find((x) => x.id === id)!;
+    const c = (id: string) => BASE_GROUPS.flatMap((g) => g.roles.flatMap((r) => r.candidates)).find((x) => x.id === id)!;
     expect([canPass(c("c1")), canPass(c("c2")), canPass(c("c3"))]).toEqual([true, true, false]);
   });
   it("rejecting keeps slot counts unchanged", () => {
-    const res = rejectCandidate(MOCK_GROUPS, "c2", "Too far", now);
+    const res = rejectCandidate(BASE_GROUPS, "c2", "Too far", now);
     expect(roleOf(res.groups, "z3-vip", "Security").filled).toBe(0);
     expect(res.moved[0]!.reason).toBe("Too far");
   });
   it("removing reopens that role's slot, and stores the reason", () => {
-    const p = placeCandidates(MOCK_GROUPS, ["c1"], now);
+    const p = placeCandidates(BASE_GROUPS, ["c1"], now);
     const res = removePlaced(p.moved, [], p.groups, "c1", "No-show on day 1", now);
     expect(res.placed).toEqual([]);
     expect(res.removed[0]!.reason).toBe("No-show on day 1");
@@ -94,7 +94,7 @@ describe("reject and remove", () => {
   });
 });
 
-import { overrideExclusion as _ov, excludedEntries as _ex, rejectCandidate as _rj, MOCK_GROUPS as _G } from "./data";
+import { overrideExclusion as _ov, excludedEntries as _ex, rejectCandidate as _rj, BASE_GROUPS as _G } from "./data";
 describe("exclusion override & rejection sources", () => {
   it("override moves an excluded candidate to Review in their applied role, not placed", () => {
     const g = _ov(_G, "c8", "z1-main:Usher");
@@ -170,28 +170,28 @@ describe("suggestions search the whole event", () => {
 
 describe("closeCallRival — flags near-tied Ready scores within the same role", () => {
   it("flags Zone 1 Usher's cluster (93, 90, 88 all within 3 of a neighbor)", () => {
-    const usher = roleOf(MOCK_GROUPS, "z1-main", "Usher");
+    const usher = roleOf(BASE_GROUPS, "z1-main", "Usher");
     expect(closeCallRival(usher, usher.candidates.find((c) => c.id === "c4")!)?.id).toBe("c5"); // 93 vs 90
     expect(closeCallRival(usher, usher.candidates.find((c) => c.id === "c5")!)?.id).toBe("c6"); // 90 is 2 from 88, 3 from 93 -> closer rival c6
     expect(closeCallRival(usher, usher.candidates.find((c) => c.id === "c6")!)?.id).toBe("c5"); // 88 vs 90
   });
   it("does not flag a lone Ready candidate or a gap bigger than the margin", () => {
-    const security = roleOf(MOCK_GROUPS, "z3-vip", "Security"); // only c1 (96, ready) passes the tier check
+    const security = roleOf(BASE_GROUPS, "z3-vip", "Security"); // only c1 (96, ready) passes the tier check
     expect(closeCallRival(security, security.candidates.find((c) => c.id === "c1")!)).toBeNull();
-    const foodUsher = roleOf(MOCK_GROUPS, "z5-food", "Usher"); // c9=91, c10=86 -> 5pt gap
+    const foodUsher = roleOf(BASE_GROUPS, "z5-food", "Usher"); // c9=91, c10=86 -> 5pt gap
     expect(closeCallRival(foodUsher, foodUsher.candidates.find((c) => c.id === "c9")!)).toBeNull();
   });
 });
 
 describe("unassigned — candidates with no open slot for their role anywhere", () => {
   it("flags Photographer and Supervisor stuck (every zone offering them is full); Usher is not", () => {
-    expect(isRoleStuck(MOCK_GROUPS, roleOf(MOCK_GROUPS, "z4-media", "Photographer"))).toBe(true);
-    expect(isRoleStuck(MOCK_GROUPS, roleOf(MOCK_GROUPS, "z1-main", "Supervisor"))).toBe(true);
-    expect(isRoleStuck(MOCK_GROUPS, roleOf(MOCK_GROUPS, "z4-media", "Supervisor"))).toBe(true);
-    expect(isRoleStuck(MOCK_GROUPS, roleOf(MOCK_GROUPS, "z1-main", "Usher"))).toBe(false);
+    expect(isRoleStuck(BASE_GROUPS, roleOf(BASE_GROUPS, "z4-media", "Photographer"))).toBe(true);
+    expect(isRoleStuck(BASE_GROUPS, roleOf(BASE_GROUPS, "z1-main", "Supervisor"))).toBe(true);
+    expect(isRoleStuck(BASE_GROUPS, roleOf(BASE_GROUPS, "z4-media", "Supervisor"))).toBe(true);
+    expect(isRoleStuck(BASE_GROUPS, roleOf(BASE_GROUPS, "z1-main", "Usher"))).toBe(false);
   });
   it("groups waiting candidates by role, one group per stuck role", () => {
-    const groups = unassignedByRole(MOCK_GROUPS);
+    const groups = unassignedByRole(BASE_GROUPS);
     const byRole = new Map(groups.map((g) => [g.role, g]));
     expect([...byRole.keys()].sort()).toEqual(["Photographer", "Supervisor"]);
     expect(byRole.get("Photographer")!.waiting.map((w) => w.candidate.id)).toEqual(["c12", "c13"]);
@@ -209,5 +209,16 @@ d2("unassigned after fill", () => {
       { zone: "Z2", roles: [{ id: "r2", role: "Usher", quota: 2, filled: 0, candidates: [] }] },
     ] as unknown as ZG[];
     e2(ubr(groups)[0]?.waiting.length).toBe(1);
+  });
+});
+
+import { MOCK_GROUPS as MG } from "./data";
+d2("expanded mock queue", () => {
+  i2("has 120 applicants, 5+ roles per zone, 5–8 slots per role", () => {
+    e2(MG.flatMap((g) => g.roles).reduce((n, r) => n + r.candidates.length, 0)).toBe(120);
+    for (const g of MG) {
+      e2(g.roles.length).toBeGreaterThanOrEqual(5);
+      for (const r of g.roles) { e2(r.quota).toBeGreaterThanOrEqual(5); e2(r.quota).toBeLessThanOrEqual(8); }
+    }
   });
 });

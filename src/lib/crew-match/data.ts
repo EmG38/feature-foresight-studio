@@ -64,7 +64,8 @@ const role = (zoneId: string, r: Role, quota: number, candidates: Candidate[] = 
   id: `${zoneId}:${r}`, role: r, quota, filled, candidates,
 });
 
-export const MOCK_GROUPS: ZoneGroup[] = [
+/** Small hand-written fixture (kept for tests); the app uses the expanded MOCK_GROUPS. */
+export const BASE_GROUPS: ZoneGroup[] = [
   {
     id: "z1-main", zone: "Zone 1", area: "Main Entrance", shift: "Day · 14:00–22:00",
     roles: [
@@ -127,6 +128,48 @@ export const MOCK_GROUPS: ZoneGroup[] = [
     ])],
   },
 ];
+
+/** Extra roles per zone so every zone has 5+ roles. */
+const EXTRA_ROLES: Record<string, Role[]> = {
+  "z1-main": ["Security", "Host"],
+  "z2-logistics": ["Cleaner", "Security", "Usher"],
+  "z3-vip": ["Usher", "Guard", "Photographer"],
+  "z4-media": ["Host", "Security", "Usher"],
+  "z5-food": ["Security", "Traffic"],
+};
+const FIRST = ["Abdullah", "Sara", "Mohammed", "Maha", "Ali", "Dana", "Hamad", "Nouf", "Sultan", "Rawan", "Ibrahim", "Ghada", "Mansour", "Lina", "Waleed", "Asma", "Ziyad", "Hind", "Majid", "Reema"];
+const LAST = ["Al-Harbi", "Al-Otaibi", "Al-Qahtani", "Al-Shehri", "Al-Malki", "Al-Zahrani", "Al-Juhani", "Al-Enezi", "Al-Balawi", "Al-Shammari"];
+const NAT = ["Saudi Arabia", "Saudi Arabia", "Saudi Arabia", "Yemen", "Egypt", "Jordan"];
+const REASONS: Record<Candidate["tier"], string[]> = {
+  ready: ["Strong attendance record, prior shifts in this role, certificates valid", "Rated 4.7+ by recent supervisors, available full event", "Lives close to venue, consistent on-time arrivals"],
+  review: ["Good ratings but limited experience in this role", "One late arrival last month, availability ends early", "New applicant, solid references, needs a closer look"],
+  excluded: ["Already placed at another event on overlapping dates", "Required certificate expired", "Below minimum age for this role"],
+};
+const TOTAL_QUEUE = 120;
+
+function expand(base: ZoneGroup[]): ZoneGroup[] {
+  const groups = base.map((g) => ({ ...g, roles: [...g.roles.map((r) => ({ ...r })), ...(EXTRA_ROLES[g.id] ?? []).map((r) => role(g.id, r, 0))] }));
+  const all = groups.flatMap((g) => g.roles);
+  // Quotas 5–8 for every role; keep a few pre-filled for variety.
+  all.forEach((r, i) => { r.quota = 5 + (i % 4); r.filled = Math.min(r.filled, r.quota); });
+  let n = all.reduce((k, r) => k + r.candidates.length, 0);
+  let i = 0;
+  while (n < TOTAL_QUEUE) {
+    const r = all[i % all.length]!;
+    const t = i % 7 === 6 ? "excluded" : i % 3 === 2 ? "review" : "ready";
+    const score = t === "ready" ? 80 + (i * 7) % 18 : t === "review" ? 55 + (i * 5) % 20 : 40 + (i * 3) % 40;
+    r.candidates = [...r.candidates, {
+      id: `g${i}`, staffId: `#${115000 + i * 7}`, nationality: NAT[i % NAT.length]!,
+      name: `${FIRST[i % FIRST.length]} ${LAST[(i * 3) % LAST.length]}`, tier: t, score,
+      reason: REASONS[t][i % 3]!, scoredMinutesAgo: 1 + (i * 11) % 240,
+    }];
+    n++; i++;
+  }
+  all.forEach((r) => r.candidates.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)));
+  return groups;
+}
+
+export const MOCK_GROUPS: ZoneGroup[] = expand(BASE_GROUPS);
 
 /** Earlier manual rejections so the Rejected tab starts with a mix of sources. */
 export const MOCK_REJECTED: MovedEntry[] = [
