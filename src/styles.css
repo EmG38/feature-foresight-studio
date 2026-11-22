@@ -135,6 +135,7 @@
   --sidebar: #31237d;
   --sidebar-foreground: #ddd6fe; /* light violet nav text */
   --sidebar-gradient: linear-gradient(135deg, #31237d 0%, #5b21b6 100%);
+  --sidebar-active-gradient: linear-gradient(90deg, rgb(255 255 255 / 0.06) 0%, rgb(255 255 255 / 0.12) 60%, #a855f7 100%);
   --logo-gradient: linear-gradient(135deg, #a78bfa 0%, #ec4899 100%);
   --sidebar-primary: oklch(0.541 0.247 293.009);
   --sidebar-primary-foreground: oklch(1 0 0);
@@ -158,6 +159,9 @@
 
 @utility bg-sidebar-gradient {
   background-image: var(--sidebar-gradient);
+}
+@utility bg-sidebar-active {
+  background-image: var(--sidebar-active-gradient);
 }
 @utility bg-logo-gradient {
   background-image: var(--logo-gradient);
