@@ -72,7 +72,7 @@ function CreateEventPage() {
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-neutral-muted">
           <span>Events</span>
           <span className="text-neutral-subtle">/</span>
-          <span className="font-medium text-primary">Create New Event</span>
+          <span className="font-medium text-primary">Edit Event</span>
         </nav>
       }
     >
