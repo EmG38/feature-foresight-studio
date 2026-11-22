@@ -188,7 +188,7 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
           <div className={cn("text-sm font-medium", excluded && "text-neutral-muted")}>
             <span className="mr-1.5 text-xs font-normal text-neutral-subtle">{c.staffId}</span>{c.name}
           </div>
-          {!excluded && <p className="text-sm text-neutral-muted">{c.reason}</p>}
+          <p className={cn("text-sm", excluded ? "text-neutral-subtle" : "text-neutral-muted")}>{c.reason}</p>
           {suggestFor && <p className="mt-1 text-xs text-neutral-subtle">{suggestReason ?? `Applied as ${c.overriddenFrom ?? home.role}`}</p>}
           {c.overriddenFrom && <p className="mt-1 text-xs text-warning">AI exclusion overridden{c.overriddenFrom !== home.role ? ` · applied as ${c.overriddenFrom}` : ""}</p>}
           <p className="mt-1 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
