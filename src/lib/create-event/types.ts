@@ -64,10 +64,32 @@ export interface DraftZone {
   /** Staff needed per role in this zone; male + female = total for that role. */
   roles: ZoneRoleNeed[];
 }
-export const ZONE_ROLES = ["Photographer", "Host", "Security", "Usher"] as const;
+export const ZONE_ROLES = ["Traffic", "Usher", "Security", "Host", "Photographer", "Supervisor", "Cleaner", "Guard"] as const;
 export type ZoneRoleName = (typeof ZONE_ROLES)[number];
 export interface ZoneRoleNeed { role: ZoneRoleName; male: number; female: number }
-export const emptyZoneRoles = (): ZoneRoleNeed[] => ZONE_ROLES.map((role) => ({ role, male: 0, female: 0 }));
+/** Rows a new zone starts with; the admin can add/remove rows afterwards. */
+export const DEFAULT_ZONE_ROLES: ZoneRoleName[] = ["Photographer", "Host", "Security", "Usher"];
+export const emptyZoneRoles = (): ZoneRoleNeed[] => DEFAULT_ZONE_ROLES.map((role) => ({ role, male: 0, female: 0 }));
+/** Max staff per role in one zone (only Supervisor is capped: one per zone). */
+export const zoneRoleCap = (role: ZoneRoleName): number | undefined => (role === "Supervisor" ? 1 : undefined);
+/** Apply a male/female edit, keeping counts whole, non-negative and within the role's cap. */
+export function setZoneRoleCount(need: ZoneRoleNeed, field: "male" | "female", value: number): ZoneRoleNeed {
+  let v = Math.max(0, Math.floor(Number.isFinite(value) ? value : 0));
+  const cap = zoneRoleCap(need.role);
+  if (cap !== undefined) v = Math.min(v, cap - (field === "male" ? need.female : need.male));
+  return { ...need, [field]: Math.max(0, v) };
+}
+/** Change a row's role; switching to a capped role trims its counts to fit. */
+export function changeZoneRole(need: ZoneRoleNeed, role: ZoneRoleName): ZoneRoleNeed {
+  const cap = zoneRoleCap(role);
+  if (cap === undefined) return { ...need, role };
+  const male = Math.min(need.male, cap);
+  return { role, male, female: Math.min(need.female, cap - male) };
+}
+/** Roles a row may pick: any role not already used by another row in the zone. */
+export const availableZoneRoles = (rows: ZoneRoleNeed[], current?: ZoneRoleName): ZoneRoleName[] =>
+  ZONE_ROLES.filter((r) => r === current || !rows.some((x) => x.role === r));
+
 export interface LogisticalRequirement { id: string; name: string; quantity: string; explanation: string }
 
 /** Step 5 — Publish & Pay. */

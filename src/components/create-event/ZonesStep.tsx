@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ChevronDown, ImageUp, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { emptyZoneRoles, type DraftZone, type LogisticalRequirement, type ZoneRoleNeed } from "@/lib/create-event/types";
+import { availableZoneRoles, changeZoneRole, emptyZoneRoles, setZoneRoleCount, zoneRoleCap, type DraftZone, type LogisticalRequirement, type ZoneRoleName, type ZoneRoleNeed } from "@/lib/create-event/types";
 import { Field, RemoveButton, StepFooter, StepHeading } from "./ui";
 
 let seq = 100;
@@ -113,9 +113,10 @@ function ZoneCard({ zone, index, defaultOpen, onUpdate, onRemove }: { zone: Draf
 }
 
 function ZoneRoles({ roles, onChange }: { roles: ZoneRoleNeed[]; onChange: (roles: ZoneRoleNeed[]) => void }) {
-  const set = (role: string, patch: Partial<ZoneRoleNeed>) => onChange(roles.map((r) => (r.role === role ? { ...r, ...patch } : r)));
-  const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
+  const setAt = (i: number, next: ZoneRoleNeed) => onChange(roles.map((r, j) => (j === i ? next : r)));
   const total = roles.reduce((n, r) => n + r.male + r.female, 0);
+  const free = availableZoneRoles(roles);
+  const addRow = () => { const role = free[0]; if (role) onChange([...roles, { role, male: 0, female: 0 }]); };
   return (
     <div className="sm:col-span-2">
       <div className="flex items-center justify-between">
@@ -123,24 +124,50 @@ function ZoneRoles({ roles, onChange }: { roles: ZoneRoleNeed[]; onChange: (role
         <span className="text-[11px] text-neutral-muted">Total staff: <span className="font-medium text-foreground">{total}</span></span>
       </div>
       <div className="mt-2 overflow-x-auto rounded-lg border border-border">
-        <table className="w-full min-w-[420px] text-xs">
+        <table className="w-full min-w-[480px] text-xs">
           <thead>
             <tr className="bg-muted">
               <th className="px-3 py-2 text-left font-medium">Role</th>
               <th className="px-3 py-2 text-left font-medium">Male</th>
               <th className="px-3 py-2 text-left font-medium">Female</th>
               <th className="px-3 py-2 text-left font-medium">Total</th>
+              <th className="px-3 py-2" />
             </tr>
           </thead>
           <tbody>
-            {roles.map((r) => (
-              <tr key={r.role} className="border-t border-border">
-                <td className="px-3 py-2 font-medium">{r.role}</td>
-                <td className="px-3 py-2"><Input aria-label={`${r.role} male`} type="number" min={0} value={r.male || ""} placeholder="0" onChange={(e) => set(r.role, { male: num(e.target.value) })} className="h-8 w-20 text-xs" /></td>
-                <td className="px-3 py-2"><Input aria-label={`${r.role} female`} type="number" min={0} value={r.female || ""} placeholder="0" onChange={(e) => set(r.role, { female: num(e.target.value) })} className="h-8 w-20 text-xs" /></td>
-                <td className="px-3 py-2 font-medium">{r.male + r.female}</td>
-              </tr>
-            ))}
+            {roles.map((r, i) => {
+              const cap = zoneRoleCap(r.role);
+              return (
+                <tr key={`${r.role}-${i}`} className="border-t border-border">
+                  <td className="px-3 py-2">
+                    <div className="relative w-40">
+                      <select
+                        aria-label="Role" value={r.role}
+                        onChange={(e) => setAt(i, changeZoneRole(r, e.target.value as ZoneRoleName))}
+                        className="h-8 w-full appearance-none rounded-lg border border-input bg-background px-2.5 pr-7 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {availableZoneRoles(roles, r.role).map((o) => <option key={o} value={o}>{o}</option>)}
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-subtle" />
+                    </div>
+                    {cap !== undefined && <p className="mt-1 text-[10px] text-neutral-muted">Only {cap} per zone</p>}
+                  </td>
+                  <td className="px-3 py-2"><Input aria-label={`${r.role} male`} type="number" min={0} max={cap} value={r.male || ""} placeholder="0" onChange={(e) => setAt(i, setZoneRoleCount(r, "male", Number(e.target.value)))} className="h-8 w-20 text-xs" /></td>
+                  <td className="px-3 py-2"><Input aria-label={`${r.role} female`} type="number" min={0} max={cap} value={r.female || ""} placeholder="0" onChange={(e) => setAt(i, setZoneRoleCount(r, "female", Number(e.target.value)))} className="h-8 w-20 text-xs" /></td>
+                  <td className="px-3 py-2 font-medium">{r.male + r.female}</td>
+                  <td className="px-3 py-2 text-right">
+                    <button type="button" aria-label={`Remove ${r.role}`} onClick={() => onChange(roles.filter((_, j) => j !== i))} className="text-neutral-subtle hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+                  </td>
+                </tr>
+              );
+            })}
+            <tr className="border-t border-border">
+              <td colSpan={5} className="py-2.5 text-center">
+                <button type="button" onClick={addRow} disabled={!free.length} className="text-xs text-primary hover:underline disabled:text-neutral-subtle disabled:no-underline">
+                  {free.length ? "+ Add Role" : "All roles added"}
+                </button>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
