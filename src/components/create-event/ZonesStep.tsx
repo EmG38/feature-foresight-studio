@@ -105,7 +105,7 @@ function ZoneCard({ zone, index, defaultOpen, onUpdate, onRemove }: { zone: Draf
         <div className="grid gap-4 border-t border-border px-5 py-5 sm:grid-cols-2">
           <Field label="Zone Name" required><Input value={zone.name} placeholder="e.g. Main Entrance" onChange={(e) => onUpdate({ name: e.target.value })} /></Field>
           <Field label="Supervisor Name (optional)"><Input value={zone.zoneManager} placeholder="Enter supervisor name" onChange={(e) => onUpdate({ zoneManager: e.target.value })} /></Field>
-          <ZoneRoles roles={zone.roles} onChange={(roles) => onUpdate({ roles })} />
+          <ZoneRoles roles={zone.roles ?? emptyZoneRoles()} onChange={(roles) => onUpdate({ roles })} />
         </div>
       )}
     </div>
