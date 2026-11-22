@@ -74,7 +74,7 @@ export const BASE_GROUPS: ZoneGroup[] = [
         { id: "c5", staffId: "#114142", nationality: "Saudi Arabia", name: "Reem Al-Dosari", tier: "ready", score: 90, reason: "Consistent on-time record, 7 main-entrance shifts this year, lives 4 km from venue", scoredMinutesAgo: 6 },
         { id: "c6", staffId: "#114158", nationality: "Saudi Arabia", name: "Omar Al-Zahrani", tier: "ready", score: 88, reason: "Rated 4.8 by last three supervisors, ticket-scanner trained, available full event", scoredMinutesAgo: 11 },
         { id: "c7", staffId: "#114163", nationality: "Saudi Arabia", name: "Lama Al-Otaibi", tier: "review", score: 68, reason: "Good ratings but two late arrivals last month, availability ends one day early", scoredMinutesAgo: 18 },
-        { id: "c8", staffId: "#114171", nationality: "Saudi Arabia", name: "Khalid Al-Mutairi", tier: "excluded", score: 71, reason: "Already placed at another event on overlapping dates", scoredMinutesAgo: 26 },
+        { id: "c8", staffId: "#114171", nationality: "Saudi Arabia", name: "Khalid Al-Mutairi", tier: "excluded", score: 71, reason: "Work permit expired before the event start date", scoredMinutesAgo: 26 },
       ]),
       role("z1-main", "Cleaner", 5),
       // Supervisor's other zone (z4-media) is already full too — both stuck, so every Supervisor
@@ -143,7 +143,7 @@ const NAT = ["Saudi Arabia", "Saudi Arabia", "Saudi Arabia", "Yemen", "Egypt", "
 const REASONS: Record<Candidate["tier"], string[]> = {
   ready: ["Strong attendance record, prior shifts in this role, certificates valid", "Rated 4.7+ by recent supervisors, available full event", "Lives close to venue, consistent on-time arrivals"],
   review: ["Good ratings but limited experience in this role", "One late arrival last month, availability ends early", "New applicant, solid references, needs a closer look"],
-  excluded: ["Already placed at another event on overlapping dates", "Required certificate expired", "Below minimum age for this role"],
+  excluded: ["Residency permit (Iqama) expired before the event dates", "Required certificate expired", "Below minimum age for this role"],
 };
 const TOTAL_QUEUE = 120;
 

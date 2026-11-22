@@ -13,7 +13,7 @@ export function ScoringRulesDialog({ open, onOpenChange }: { open: boolean; onOp
         <ul className="mt-2 flex flex-col gap-2 text-sm">
           <li>• Every request is scored automatically the moment it comes in — nothing is held back.</li>
           <li>• Scores are per role and per zone — the same applicant can score differently for another role or zone.</li>
-          <li>• Hard exclusions (expired certificates, an overlapping placement, etc.) are filtered out before scoring — Excluded candidates never enter the Ready/Review ranking.</li>
+          <li>• Hard exclusions (expired certificates or permits, age limits, etc.) are filtered out before scoring — Excluded candidates never enter the Ready/Review ranking.</li>
           <li>• Gender, age, nationality, and marital status are not used in scoring.</li>
         </ul>
 
