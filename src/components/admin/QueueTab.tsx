@@ -153,7 +153,7 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
   );
 }
 
-function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggestFor, suggestReason, onPlaceAs, onPass, onOverride }: {
+export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggestFor, suggestReason, onPlaceAs, onPass, onOverride }: {
   all: ZoneGroup[]; c: Candidate; zone: ZoneGroup; home: RoleGroup; canPlace: boolean;
   /** Zone of the short role this row is suggested for (may differ from the candidate's own zone). */
   targetZone?: ZoneGroup;

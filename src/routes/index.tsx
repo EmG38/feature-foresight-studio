@@ -9,6 +9,7 @@ import { ScoringRulesDialog } from "@/components/admin/ScoringRulesDialog";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { cn } from "@/lib/utils";
 import { QueueTab } from "@/components/admin/QueueTab";
+import { ApplicantSearch } from "@/components/admin/ApplicantSearch";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
 import { ZONES } from "@/lib/crew-match/zones";
@@ -96,6 +97,7 @@ function CrewMatchPage() {
             </button>
           ))}
         </div>
+        {tab === "Queue" && <ApplicantSearch groups={groups} onPass={pass} onOverride={override} onPlaceAs={placeAs} />}
         {tab === "Queue" && zone && (
           <div className="mt-4">
             <button
