@@ -9,7 +9,7 @@ describe("Zones overview", () => {
     expect(ZONES.map((zone) => zone.badge)).toEqual(["Z1", "Z2", "Z3", "Z4", "Z5"]);
   });
   it("sums open slots across a zone's roles", () => {
-    expect(zoneSummary(z("z1-main"), MOCK_GROUPS, []).openSlots).toBe(9);
+    expect(zoneSummary(z("z1-main"), MOCK_GROUPS, []).openSlots).toBe(8);
     expect(zoneSummary(z("z2-logistics"), MOCK_GROUPS, []).applicants).toHaveLength(0);
   });
   it("defaults to the worst-covered zone that still has someone to review — same order Crew Match uses", () => {

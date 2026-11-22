@@ -1,79 +1,61 @@
 import { useState } from "react";
-import { TriangleAlert } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
-import { formatScoredAgo, initials, type UnassignedGroup } from "@/lib/crew-match/data";
+import { TierChip } from "@/components/admin/TierChip";
+import { ApplicantDetailDialog } from "@/components/admin/ApplicantDetailDialog";
+import { closeCallRival, formatScoredAgo, initials, type Candidate, type RoleGroup, type UnassignedGroup, type ZoneGroup } from "@/lib/crew-match/data";
 
 interface Props {
   groups: UnassignedGroup[];
   onReject: (id: string, reason: string) => void;
-  onAddCapacity: (roleId: string, roleName: string, zoneLabel: string, amount: number) => void;
 }
 
 /**
  * Event-wide, always visible above the per-zone accordion: candidates whose role has no open
  * slot anywhere right now. They're real, scored requests — not hidden, just blocked on capacity.
+ * Informational, not an error — styled with the same AI accent used everywhere else, not a warning color.
  */
-export function UnassignedSection({ groups, onReject, onAddCapacity }: Props) {
+export function UnassignedSection({ groups, onReject }: Props) {
   const total = groups.reduce((n, g) => n + g.waiting.length, 0);
   return (
-    <section className="overflow-hidden rounded-card border border-warning/30 bg-warning-subtle">
-      <header className="flex items-center gap-2 border-b border-warning/20 px-5 py-3.5">
-        <TriangleAlert className="h-4 w-4 shrink-0 text-warning" />
-        <h2 className="text-base font-semibold text-warning">
+    <section className="overflow-hidden rounded-card border border-primary-soft bg-primary-subtle">
+      <header className="flex items-center gap-2 border-b border-primary-soft px-5 py-3.5">
+        <ScoringSpark className="h-4 w-4 shrink-0 text-primary" />
+        <h2 className="text-base font-semibold text-primary-hover">
           {total} applicant{total === 1 ? "" : "s"} waiting — no zone has room for {total === 1 ? "it" : "them"} yet
         </h2>
       </header>
-      <div className="divide-y divide-warning/20">
+      <div className="divide-y divide-primary-soft">
         {groups.map((group) => (
-          <RoleGroupRow key={group.role} group={group} onReject={onReject} onAddCapacity={onAddCapacity} />
+          <RoleGroupRow key={group.role} group={group} onReject={onReject} />
         ))}
       </div>
     </section>
   );
 }
 
-function RoleGroupRow({ group, onReject, onAddCapacity }: { group: UnassignedGroup } & Pick<Props, "onReject" | "onAddCapacity">) {
-  const [showCapacity, setShowCapacity] = useState(false);
+function RoleGroupRow({ group, onReject }: { group: UnassignedGroup } & Pick<Props, "onReject">) {
   return (
     <div className="px-5 py-3.5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h3 className="text-sm font-semibold">{group.role} <span className="font-normal text-neutral-muted">({group.waiting.length} waiting)</span></h3>
-        <button type="button" onClick={() => setShowCapacity((v) => !v)} aria-expanded={showCapacity} className="ml-auto text-sm font-medium text-primary hover:underline">
-          {showCapacity ? "Hide capacity options" : "Add capacity"}
-        </button>
-      </div>
-      {showCapacity && (
-        <ul className="mt-2 flex flex-wrap gap-2">
-          {group.offeredIn.map(({ zone, role }) => (
-            <li key={role.id}>
-              <button
-                type="button"
-                onClick={() => onAddCapacity(role.id, group.role, `${zone.zone} · ${zone.area}`, 1)}
-                className="rounded-pill border border-primary-soft bg-primary-subtle px-3 py-1 text-xs font-medium text-primary-hover transition-colors hover:border-primary"
-              >
-                +1 slot in {zone.zone} · {zone.area}
-              </button>
-            </li>
-          ))}
-          {group.offeredIn.length === 0 && (
-            <li>
-              <Link to="/events/new" className="inline-flex items-center gap-1 rounded-pill border border-primary-soft bg-primary-subtle px-3 py-1 text-xs font-medium text-primary-hover transition-colors hover:border-primary">
-                No zone offers {group.role} yet — edit event to add a zone
-              </Link>
-            </li>
-          )}
-        </ul>
-      )}
-      <ul className="mt-2 divide-y divide-warning/10">
-        {group.waiting.map(({ candidate: c }) => <WaitingRow key={c.id} candidate={c} onReject={onReject} />)}
+      <h3 className="text-sm font-semibold">{group.role} <span className="font-normal text-neutral-muted">({group.waiting.length} waiting)</span></h3>
+      <p className="mt-1 text-xs text-neutral-muted">
+        No zone has room for {group.role} right now. From Edit Event, add {group.role} to an existing zone or open a new zone with it.
+      </p>
+      <Link to="/events/new" className="mt-2 inline-flex items-center gap-1 rounded-pill border border-primary bg-background px-3 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary-subtle">
+        Edit Event →
+      </Link>
+      <ul className="mt-3 divide-y divide-primary-soft/60">
+        {group.waiting.map(({ candidate: c, from, zone }) => <WaitingRow key={c.id} candidate={c} role={from} zone={zone} onReject={onReject} />)}
       </ul>
     </div>
   );
 }
 
-function WaitingRow({ candidate: c, onReject }: { candidate: UnassignedGroup["waiting"][number]["candidate"]; onReject: Props["onReject"] }) {
+function WaitingRow({ candidate: c, role, zone, onReject }: { candidate: Candidate; role: RoleGroup; zone: ZoneGroup; onReject: Props["onReject"] }) {
   const [rejecting, setRejecting] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const rival = closeCallRival(role, c);
   return (
     <li className="py-2.5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -82,16 +64,22 @@ function WaitingRow({ candidate: c, onReject }: { candidate: UnassignedGroup["wa
           <div className="text-sm font-medium">{c.name}</div>
           <p className="text-sm text-neutral-muted">{c.reason}</p>
           <p className="mt-1 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
+          <button type="button" onClick={() => setDetailsOpen(true)} className="mt-1 text-xs font-medium text-primary hover:underline">See more details</button>
         </div>
-        {!rejecting && (
-          <button type="button" onClick={() => setRejecting(true)} className="ml-auto rounded-lg border border-border bg-background px-3 py-1 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
-            Reject
-          </button>
-        )}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          {rival && <span className="rounded-pill bg-warning-subtle px-2 py-0.5 text-[11px] font-medium text-warning">Close call</span>}
+          <TierChip c={c} role={role.role} zoneLabel={`${zone.zone} · ${zone.area}`} />
+          {!rejecting && (
+            <button type="button" onClick={() => setRejecting(true)} className="rounded-lg border border-border bg-background px-3 py-1 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
+              Reject
+            </button>
+          )}
+        </div>
       </div>
       {rejecting && (
         <ReasonPrompt className="mt-2 pl-14" placeholder="Reason for rejecting (short reason)" confirmLabel="Confirm reject" onConfirm={(r) => onReject(c.id, r)} onCancel={() => setRejecting(false)} />
       )}
+      <ApplicantDetailDialog open={detailsOpen} onOpenChange={setDetailsOpen} candidate={c} role={role} zone={zone} />
     </li>
   );
 }

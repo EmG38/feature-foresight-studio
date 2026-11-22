@@ -76,7 +76,20 @@ export const MOCK_GROUPS: ZoneGroup[] = [
         { id: "c8", staffId: "#114171", nationality: "Saudi Arabia", name: "Khalid Al-Mutairi", tier: "excluded", score: 71, reason: "Already placed at another event on overlapping dates", scoredMinutesAgo: 26 },
       ]),
       role("z1-main", "Cleaner", 5),
-      role("z1-main", "Supervisor", 1),
+      // Supervisor's other zone (z4-media) is already full too — both stuck, so every Supervisor
+      // applicant below genuinely has nowhere to go until a zone opens a slot via Edit Event.
+      role("z1-main", "Supervisor", 1, [
+        { id: "c14", staffId: "#114212", nationality: "Saudi Arabia", name: "Yazan Al-Harbi", tier: "ready", score: 95, reason: "12 years supervising large venues, zero incident reports, fluent in English", scoredMinutesAgo: 4 },
+        { id: "c15", staffId: "#114219", nationality: "Saudi Arabia", name: "Lujain Al-Otaibi", tier: "ready", score: 92, reason: "Rated 4.9 by event managers, led teams of 20+, available full event", scoredMinutesAgo: 9 },
+        { id: "c16", staffId: "#114226", nationality: "Saudi Arabia", name: "Saad Al-Ghamdi", tier: "ready", score: 90, reason: "8 prior supervisor shifts this year, strong incident-report record", scoredMinutesAgo: 13 },
+        { id: "c17", staffId: "#114233", nationality: "Saudi Arabia", name: "Haya Al-Sulaiman", tier: "ready", score: 87, reason: "First-aid certified, bilingual, lives 5 km from venue", scoredMinutesAgo: 17 },
+        { id: "c18", staffId: "#114240", nationality: "Saudi Arabia", name: "Bandar Al-Rashidi", tier: "ready", score: 84, reason: "Consistent attendance, trained new ushers at last 2 events", scoredMinutesAgo: 22 },
+        { id: "c19", staffId: "#114247", nationality: "Saudi Arabia", name: "Alanoud Al-Mansour", tier: "ready", score: 79, reason: "Good standing, 3 prior festival-scale events, available evenings only", scoredMinutesAgo: 28 },
+        { id: "c20", staffId: "#114254", nationality: "Saudi Arabia", name: "Fahad Al-Dossari", tier: "ready", score: 75, reason: "Reliable record, first time at this venue, radio-trained", scoredMinutesAgo: 34 },
+        { id: "c21", staffId: "#114261", nationality: "Saudi Arabia", name: "Shahad Al-Qurashi", tier: "review", score: 65, reason: "Decent ratings but one no-show last quarter, needs closer review", scoredMinutesAgo: 19 },
+        { id: "c22", staffId: "#114268", nationality: "Saudi Arabia", name: "Nasser Al-Amri", tier: "review", score: 61, reason: "New to supervisor roles, strong usher record, no incident history", scoredMinutesAgo: 25 },
+        { id: "c23", staffId: "#114275", nationality: "Saudi Arabia", name: "Jawaher Al-Subaie", tier: "review", score: 57, reason: "Limited availability, certificates valid but expiring in 2 months", scoredMinutesAgo: 31 },
+      ], 1),
     ],
   },
   {
@@ -149,14 +162,6 @@ export function overrideExclusion(groups: ZoneGroup[], id: string, targetRoleId:
   }));
 }
 
-/** Add open slots to one role by raising its quota — never below how many are already filled. Used to unblock stuck candidates. */
-export function addCapacity(groups: ZoneGroup[], roleId: string, amount: number): ZoneGroup[] {
-  return groups.map((z) => ({
-    ...z,
-    roles: z.roles.map((r) => (r.id === roleId ? { ...r, quota: Math.max(r.filled, r.quota + amount) } : r)),
-  }));
-}
-
 export const openSlots = (r: RoleGroup) => Math.max(r.quota - r.filled, 0);
 export const zoneOpen = (g: ZoneGroup) => g.roles.reduce((n, r) => n + openSlots(r), 0);
 export const zoneQuota = (g: ZoneGroup) => g.roles.reduce((n, r) => n + r.quota, 0);
@@ -223,8 +228,6 @@ export function isRoleStuck(all: ZoneGroup[], r: RoleGroup): boolean {
 export interface UnassignedGroup {
   role: Role;
   waiting: { candidate: Candidate; from: RoleGroup; zone: ZoneGroup }[];
-  /** Every zone currently offering this role, even though none have room right now — targets for adding capacity. */
-  offeredIn: { zone: ZoneGroup; role: RoleGroup }[];
 }
 
 /** Ready/Review candidates stuck in a role with no open slot anywhere in the event right now, grouped by role. */
@@ -233,8 +236,7 @@ export function unassignedByRole(all: ZoneGroup[]): UnassignedGroup[] {
   for (const zone of all) {
     for (const r of zone.roles) {
       if (!isRoleStuck(all, r)) continue;
-      const group = byRole.get(r.role) ?? { role: r.role, waiting: [], offeredIn: [] };
-      group.offeredIn.push({ zone, role: r });
+      const group = byRole.get(r.role) ?? { role: r.role, waiting: [] };
       for (const candidate of r.candidates) if (canPass(candidate)) group.waiting.push({ candidate, from: r, zone });
       byRole.set(r.role, group);
     }

@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { FullBadge } from "@/components/admin/FullBadge";
 import { UnassignedSection } from "@/components/admin/UnassignedSection";
 import { ApplicantDetailDialog } from "@/components/admin/ApplicantDetailDialog";
+import { TierChip } from "@/components/admin/TierChip";
 import { cn } from "@/lib/utils";
 import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
 import { OverridePanel } from "@/components/admin/OverridePanel";
@@ -23,10 +23,9 @@ interface Props {
   onPass: (id: string, reason: string) => void;
   onOverride: (id: string, roleId: string) => void;
   onPlaceAs: (picks: { id: string; roleId: string }[]) => void;
-  onAddCapacity: (roleId: string, roleName: string, zoneLabel: string, amount: number) => void;
 }
 
-export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPlaceAs, onAddCapacity }: Props) {
+export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPlaceAs }: Props) {
   const all = allGroups ?? groups;
   const unassigned = unassignedByRole(all);
   const sorted = sortByCoverage(groups);
@@ -41,7 +40,7 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
   }
   return (
     <div className="flex flex-col gap-4">
-      {unassigned.length > 0 && <UnassignedSection groups={unassigned} onReject={onPass} onAddCapacity={onAddCapacity} />}
+      {unassigned.length > 0 && <UnassignedSection groups={unassigned} onReject={onPass} />}
       {groups.length > 0 && (
         // Single-open accordion: expanding one zone collapses the rest, so a long event doesn't overwhelm the page.
         <Accordion type="single" collapsible value={expanded} onValueChange={setExpanded} className="flex flex-col gap-4">
@@ -292,14 +291,4 @@ function BulkReview({ all, zone, home, ids, onConfirm, onCancel }: { all: ZoneGr
       </ul>
     </div>
   );
-}
-
-/** role/zoneLabel are optional: when given, the chip explains the score is specific to that slot. */
-function TierChip({ c, role, zoneLabel }: { c: Candidate; role?: string; zoneLabel?: string }) {
-  const base = "inline-flex items-center gap-1.5 rounded-pill px-2.5 py-1 text-xs font-medium whitespace-nowrap";
-  const scan = <ScoringSpark className="h-3 w-3" />;
-  const title = role && zoneLabel ? `Scored for ${role} · ${zoneLabel} — the same applicant can score differently for another role or zone` : undefined;
-  if (c.tier === "ready") return <span title={title} className={cn(base, "bg-success-subtle text-success-hover")}>{scan}{c.score} · Ready</span>;
-  if (c.tier === "review") return <span title={title} className={cn(base, "bg-warning-subtle text-warning")}>{scan}{c.score != null ? `${c.score} · ` : ""}Review</span>;
-  return <span className={cn(base, "bg-neutral-border text-neutral-muted")}>Excluded</span>;
 }

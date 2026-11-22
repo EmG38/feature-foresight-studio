@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { cn } from "@/lib/utils";
 import { closeCallRival, formatScoredAgo, initials, type Candidate, type RoleGroup, type ZoneGroup } from "@/lib/crew-match/data";
+import { DEFAULT_WEIGHTS, FACTORS } from "@/lib/weights/weights";
 
 interface Props {
   open: boolean;
@@ -65,6 +66,20 @@ export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, 
         )}
 
         <p className="mt-4 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
+
+        {c.score != null && (
+          <div className="mt-4 rounded-lg border border-border bg-muted/50 p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-neutral-muted">Scored using these weights</p>
+            <ul className="mt-2 flex flex-col gap-1">
+              {FACTORS.map((f) => (
+                <li key={f.id} className="flex items-center justify-between text-xs">
+                  <span className="text-neutral-muted">{f.label}</span>
+                  <span className="font-medium">{DEFAULT_WEIGHTS[f.id]}%</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {others.length > 0 && (
           <div className="mt-4 border-t border-border pt-4">

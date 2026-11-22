@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  MOCK_GROUPS, ROLES, addCapacity, canPass, closeCallRival, formatScoredAgo, isRoleStuck, isZoneFull, placeCandidates, readyIds, rejectCandidate, removePlaced, sortByCoverage, unassignedByRole,
+  MOCK_GROUPS, ROLES, canPass, closeCallRival, formatScoredAgo, isRoleStuck, isZoneFull, placeCandidates, readyIds, rejectCandidate, removePlaced, sortByCoverage, unassignedByRole,
   type RoleGroup, type ZoneGroup,
 } from "./data";
 
@@ -184,28 +184,17 @@ describe("closeCallRival — flags near-tied Ready scores within the same role",
 });
 
 describe("unassigned — candidates with no open slot for their role anywhere", () => {
-  it("flags Photographer stuck (its only zone is full) and nothing else", () => {
-    const photographer = roleOf(MOCK_GROUPS, "z4-media", "Photographer");
-    expect(isRoleStuck(MOCK_GROUPS, photographer)).toBe(true);
-    const usher = roleOf(MOCK_GROUPS, "z1-main", "Usher");
-    expect(isRoleStuck(MOCK_GROUPS, usher)).toBe(false);
+  it("flags Photographer and Supervisor stuck (every zone offering them is full); Usher is not", () => {
+    expect(isRoleStuck(MOCK_GROUPS, roleOf(MOCK_GROUPS, "z4-media", "Photographer"))).toBe(true);
+    expect(isRoleStuck(MOCK_GROUPS, roleOf(MOCK_GROUPS, "z1-main", "Supervisor"))).toBe(true);
+    expect(isRoleStuck(MOCK_GROUPS, roleOf(MOCK_GROUPS, "z4-media", "Supervisor"))).toBe(true);
+    expect(isRoleStuck(MOCK_GROUPS, roleOf(MOCK_GROUPS, "z1-main", "Usher"))).toBe(false);
   });
-  it("groups the two waiting Photographer candidates with their zone as a capacity target", () => {
+  it("groups waiting candidates by role, one group per stuck role", () => {
     const groups = unassignedByRole(MOCK_GROUPS);
-    expect(groups).toHaveLength(1);
-    const g = groups[0]!;
-    expect(g.role).toBe("Photographer");
-    expect(g.waiting.map((w) => w.candidate.id)).toEqual(["c12", "c13"]);
-    expect(g.offeredIn).toEqual([{ zone: zone(MOCK_GROUPS, "z4-media"), role: photographerRole() }]);
-    function photographerRole() { return roleOf(MOCK_GROUPS, "z4-media", "Photographer"); }
-  });
-  it("adding capacity clears the stuck state and never drops below what's already filled", () => {
-    const photographer = roleOf(MOCK_GROUPS, "z4-media", "Photographer");
-    const bumped = addCapacity(MOCK_GROUPS, photographer.id, 1);
-    expect(roleOf(bumped, "z4-media", "Photographer").quota).toBe(3);
-    expect(isRoleStuck(bumped, roleOf(bumped, "z4-media", "Photographer"))).toBe(false);
-    expect(unassignedByRole(bumped)).toHaveLength(0);
-    const shrunk = addCapacity(MOCK_GROUPS, photographer.id, -10);
-    expect(roleOf(shrunk, "z4-media", "Photographer").quota).toBe(2); // can't go below filled (2)
+    const byRole = new Map(groups.map((g) => [g.role, g]));
+    expect([...byRole.keys()].sort()).toEqual(["Photographer", "Supervisor"]);
+    expect(byRole.get("Photographer")!.waiting.map((w) => w.candidate.id)).toEqual(["c12", "c13"]);
+    expect(byRole.get("Supervisor")!.waiting).toHaveLength(10);
   });
 });
