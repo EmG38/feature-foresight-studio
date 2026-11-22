@@ -1,7 +1,6 @@
-import { TriangleAlert } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
-import { closeCallRival, formatScoredAgo, initials, type Candidate, type RoleGroup, type ZoneGroup } from "@/lib/crew-match/data";
+import { formatScoredAgo, initials, type Candidate, type RoleGroup, type ZoneGroup } from "@/lib/crew-match/data";
 import { DEFAULT_WEIGHTS, FACTORS } from "@/lib/weights/weights";
 
 interface Props {
@@ -14,7 +13,6 @@ interface Props {
 
 /** Everything behind one applicant's score — the detail view "See more details" opens into. */
 export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, zone }: Props) {
-  const rival = closeCallRival(role, c);
   const reasons = c.reason.split(/,\s*/).filter(Boolean);
 
   return (
@@ -37,13 +35,6 @@ export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, 
             <div className="mt-2 h-2 overflow-hidden rounded-pill bg-neutral-border/60">
               <div className="h-full rounded-pill bg-primary transition-[width] duration-500 ease-out" style={{ width: `${c.score}%` }} />
             </div>
-          </div>
-        )}
-
-        {rival && (
-          <div className="mt-4 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-subtle px-3 py-2.5 text-sm text-warning">
-            <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-            <p><span className="font-semibold">Close call</span> — {rival.name} scored {rival.score}, within {Math.abs((rival.score ?? 0) - (c.score ?? 0))} points of this pick. Worth a second look.</p>
           </div>
         )}
 

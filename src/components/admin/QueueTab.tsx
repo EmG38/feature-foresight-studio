@@ -4,12 +4,13 @@ import { FullBadge } from "@/components/admin/FullBadge";
 import { UnassignedSection } from "@/components/admin/UnassignedSection";
 import { ApplicantDetailDialog } from "@/components/admin/ApplicantDetailDialog";
 import { TierChip } from "@/components/admin/TierChip";
+import { PlacePanel } from "@/components/admin/PlacePanel";
 import { cn } from "@/lib/utils";
 import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
 import { OverridePanel } from "@/components/admin/OverridePanel";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import {
-  canPass, canPlaceInto, closeCallRival, formatScoredAgo, isRoleStuck, isShortWithNoApplicants, suggestionsFor, suggestionReason, initials, isZoneFull, openSlots, readyIds, sortByCoverage, unassignedByRole, zoneOpen,
+  canPass, canPlaceInto, formatScoredAgo, isRoleStuck, isShortWithNoApplicants, suggestionsFor, suggestionReason, initials, isZoneFull, openSlots, readyIds, sortByCoverage, unassignedByRole, zoneOpen,
   type Candidate, type RoleGroup, type ZoneGroup,
 } from "@/lib/crew-match/data";
 
@@ -68,7 +69,7 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
           ))}
         </Accordion>
       )}
-      {unassigned.length > 0 && <UnassignedSection groups={unassigned} onReject={onPass} />}
+      {unassigned.length > 0 && <UnassignedSection all={all} groups={unassigned} onReject={onPass} onPlaceAs={onPlaceAs} />}
     </div>
   );
 }
@@ -177,7 +178,6 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
   const [overriding, setOverriding] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const excluded = c.tier === "excluded";
-  const rival = closeCallRival(home, c);
   return (
     <li className={cn("px-5 py-3.5", excluded && "bg-neutral-border/50")}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -195,7 +195,6 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
           <button type="button" onClick={() => setDetailsOpen(true)} className="mt-1 text-xs font-medium text-primary hover:underline">See more details</button>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          {rival && <span className="rounded-pill bg-warning-subtle px-2 py-0.5 text-[11px] font-medium text-warning">Close call</span>}
           <TierChip c={c} role={home.role} zoneLabel={`${zone.zone} · ${zone.area}`} />
           {canPass(c) && !passing && !placing && anyRoom && (
             <button type="button" onClick={() => setPlacing(true)} className="rounded-lg border border-primary px-3 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary-subtle">
@@ -228,49 +227,6 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
   );
 }
 
-type PlaceOption = { role: RoleGroup; zone: ZoneGroup };
-
-/** Roles with room in every zone of the event: target zone (for suggestions) first, then own zone, then the rest. */
-function placeOptions(all: ZoneGroup[], zone: ZoneGroup, targetZone?: ZoneGroup): PlaceOption[] {
-  const first = targetZone && targetZone.id !== zone.id ? [targetZone, zone] : [zone];
-  const zones = [...first, ...all.filter((z) => !first.some((f) => f.id === z.id))];
-  return zones.flatMap((z) => z.roles.filter(canPlaceInto).map((role) => ({ role, zone: z })));
-}
-
-const optionLabel = (o: PlaceOption, own: ZoneGroup) => (o.zone.id === own.id ? o.role.role : `${o.role.role} · ${o.zone.zone}`);
-
-function RoleSelect({ options, own, home, value, onChange, label }: { options: PlaceOption[]; own: ZoneGroup; home: RoleGroup; value: string; onChange: (v: string) => void; label: string }) {
-  return (
-    <select
-      aria-label={label}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={cn("h-8 rounded-lg border bg-background px-2 text-sm outline-none focus:border-primary", value !== home.id ? "border-warning text-warning" : "border-border text-foreground")}
-    >
-      {options.map((o) => <option key={o.role.id} value={o.role.id}>{optionLabel(o, own)}{o.role.role === home.role ? " (applied role)" : ""}</option>)}
-    </select>
-  );
-}
-
-/** The single reviewed Place step: choose the role (and zone, for suggestions), then confirm. */
-function PlacePanel({ all, c, zone, targetZone, home, initialTarget, onConfirm, onCancel }: { all: ZoneGroup[]; c: Candidate; zone: ZoneGroup; targetZone?: ZoneGroup | undefined; home: RoleGroup; initialTarget?: string | undefined; onConfirm: (roleId: string) => void; onCancel: () => void }) {
-  const opts = placeOptions(all, zone, targetZone);
-  const [target, setTarget] = useState(initialTarget && opts.some((o) => o.role.id === initialTarget) ? initialTarget : opts[0]?.role.id ?? home.id);
-  const t = opts.find((o) => o.role.id === target);
-  return (
-    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2.5 text-sm">
-      <span>Place {c.name.split(" ")[0]} as</span>
-      <RoleSelect options={opts} own={zone} home={home} value={target} onChange={setTarget} label={`Role for ${c.name}`} />
-      <div className="ml-auto flex items-center gap-2">
-        <button type="button" onClick={() => onConfirm(target)} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
-          {`Place as ${t ? optionLabel(t, zone) : home.role}`}
-        </button>
-        <button type="button" onClick={onCancel} className="px-2 text-sm text-neutral-muted hover:text-foreground">Cancel</button>
-      </div>
-    </div>
-  );
-}
-
 /** Review each: every Ready person is a clickable row; clicking opens their own Place panel. */
 function BulkReview({ all, zone, home, ids, onConfirm, onCancel }: { all: ZoneGroup[]; zone: ZoneGroup; home: RoleGroup; ids: string[]; onConfirm: (picks: { id: string; roleId: string }[]) => void; onCancel: () => void }) {
   const people = ids.map((id) => home.candidates.find((c) => c.id === id)!).filter(Boolean);
@@ -286,7 +242,6 @@ function BulkReview({ all, zone, home, ids, onConfirm, onCancel }: { all: ZoneGr
           <li key={c.id} className="text-sm">
             <button type="button" aria-expanded={open === c.id} onClick={() => setOpen((v) => (v === c.id ? null : c.id))} className="flex w-full flex-wrap items-center gap-3 px-3 py-2 text-left hover:bg-muted/50">
               <span className="font-medium"><span className="mr-1.5 text-xs font-normal text-neutral-subtle">{c.staffId}</span>{c.name}</span>
-              {closeCallRival(home, c) && <span className="rounded-pill bg-warning-subtle px-2 py-0.5 text-[11px] font-medium text-warning">Close call</span>}
               <TierChip c={c} role={home.role} zoneLabel={`${zone.zone} · ${zone.area}`} />
               <span className="ml-auto text-xs text-neutral-subtle">Applied as {c.overriddenFrom ?? home.role}</span>
             </button>

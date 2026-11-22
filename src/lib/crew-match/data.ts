@@ -69,13 +69,16 @@ export const BASE_GROUPS: ZoneGroup[] = [
   {
     id: "z1-main", zone: "Zone 1", area: "Main Entrance", shift: "Day · 14:00–22:00",
     roles: [
+      // Usher's quota (3) is already fully met — the 4 Ready/Review people below weren't
+      // selected, and this is the FIRST role encountered (z1-main is zone 1, Usher is its first
+      // role), so it's also the first group shown in Unassigned.
       role("z1-main", "Usher", 3, [
         { id: "c4", staffId: "#114135", nationality: "Saudi Arabia", name: "Faisal Al-Qahtani", tier: "ready", score: 93, reason: "94% attendance, 15 prior entrance shifts, crowd-control cert valid until Aug 2027", scoredMinutesAgo: 3 },
         { id: "c5", staffId: "#114142", nationality: "Saudi Arabia", name: "Reem Al-Dosari", tier: "ready", score: 90, reason: "Consistent on-time record, 7 main-entrance shifts this year, lives 4 km from venue", scoredMinutesAgo: 6 },
         { id: "c6", staffId: "#114158", nationality: "Saudi Arabia", name: "Omar Al-Zahrani", tier: "ready", score: 88, reason: "Rated 4.8 by last three supervisors, ticket-scanner trained, available full event", scoredMinutesAgo: 11 },
         { id: "c7", staffId: "#114163", nationality: "Saudi Arabia", name: "Lama Al-Otaibi", tier: "review", score: 68, reason: "Good ratings but two late arrivals last month, availability ends one day early", scoredMinutesAgo: 18 },
         { id: "c8", staffId: "#114171", nationality: "Saudi Arabia", name: "Khalid Al-Mutairi", tier: "excluded", score: 71, reason: "Work permit expired before the event start date", scoredMinutesAgo: 26 },
-      ]),
+      ], 3),
       role("z1-main", "Cleaner", 5),
       // Supervisor's other zone (z4-media) is already full too — both stuck, so every Supervisor
       // applicant below genuinely has nowhere to go until a zone opens a slot via Edit Event.
@@ -221,22 +224,6 @@ export function coverage(g: ZoneGroup): number {
   if (open <= 0) return 1;
   const ready = g.roles.reduce((n, r) => n + Math.min(r.candidates.filter((c) => c.tier === "ready").length, openSlots(r)), 0);
   return ready / open;
-}
-
-/** How close two Ready scores have to be, in the same role, to warrant a second look before bulk-placing. */
-export const CLOSE_CALL_MARGIN = 3;
-
-/** The nearest-scoring other Ready candidate for the same role, when within CLOSE_CALL_MARGIN points — null if this isn't a close call. */
-export function closeCallRival(r: RoleGroup, c: Candidate): Candidate | null {
-  if (c.tier !== "ready" || c.score == null) return null;
-  let best: Candidate | null = null;
-  let bestDiff = Infinity;
-  for (const x of r.candidates) {
-    if (x.id === c.id || x.tier !== "ready" || x.score == null) continue;
-    const diff = Math.abs(x.score - c.score);
-    if (diff <= CLOSE_CALL_MARGIN && diff < bestDiff) { best = x; bestDiff = diff; }
-  }
-  return best;
 }
 
 /** Reject is offered on scored rows; Excluded rows never entered scoring. */

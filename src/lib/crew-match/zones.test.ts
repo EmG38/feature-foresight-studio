@@ -9,11 +9,14 @@ describe("Zones overview", () => {
     expect(ZONES.map((zone) => zone.badge)).toEqual(["Z1", "Z2", "Z3", "Z4", "Z5"]);
   });
   it("sums open slots across a zone's roles", () => {
-    expect(zoneSummary(z("z1-main"), BASE_GROUPS, []).openSlots).toBe(8);
+    // Usher is full (0 open) in the fixture — only Cleaner (5) contributes.
+    expect(zoneSummary(z("z1-main"), BASE_GROUPS, []).openSlots).toBe(5);
     expect(zoneSummary(z("z2-logistics"), BASE_GROUPS, []).applicants).toHaveLength(0);
   });
   it("defaults to the worst-covered zone that still has someone to review — same order Crew Match uses", () => {
-    expect(sortZones(ZONES, BASE_GROUPS)[0]?.id).toBe("z5-food");
+    // z1-main's only role with Ready people (Usher) is full, so none count toward its coverage —
+    // worse than z5-food, which still has one open Ready slot.
+    expect(sortZones(ZONES, BASE_GROUPS)[0]?.id).toBe("z1-main");
   });
   it("marks a zone Full when all roles hit quota", () => {
     expect(zoneSummary(z("z4-media"), BASE_GROUPS, []).full).toBe(true);
