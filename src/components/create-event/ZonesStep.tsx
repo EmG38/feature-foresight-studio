@@ -6,7 +6,7 @@ import { availableZoneRoles, emptyZoneRoles, setZoneRoleCount, type DraftZone, t
 import { Field, RemoveButton, StepFooter, StepHeading } from "./ui";
 
 let seq = 100;
-const newZone = (n: number): DraftZone => ({ id: `zone-${seq++}`, name: `Zone ${String(n).padStart(2, "0")}`, zoneManager: "", managerEmail: "", managerPhone: "", roles: emptyZoneRoles() });
+const newZone = (n: number): DraftZone => ({ id: `zone-${seq++}`, name: `Zone ${String(n).padStart(2, "0")}`, zoneManager: "", managerEmail: "", managerPhone: "", roles: [{ role: "Usher", male: 0, female: 0 }] });
 const newRequirement = (): LogisticalRequirement => ({ id: `req-${seq++}`, name: "", quantity: "", explanation: "" });
 
 export function ZonesStep({
