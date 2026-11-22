@@ -9,7 +9,7 @@ import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
 import { OverridePanel } from "@/components/admin/OverridePanel";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import {
-  canPass, canPlaceInto, closeCallRival, formatScoredAgo, isActionable, isRoleStuck, isShortWithNoApplicants, suggestionsFor, suggestionReason, initials, isZoneFull, openSlots, readyIds, sortByCoverage, unassignedByRole, zoneOpen,
+  canPass, canPlaceInto, closeCallRival, formatScoredAgo, isRoleStuck, isShortWithNoApplicants, suggestionsFor, suggestionReason, initials, isZoneFull, openSlots, readyIds, sortByCoverage, unassignedByRole, zoneOpen,
   type Candidate, type RoleGroup, type ZoneGroup,
 } from "@/lib/crew-match/data";
 
@@ -48,17 +48,15 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
             <AccordionItem
               key={g.id} value={g.id}
               style={{ animationDelay: `${Math.min(i * 50, 250)}ms` }}
-              className={cn(
-                "enter-rise overflow-hidden rounded-card border border-border border-l-4 bg-card",
-                isZoneFull(g) ? "border-l-success" : isActionable(g) ? "border-l-primary" : "border-l-border",
-              )}
+              className="enter-rise overflow-hidden rounded-card border border-border bg-muted"
             >
-              <AccordionTrigger className="gap-3 px-5 py-3.5 hover:no-underline">
+              {/* Violet header bar; the rest of the zone section sits on light grey. */}
+              <AccordionTrigger className="gap-3 bg-primary px-5 py-3.5 text-primary-foreground hover:no-underline [&>svg]:text-primary-foreground">
                 <h2 className="text-base font-semibold">{g.zone} · {g.area}</h2>
-                <span className="rounded-pill bg-primary-subtle px-2.5 py-0.5 text-xs font-medium text-primary-hover">{zoneOpen(g)} open</span>
+                <span className="rounded-pill bg-primary-foreground/15 px-2.5 py-0.5 text-xs font-medium text-primary-foreground">{zoneOpen(g)} open</span>
                 {isZoneFull(g) && <FullBadge />}
               </AccordionTrigger>
-              <AccordionContent className="border-t border-border pt-0 pb-0">
+              <AccordionContent className="pt-0 pb-0">
                 {/* Tree layout: roles hang off the zone with a guide line, like a folder tree. */}
                 <div className="ml-7 border-l border-border py-1">
                   {g.roles.map((r) => (
@@ -91,7 +89,7 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
   return (
     <div className="relative">
       <span aria-hidden className="absolute left-0 top-6 h-px w-4 bg-border" />
-      <div className="ml-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-muted/50 px-3 py-3 my-1 mr-3">
+      <div className="ml-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-background px-3 py-3 my-1 mr-3">
         <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={`${open ? "Collapse" : "Expand"} ${r.role}`} className="-ml-1 rounded p-0.5 text-neutral-muted hover:bg-muted">
           <ChevronDown className={cn("h-4 w-4 transition-transform", !open && "-rotate-90")} />
         </button>
@@ -142,7 +140,7 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
           )}
           {suggesting && suggestions.length > 0 && (
             <ul className="-mx-5 mt-3 divide-y divide-border border-y border-border">
-              <li className="bg-muted/50 px-5 py-2 text-xs text-neutral-muted">From other roles and zones across this event, best score first</li>
+              <li className="bg-background px-5 py-2 text-xs text-neutral-muted">From other roles and zones across this event, best score first</li>
               {suggestions.slice(0, suggestLimit).map(({ candidate: c, from, fromZone }) => (
                 <CandidateRow key={c.id} all={all} c={c} zone={fromZone} targetZone={g} home={from} canPlace={canPlaceInto(from)} suggestFor={r} suggestReason={suggestionReason(c, from)} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} />
               ))}
@@ -181,7 +179,7 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
   const excluded = c.tier === "excluded";
   const rival = closeCallRival(home, c);
   return (
-    <li className={cn("px-5 py-3.5", excluded && "bg-muted")}>
+    <li className={cn("px-5 py-3.5", excluded && "bg-neutral-border/50")}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-pill text-sm font-semibold", excluded ? "bg-neutral-border text-neutral-muted" : "bg-primary-subtle text-primary")}>
           {initials(c.name)}

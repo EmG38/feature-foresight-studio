@@ -61,10 +61,7 @@ function ZonesPage() {
               <AccordionItem
                 key={zone.id} value={zone.id}
                 style={{ animationDelay: `${Math.min(i * 50, 250)}ms` }}
-                className={cn(
-                  "enter-rise border-l-4 last:border-b-0",
-                  ringState === "actionable" ? "border-l-primary" : ringState === "full" ? "border-l-success" : "border-l-border",
-                )}
+                className="enter-rise last:border-b-0"
               >
                 <AccordionTrigger className="gap-3 px-4 py-5 hover:no-underline sm:px-5">
                   <CoverageRing value={ringValue} state={ringState}>
