@@ -32,12 +32,15 @@ const SEED_INFO: BasicInfo = {
   checkInMethod: "Basic Verification", managers: [{ id: "pm-1", name: "Sami Al-Harbi", role: "Operations Lead" }], clientName: "",
 };
 const SEED_ROLES: DraftRole[] = [
-  { id: "role-1", name: "Usher", male: 10, female: 0, uniformCode: "", shifts: [{ id: "shift-1", shiftRole: "Full Time", payrollAmountHourly: "3.00", startTime: "", endTime: "", checkInMargin: "", checkOutMargin: "" }] },
+  { id: "role-1", name: "Usher", male: 10, female: 0, uniformCode: "", shifts: [{ id: "shift-1", shiftRole: "Full Time", payrollAmountHourly: "3.00", payrollPerDay: "", startTime: "", endTime: "", checkInMargin: "", checkOutMargin: "" }] },
 ];
-const SEED_ZONES: DraftZone[] = [{ id: "zone-1", name: "Zone 01", zoneManager: "", managerEmail: "", managerPhone: "" }];
+const SEED_ZONES: DraftZone[] = [
+  { id: "zone-1", name: "Zone 01", zoneManager: "", managerEmail: "", managerPhone: "" },
+  { id: "zone-2", name: "Zone 02", zoneManager: "", managerEmail: "", managerPhone: "" },
+];
 const SEED_REQUIREMENTS: LogisticalRequirement[] = [
-  { id: "req-1", name: "Mobile Tables", quantity: "10", explanation: "Required for inspection and food break" },
-  { id: "req-2", name: "Safety Vests", quantity: "50", explanation: "High-visibility for all Zone staff" },
+  { id: "req-1", name: "Mobile Tables", quantity: "15", explanation: "Required for supervisors and team leads" },
+  { id: "req-2", name: "Safety Vests", quantity: "50", explanation: "High-visibility for all Zone 1 staff" },
 ];
 
 function CreateEventPage() {

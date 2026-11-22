@@ -35,6 +35,7 @@ export interface Shift {
   id: string;
   shiftRole: string;
   payrollAmountHourly: string;
+  payrollPerDay: string;
   startTime: string;
   endTime: string;
   checkInMargin: string;

@@ -54,7 +54,7 @@ export function BasicInfoStep({ info, onChange, onNext }: { info: BasicInfo; onC
                 <button
                   type="button" role="switch" aria-checked={info.singleDayEvent}
                   onClick={() => set("singleDayEvent", !info.singleDayEvent)}
-                  className={cn("relative h-5 w-9 rounded-pill transition-colors", info.singleDayEvent ? "bg-primary" : "bg-neutral-border")}
+                  className={cn("relative h-5 w-9 shrink-0 rounded-pill transition-colors", info.singleDayEvent ? "bg-primary" : "bg-neutral-border")}
                 >
                   <span className={cn("absolute top-0.5 h-4 w-4 rounded-pill bg-white transition-transform", info.singleDayEvent ? "translate-x-[18px]" : "translate-x-0.5")} />
                 </button>
@@ -113,8 +113,15 @@ export function BasicInfoStep({ info, onChange, onNext }: { info: BasicInfo; onC
         <aside className="flex flex-col gap-4">
           <section className="rounded-card border border-border bg-card p-5">
             <h3 className="text-sm font-semibold">Location</h3>
-            <div className="mt-3 flex h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border text-neutral-subtle">
-              <MapPin className="h-5 w-5" /><p className="text-xs">Map preview coming soon</p>
+            {/* Stylized map preview — a real map provider plugs in here later. */}
+            <div className="relative mt-3 flex h-44 flex-col items-center justify-center gap-2 overflow-hidden rounded-lg border border-border bg-[linear-gradient(135deg,#f5f3ff_0%,#ede9fe_45%,#e0e7ff_100%)]">
+              <div className="absolute inset-0 opacity-40 [background-image:linear-gradient(to_right,#c4b5fd33_1px,transparent_1px),linear-gradient(to_bottom,#c4b5fd33_1px,transparent_1px)] [background-size:22px_22px]" />
+              <span className="relative flex h-9 w-9 items-center justify-center rounded-pill bg-primary text-primary-foreground shadow-md">
+                <MapPin className="h-5 w-5" />
+              </span>
+              <p className="relative text-sm font-semibold" dir="rtl">مجال الإسكان بالمدينة الجامعية</p>
+              <p className="relative text-xs text-neutral-muted">King Saud University, Riyadh</p>
+              <p className="relative text-[11px] text-neutral-subtle">24.7136° N, 46.6753° E</p>
             </div>
             <div className="mt-3">
               <Field label="Location Boundaries"><Input value={info.locationBoundaries} onChange={(e) => set("locationBoundaries", e.target.value)} placeholder="Radius from center point (m)" /></Field>
@@ -123,12 +130,9 @@ export function BasicInfoStep({ info, onChange, onNext }: { info: BasicInfo; onC
         </aside>
       </div>
 
-      <div className="mt-8 flex justify-between border-t border-border pt-5">
-        <span />
-        <div className="flex gap-2">
-          <Button variant="outline">Save As Draft</Button>
-          <Button onClick={onNext} disabled={!info.eventName.trim()}>Next Step: Crew Size</Button>
-        </div>
+      <div className="mt-8 flex items-center justify-between border-t border-border pt-5">
+        <Button variant="outline">Save As Draft</Button>
+        <Button onClick={onNext} disabled={!info.eventName.trim()}>Next Step: Crew Size</Button>
       </div>
     </div>
   );
