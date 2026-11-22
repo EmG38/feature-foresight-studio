@@ -1,7 +1,6 @@
 import { TriangleAlert } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
-import { cn } from "@/lib/utils";
 import { closeCallRival, formatScoredAgo, initials, type Candidate, type RoleGroup, type ZoneGroup } from "@/lib/crew-match/data";
 import { DEFAULT_WEIGHTS, FACTORS } from "@/lib/weights/weights";
 
@@ -17,9 +16,6 @@ interface Props {
 export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, zone }: Props) {
   const rival = closeCallRival(role, c);
   const reasons = c.reason.split(/,\s*/).filter(Boolean);
-  const others = role.candidates
-    .filter((x) => x.id !== c.id && (x.tier === "ready" || x.tier === "review"))
-    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -75,20 +71,6 @@ export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, 
                 <li key={f.id} className="flex items-center justify-between text-xs">
                   <span className="text-neutral-muted">{f.label}</span>
                   <span className="font-medium">{DEFAULT_WEIGHTS[f.id]}%</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {others.length > 0 && (
-          <div className="mt-4 border-t border-border pt-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-neutral-muted">Other candidates for {role.role} here</p>
-            <ul className="mt-2 flex flex-col gap-2">
-              {others.map((o) => (
-                <li key={o.id} className="flex items-center justify-between text-sm">
-                  <span>{o.name}</span>
-                  <span className={cn("font-medium", o.tier === "ready" ? "text-success-hover" : "text-warning")}>{o.score} · {o.tier === "ready" ? "Ready" : "Review"}</span>
                 </li>
               ))}
             </ul>
