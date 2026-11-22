@@ -134,12 +134,12 @@ export function RolesStep({
                       <div className="mt-5 grid gap-4 sm:grid-cols-2">
                         <MarginBox
                           tone="in" title="Check-in Time Margin"
-                          before={shift.checkInMargin} after={shift.checkInAfter}
+                          before={shift.checkInMargin} after={shift.checkInAfter ?? ""}
                           onBefore={(v) => updateShift({ checkInMargin: v })} onAfter={(v) => updateShift({ checkInAfter: v })}
                         />
                         <MarginBox
                           tone="out" title="Check-out Time Margin"
-                          before={shift.checkOutMargin} after={shift.checkOutAfter}
+                          before={shift.checkOutMargin} after={shift.checkOutAfter ?? ""}
                           onBefore={(v) => updateShift({ checkOutMargin: v })} onAfter={(v) => updateShift({ checkOutAfter: v })}
                         />
                       </div>
@@ -149,7 +149,7 @@ export function RolesStep({
                           <p className="text-xs font-medium">Paid Training Session</p>
                           <p className="text-[11px] text-neutral-muted">Enable To Include Mandatory Paid Preparation</p>
                         </div>
-                        <Toggle checked={shift.paidTraining} onChange={(v) => updateShift({ paidTraining: v })} label="Paid Training Session" />
+                        <Toggle checked={shift.paidTraining ?? false} onChange={(v) => updateShift({ paidTraining: v })} label="Paid Training Session" />
                       </div>
 
                       {role.shifts.length > 1 && (
