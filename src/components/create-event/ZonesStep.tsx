@@ -2,11 +2,11 @@ import { useState } from "react";
 import { ChevronDown, ImageUp, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import type { DraftZone, LogisticalRequirement } from "@/lib/create-event/types";
+import { emptyZoneRoles, type DraftZone, type LogisticalRequirement, type ZoneRoleNeed } from "@/lib/create-event/types";
 import { Field, RemoveButton, StepFooter, StepHeading } from "./ui";
 
 let seq = 100;
-const newZone = (n: number): DraftZone => ({ id: `zone-${seq++}`, name: `Zone ${String(n).padStart(2, "0")}`, zoneManager: "", managerEmail: "", managerPhone: "" });
+const newZone = (n: number): DraftZone => ({ id: `zone-${seq++}`, name: `Zone ${String(n).padStart(2, "0")}`, zoneManager: "", managerEmail: "", managerPhone: "", roles: emptyZoneRoles() });
 const newRequirement = (): LogisticalRequirement => ({ id: `req-${seq++}`, name: "", quantity: "", explanation: "" });
 
 export function ZonesStep({
@@ -105,8 +105,45 @@ function ZoneCard({ zone, index, defaultOpen, onUpdate, onRemove }: { zone: Draf
         <div className="grid gap-4 border-t border-border px-5 py-5 sm:grid-cols-2">
           <Field label="Zone Name" required><Input value={zone.name} placeholder="e.g. Main Entrance" onChange={(e) => onUpdate({ name: e.target.value })} /></Field>
           <Field label="Supervisor Name (optional)"><Input value={zone.zoneManager} placeholder="Enter supervisor name" onChange={(e) => onUpdate({ zoneManager: e.target.value })} /></Field>
+          <ZoneRoles roles={zone.roles} onChange={(roles) => onUpdate({ roles })} />
         </div>
       )}
+    </div>
+  );
+}
+
+function ZoneRoles({ roles, onChange }: { roles: ZoneRoleNeed[]; onChange: (roles: ZoneRoleNeed[]) => void }) {
+  const set = (role: string, patch: Partial<ZoneRoleNeed>) => onChange(roles.map((r) => (r.role === role ? { ...r, ...patch } : r)));
+  const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
+  const total = roles.reduce((n, r) => n + r.male + r.female, 0);
+  return (
+    <div className="sm:col-span-2">
+      <div className="flex items-center justify-between">
+        <p className="text-xs">Roles Needed in this Zone</p>
+        <span className="text-[11px] text-neutral-muted">Total staff: <span className="font-medium text-foreground">{total}</span></span>
+      </div>
+      <div className="mt-2 overflow-x-auto rounded-lg border border-border">
+        <table className="w-full min-w-[420px] text-xs">
+          <thead>
+            <tr className="bg-muted">
+              <th className="px-3 py-2 text-left font-medium">Role</th>
+              <th className="px-3 py-2 text-left font-medium">Male</th>
+              <th className="px-3 py-2 text-left font-medium">Female</th>
+              <th className="px-3 py-2 text-left font-medium">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {roles.map((r) => (
+              <tr key={r.role} className="border-t border-border">
+                <td className="px-3 py-2 font-medium">{r.role}</td>
+                <td className="px-3 py-2"><Input aria-label={`${r.role} male`} type="number" min={0} value={r.male || ""} placeholder="0" onChange={(e) => set(r.role, { male: num(e.target.value) })} className="h-8 w-20 text-xs" /></td>
+                <td className="px-3 py-2"><Input aria-label={`${r.role} female`} type="number" min={0} value={r.female || ""} placeholder="0" onChange={(e) => set(r.role, { female: num(e.target.value) })} className="h-8 w-20 text-xs" /></td>
+                <td className="px-3 py-2 font-medium">{r.male + r.female}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

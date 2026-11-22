@@ -8,6 +8,7 @@ import { CrewSizeStep } from "@/components/create-event/CrewSizeStep";
 import { RolesStep } from "@/components/create-event/RolesStep";
 import { ZonesStep } from "@/components/create-event/ZonesStep";
 import { PublishStep } from "@/components/create-event/PublishStep";
+import { emptyZoneRoles } from "@/lib/create-event/types";
 import type { BasicInfo, CrewSizeTierId, DraftRole, DraftZone, LogisticalRequirement } from "@/lib/create-event/types";
 
 export const Route = createFileRoute("/events/new")({
@@ -39,8 +40,8 @@ const SEED_ROLES: DraftRole[] = [
   { id: "role-6", name: "", male: 0, female: 0, uniformCode: "", shifts: [{ id: "shift-4", shiftRole: "", payrollAmountHourly: "", payrollPerDay: "", startTime: "", endTime: "", checkInMargin: "", checkInAfter: "", checkOutMargin: "", checkOutAfter: "", paidTraining: false }] },
 ];
 const SEED_ZONES: DraftZone[] = [
-  { id: "zone-1", name: "", zoneManager: "", managerEmail: "", managerPhone: "" },
-  { id: "zone-2", name: "", zoneManager: "", managerEmail: "", managerPhone: "" },
+  { id: "zone-1", name: "", zoneManager: "", managerEmail: "", managerPhone: "", roles: emptyZoneRoles() },
+  { id: "zone-2", name: "", zoneManager: "", managerEmail: "", managerPhone: "", roles: emptyZoneRoles() },
 ];
 const SEED_REQUIREMENTS: LogisticalRequirement[] = [
   { id: "req-1", name: "Walkie Talkies", quantity: "15", explanation: "Required for supervisors and team leads" },

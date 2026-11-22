@@ -61,7 +61,13 @@ export interface DraftZone {
   zoneManager: string;
   managerEmail: string;
   managerPhone: string;
+  /** Staff needed per role in this zone; male + female = total for that role. */
+  roles: ZoneRoleNeed[];
 }
+export const ZONE_ROLES = ["Photographer", "Host", "Security", "Usher"] as const;
+export type ZoneRoleName = (typeof ZONE_ROLES)[number];
+export interface ZoneRoleNeed { role: ZoneRoleName; male: number; female: number }
+export const emptyZoneRoles = (): ZoneRoleNeed[] => ZONE_ROLES.map((role) => ({ role, male: 0, female: 0 }));
 export interface LogisticalRequirement { id: string; name: string; quantity: string; explanation: string }
 
 /** Step 5 — Publish & Pay. */
