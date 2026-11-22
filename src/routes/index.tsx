@@ -97,6 +97,7 @@ function CrewMatchPage() {
             </button>
           ))}
         </div>
+        {tab === "Queue" && <ApplicantSearch groups={groups} onPass={pass} onOverride={override} onPlaceAs={placeAs} />}
         {tab === "Queue" && zone && (
           <div className="mt-4">
             <button
@@ -116,7 +117,6 @@ function CrewMatchPage() {
           {tab === "Rejected" && <MovedTable entries={rejectedRows} kind="rejected" empty="No one rejected yet" onOverride={override} groups={groups} />}
           {tab === "Removed" && <MovedTable entries={removed} kind="removed" empty="No one removed yet" />}
         </div>
-        {tab === "Queue" && <ApplicantSearch groups={groups} onPass={pass} onOverride={override} onPlaceAs={placeAs} />}
       </section>
       <ScoringRulesDialog open={rulesOpen} onOpenChange={setRulesOpen} />
     </AdminShell>
