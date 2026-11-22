@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Bell, ChevronDown, Globe, Building2, CalendarDays, LayoutDashboard, Settings, User, UserPlus, Users, DollarSign } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
+import logoAsset from "@/assets/yoram-logo.png.asset.json";
 
 const NAV = [
   { label: "Dashboard", icon: LayoutDashboard },
@@ -18,12 +19,14 @@ export function AdminShell({ active, children, topLeft, className }: { active: s
   return (
     <div className="flex min-h-screen w-full bg-background">
       <aside className="sticky top-0 hidden h-screen md:flex w-60 shrink-0 flex-col bg-sidebar-gradient px-3 py-5 text-sidebar-foreground">
-        <div className="mb-8 flex flex-col items-center px-3">
-          <div className="flex items-end gap-1">
-            <span className="text-4xl font-semibold leading-none text-sidebar-accent-foreground" style={{ fontStyle: "italic" }}>Y</span>
-            <span className="text-2xl font-semibold leading-none text-sidebar-accent-foreground" dir="rtl" lang="ar">يُرام</span>
-          </div>
-          <span className="mt-1 text-sm font-semibold tracking-[0.3em] text-sidebar-accent-foreground">YORAM</span>
+        <div className="mb-8 flex items-center justify-center px-3">
+          <img
+            src={logoAsset.url}
+            alt="Yoram"
+            width={140}
+            height={50}
+            className="h-auto w-[150px] max-w-full"
+          />
         </div>
         <nav className="-mx-3 flex flex-col gap-1">
           {NAV.map(({ label, icon: Icon, chevron }) => {
