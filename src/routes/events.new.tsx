@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -70,7 +70,7 @@ function CreateEventPage() {
       className="bg-muted"
       topLeft={
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-neutral-muted">
-          <span>Events</span>
+          <Link to="/" search={{ zone: undefined }} className="transition-colors hover:text-foreground hover:underline">Events</Link>
           <span className="text-neutral-subtle">/</span>
           <span className="font-medium text-primary">Edit Event</span>
         </nav>
