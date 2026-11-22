@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  MOCK_GROUPS, ROLES, addCapacity, canPass, formatScoredAgo, isRoleStuck, isZoneFull, placeCandidates, readyIds, rejectCandidate, removePlaced, sortByCoverage, unassignedByRole,
+  MOCK_GROUPS, ROLES, addCapacity, canPass, closeCallRival, formatScoredAgo, isRoleStuck, isZoneFull, placeCandidates, readyIds, rejectCandidate, removePlaced, sortByCoverage, unassignedByRole,
   type RoleGroup, type ZoneGroup,
 } from "./data";
 
@@ -165,6 +165,21 @@ describe("suggestions search the whole event", () => {
     const ids = _sg(_G, "z2-logistics:Traffic").map((x) => x.candidate.id);
     expect(ids).toEqual(expect.arrayContaining(["c1", "c2", "c4", "c9"]));
     expect(ids).not.toContain("c3");
+  });
+});
+
+describe("closeCallRival — flags near-tied Ready scores within the same role", () => {
+  it("flags Zone 1 Usher's cluster (93, 90, 88 all within 3 of a neighbor)", () => {
+    const usher = roleOf(MOCK_GROUPS, "z1-main", "Usher");
+    expect(closeCallRival(usher, usher.candidates.find((c) => c.id === "c4")!)?.id).toBe("c5"); // 93 vs 90
+    expect(closeCallRival(usher, usher.candidates.find((c) => c.id === "c5")!)?.id).toBe("c6"); // 90 is 2 from 88, 3 from 93 -> closer rival c6
+    expect(closeCallRival(usher, usher.candidates.find((c) => c.id === "c6")!)?.id).toBe("c5"); // 88 vs 90
+  });
+  it("does not flag a lone Ready candidate or a gap bigger than the margin", () => {
+    const security = roleOf(MOCK_GROUPS, "z3-vip", "Security"); // only c1 (96, ready) passes the tier check
+    expect(closeCallRival(security, security.candidates.find((c) => c.id === "c1")!)).toBeNull();
+    const foodUsher = roleOf(MOCK_GROUPS, "z5-food", "Usher"); // c9=91, c10=86 -> 5pt gap
+    expect(closeCallRival(foodUsher, foodUsher.candidates.find((c) => c.id === "c9")!)).toBeNull();
   });
 });
 

@@ -175,6 +175,22 @@ export function coverage(g: ZoneGroup): number {
   return ready / open;
 }
 
+/** How close two Ready scores have to be, in the same role, to warrant a second look before bulk-placing. */
+export const CLOSE_CALL_MARGIN = 3;
+
+/** The nearest-scoring other Ready candidate for the same role, when within CLOSE_CALL_MARGIN points — null if this isn't a close call. */
+export function closeCallRival(r: RoleGroup, c: Candidate): Candidate | null {
+  if (c.tier !== "ready" || c.score == null) return null;
+  let best: Candidate | null = null;
+  let bestDiff = Infinity;
+  for (const x of r.candidates) {
+    if (x.id === c.id || x.tier !== "ready" || x.score == null) continue;
+    const diff = Math.abs(x.score - c.score);
+    if (diff <= CLOSE_CALL_MARGIN && diff < bestDiff) { best = x; bestDiff = diff; }
+  }
+  return best;
+}
+
 /** Reject is offered on scored rows; Excluded rows never entered scoring. */
 export function canPass(c: Candidate): boolean {
   return c.tier === "ready" || c.tier === "review";

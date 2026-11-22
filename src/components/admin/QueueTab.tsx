@@ -2,12 +2,13 @@ import { useState } from "react";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { FullBadge } from "@/components/admin/FullBadge";
 import { UnassignedSection } from "@/components/admin/UnassignedSection";
+import { ApplicantDetailDialog } from "@/components/admin/ApplicantDetailDialog";
 import { cn } from "@/lib/utils";
 import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
 import { OverridePanel } from "@/components/admin/OverridePanel";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import {
-  canPass, canPlaceInto, formatScoredAgo, isActionable, isRoleStuck, isShortWithNoApplicants, suggestionsFor, suggestionReason, initials, isZoneFull, openSlots, readyIds, sortByCoverage, unassignedByRole, zoneOpen,
+  canPass, canPlaceInto, closeCallRival, formatScoredAgo, isActionable, isRoleStuck, isShortWithNoApplicants, suggestionsFor, suggestionReason, initials, isZoneFull, openSlots, readyIds, sortByCoverage, unassignedByRole, zoneOpen,
   type Candidate, type RoleGroup, type ZoneGroup,
 } from "@/lib/crew-match/data";
 
@@ -168,7 +169,9 @@ function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggestFor, su
   const anyRoom = canPlace || all.some((z) => z.roles.some((r) => r.id !== home.id && canPlaceInto(r)));
   const [passing, setPassing] = useState(false);
   const [overriding, setOverriding] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const excluded = c.tier === "excluded";
+  const rival = closeCallRival(home, c);
   return (
     <li className={cn("px-5 py-3.5", excluded && "bg-muted")}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -181,8 +184,10 @@ function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggestFor, su
           {suggestFor && <p className="mt-1 text-xs text-neutral-subtle">{suggestReason ?? `Applied as ${c.overriddenFrom ?? home.role}`}</p>}
           {c.overriddenFrom && <p className="mt-1 text-xs text-warning">AI exclusion overridden{c.overriddenFrom !== home.role ? ` · applied as ${c.overriddenFrom}` : ""}</p>}
           <p className={cn("mt-1 text-xs", c.scoredMinutesAgo < 5 ? "font-medium text-primary" : "text-neutral-subtle")}>{formatScoredAgo(c.scoredMinutesAgo)}</p>
+          <button type="button" onClick={() => setDetailsOpen(true)} className="mt-1 text-xs font-medium text-primary hover:underline">See more details</button>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          {rival && <span className="rounded-pill bg-warning-subtle px-2 py-0.5 text-[11px] font-medium text-warning">Close call</span>}
           <TierChip c={c} role={home.role} zoneLabel={`${zone.zone} · ${zone.area}`} />
           {canPass(c) && !passing && !placing && anyRoom && (
             <button type="button" onClick={() => setPlacing(true)} className="rounded-lg border border-primary px-3 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary-subtle">
@@ -210,6 +215,7 @@ function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggestFor, su
       {overriding && onOverride && (
         <OverridePanel groups={all} c={c} zone={zone} home={home} onConfirm={(roleId) => { setOverriding(false); onOverride(roleId); }} onCancel={() => setOverriding(false)} />
       )}
+      <ApplicantDetailDialog open={detailsOpen} onOpenChange={setDetailsOpen} candidate={c} role={home} zone={zone} />
     </li>
   );
 }
@@ -272,6 +278,7 @@ function BulkReview({ all, zone, home, ids, onConfirm, onCancel }: { all: ZoneGr
           <li key={c.id} className="text-sm">
             <button type="button" aria-expanded={open === c.id} onClick={() => setOpen((v) => (v === c.id ? null : c.id))} className="flex w-full flex-wrap items-center gap-3 px-3 py-2 text-left hover:bg-muted/50">
               <span className="font-medium">{c.name}</span>
+              {closeCallRival(home, c) && <span className="rounded-pill bg-warning-subtle px-2 py-0.5 text-[11px] font-medium text-warning">Close call</span>}
               <TierChip c={c} role={home.role} zoneLabel={`${zone.zone} · ${zone.area}`} />
               <span className="ml-auto text-xs text-neutral-subtle">Applied as {c.overriddenFrom ?? home.role}</span>
             </button>

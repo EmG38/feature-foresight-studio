@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { AutoScoredBadge } from "@/components/admin/AutoScoredBadge";
+import { ScoringRulesDialog } from "@/components/admin/ScoringRulesDialog";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { cn } from "@/lib/utils";
 import { QueueTab } from "@/components/admin/QueueTab";
@@ -37,6 +38,7 @@ function CrewMatchPage() {
   const { zone } = Route.useSearch();
   const navigate = useNavigate({ from: "/" });
   const [tab, setTab] = useState<Tab>("Queue");
+  const [rulesOpen, setRulesOpen] = useState(false);
   const { groups, placed, rejected, removed, place, pass, remove, override, placeAs, addCapacity } = useCrewMatch();
   const rejectedRows = [...rejected, ...excludedEntries(groups)];
   const queueCount = groups.reduce((n, g) => n + zoneCandidates(g).length, 0);
@@ -75,7 +77,8 @@ function CrewMatchPage() {
           <AutoScoredBadge />
         </div>
         <p className="mt-1.5 text-sm text-neutral-muted">
-          Every request below was scored automatically the moment it came in — you make the final call.
+          Every request below was scored automatically the moment it came in — you make the final call.{" "}
+          <button type="button" onClick={() => setRulesOpen(true)} className="font-medium text-primary hover:underline">How scoring works</button>
         </p>
         <div role="tablist" className="mt-5 inline-flex gap-1 rounded-pill border border-border p-1">
           {TABS.map((t) => (
@@ -113,6 +116,7 @@ function CrewMatchPage() {
           {tab === "Removed" && <MovedTable entries={removed} kind="removed" empty="No one removed yet" />}
         </div>
       </section>
+      <ScoringRulesDialog open={rulesOpen} onOpenChange={setRulesOpen} />
     </AdminShell>
   );
 }
