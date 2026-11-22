@@ -112,7 +112,7 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
         <BulkReview all={all} zone={g} home={r} ids={ready} onCancel={() => setReviewing(false)} onConfirm={(picks) => onPlaceAs(picks)} />
       )}
       {hiddenCount > 0 && (
-        <p className="px-5 py-2 text-xs text-neutral-subtle">{hiddenCount} more waiting in Unassigned below — this role is full here and has no room elsewhere.</p>
+        <p className="px-5 py-2 text-xs text-neutral-subtle">{hiddenCount} more waiting in Unassigned below — this role is filled.</p>
       )}
       {visible.length === 0 && !short ? (
         <p className="px-5 py-3 text-sm text-neutral-subtle">No one waiting for this role</p>

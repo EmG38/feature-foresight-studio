@@ -23,7 +23,7 @@ export function UnassignedSection({ groups, onReject }: Props) {
       <header className="flex items-center gap-2 border-b border-primary-soft px-5 py-3.5">
         <ScoringSpark className="h-4 w-4 shrink-0 text-primary" />
         <h2 className="text-base font-semibold text-primary-hover">
-          {total} applicant{total === 1 ? "" : "s"} waiting — no zone has room for {total === 1 ? "it" : "them"} yet
+          {total} unassigned applicant{total === 1 ? "" : "s"} — not selected for filled roles
         </h2>
       </header>
       <div className="divide-y divide-primary-soft">
@@ -40,7 +40,7 @@ function RoleGroupRow({ group, onReject }: { group: UnassignedGroup } & Pick<Pro
     <div className="px-5 py-3.5">
       <h3 className="text-sm font-semibold">{group.role} <span className="font-normal text-neutral-muted">({group.waiting.length} waiting)</span></h3>
       <p className="mt-1 text-xs text-neutral-muted">
-        No zone has room for {group.role} right now. From Edit Event, add {group.role} to an existing zone or open a new zone with it.
+        These {group.role} applicants weren't selected once the role was filled. Place them in another zone or role, or add more {group.role} slots from Edit Event.
       </p>
       <Link to="/events/new" className="mt-2 inline-flex items-center gap-1 rounded-pill border border-primary bg-background px-3 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary-subtle">
         Edit Event →

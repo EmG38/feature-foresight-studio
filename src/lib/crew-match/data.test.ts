@@ -198,3 +198,16 @@ describe("unassigned — candidates with no open slot for their role anywhere", 
     expect(byRole.get("Supervisor")!.waiting).toHaveLength(10);
   });
 });
+
+import { describe as d2, it as i2, expect as e2 } from "vitest";
+import { unassignedByRole as ubr, type ZoneGroup as ZG } from "./data";
+d2("unassigned after fill", () => {
+  i2("moves unselected applicants to Unassigned once a zone role is filled", () => {
+    const c = { id: "x", name: "X", tier: "review", score: 70 } as never;
+    const groups = [
+      { zone: "Z1", roles: [{ id: "r1", role: "Usher", quota: 1, filled: 1, candidates: [c] }] },
+      { zone: "Z2", roles: [{ id: "r2", role: "Usher", quota: 2, filled: 0, candidates: [] }] },
+    ] as unknown as ZG[];
+    e2(ubr(groups)[0]?.waiting.length).toBe(1);
+  });
+});

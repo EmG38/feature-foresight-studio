@@ -220,9 +220,9 @@ export function sortByCoverage(groups: ZoneGroup[]): ZoneGroup[] {
 /** Whether new people can still be placed into this role. */
 export const canPlaceInto = (r: RoleGroup) => openSlots(r) > 0;
 
-/** No zone offering this role (anywhere in the event) has an open slot for it right now — genuinely nowhere for its queue to go. */
-export function isRoleStuck(all: ZoneGroup[], r: RoleGroup): boolean {
-  return !all.some((z) => z.roles.some((other) => other.role === r.role && canPlaceInto(other)));
+/** This zone's role slot is filled — whoever wasn't selected moves to the Unassigned list. */
+export function isRoleStuck(_all: ZoneGroup[], r: RoleGroup): boolean {
+  return !canPlaceInto(r);
 }
 
 export interface UnassignedGroup {
