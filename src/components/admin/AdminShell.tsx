@@ -16,7 +16,7 @@ const NAV = [
   { label: "Settings", icon: Settings },
 ];
 
-export function AdminShell({ active, children }: { active: string; children: ReactNode }) {
+export function AdminShell({ active, children, topLeft, className }: { active: string; children: ReactNode; topLeft?: ReactNode; className?: string }) {
   return (
     <div className="flex min-h-screen w-full bg-background">
       <aside className="sticky top-0 hidden h-screen md:flex w-60 shrink-0 flex-col bg-sidebar-gradient px-3 py-5 text-sidebar-foreground">
@@ -79,8 +79,9 @@ export function AdminShell({ active, children }: { active: string; children: Rea
           })}
         </nav>
       </aside>
-      <main className="min-w-0 flex-1">
-        <div className="flex h-14 items-center justify-end gap-2 border-b border-border px-8">
+      <main className={"min-w-0 flex-1 " + (className ?? "")}>
+        <div className="flex h-14 items-center justify-end gap-2 border-b border-border bg-background px-8">
+          {topLeft && <div className="mr-auto min-w-0">{topLeft}</div>}
           <button type="button" aria-label="Notifications" className="rounded-pill p-2 text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
             <Bell className="h-5 w-5" />
           </button>

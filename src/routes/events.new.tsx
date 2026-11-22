@@ -1,7 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ChevronRight } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { Stepper } from "@/components/create-event/Stepper";
 import { BasicInfoStep } from "@/components/create-event/BasicInfoStep";
@@ -32,14 +31,19 @@ const SEED_INFO: BasicInfo = {
   checkInMethod: "Basic Verification", managers: [{ id: "pm-1", name: "Sami Al-Harbi", role: "Operations Lead" }], clientName: "",
 };
 const SEED_ROLES: DraftRole[] = [
-  { id: "role-1", name: "Usher", male: 10, female: 0, uniformCode: "", shifts: [{ id: "shift-1", shiftRole: "Full Time", payrollAmountHourly: "3.00", payrollPerDay: "", startTime: "", endTime: "", checkInMargin: "", checkOutMargin: "" }] },
+  { id: "role-1", name: "Usher", male: 100, female: 20, uniformCode: "", shifts: [
+    { id: "shift-1", shiftRole: "Full Time", payrollAmountHourly: "0.00", payrollPerDay: "", startTime: "", endTime: "", checkInMargin: "30", checkInAfter: "30", checkOutMargin: "30", checkOutAfter: "30", paidTraining: false },
+    { id: "shift-2", shiftRole: "Evening", payrollAmountHourly: "", payrollPerDay: "", startTime: "", endTime: "", checkInMargin: "", checkInAfter: "", checkOutMargin: "", checkOutAfter: "", paidTraining: false },
+  ] },
+  { id: "role-5", name: "", male: 0, female: 0, uniformCode: "", shifts: [{ id: "shift-3", shiftRole: "", payrollAmountHourly: "", payrollPerDay: "", startTime: "", endTime: "", checkInMargin: "", checkInAfter: "", checkOutMargin: "", checkOutAfter: "", paidTraining: false }] },
+  { id: "role-6", name: "", male: 0, female: 0, uniformCode: "", shifts: [{ id: "shift-4", shiftRole: "", payrollAmountHourly: "", payrollPerDay: "", startTime: "", endTime: "", checkInMargin: "", checkInAfter: "", checkOutMargin: "", checkOutAfter: "", paidTraining: false }] },
 ];
 const SEED_ZONES: DraftZone[] = [
-  { id: "zone-1", name: "Zone 01", zoneManager: "", managerEmail: "", managerPhone: "" },
-  { id: "zone-2", name: "Zone 02", zoneManager: "", managerEmail: "", managerPhone: "" },
+  { id: "zone-1", name: "", zoneManager: "", managerEmail: "", managerPhone: "" },
+  { id: "zone-2", name: "", zoneManager: "", managerEmail: "", managerPhone: "" },
 ];
 const SEED_REQUIREMENTS: LogisticalRequirement[] = [
-  { id: "req-1", name: "Mobile Tables", quantity: "15", explanation: "Required for supervisors and team leads" },
+  { id: "req-1", name: "Walkie Talkies", quantity: "15", explanation: "Required for supervisors and team leads" },
   { id: "req-2", name: "Safety Vests", quantity: "50", explanation: "High-visibility for all Zone 1 staff" },
 ];
 
@@ -60,17 +64,20 @@ function CreateEventPage() {
   };
 
   return (
-    <AdminShell active="Events">
-      <header className="border-b border-border px-8 py-4">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-neutral-muted">
+    <AdminShell
+      active="Events"
+      className="bg-muted"
+      topLeft={
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-neutral-muted">
           <span>Events</span>
-          <ChevronRight className="h-3.5 w-3.5 text-neutral-subtle" />
-          <span className="font-medium text-foreground">Create New Event</span>
+          <span className="text-neutral-subtle">/</span>
+          <span className="font-medium text-primary">Create New Event</span>
         </nav>
-      </header>
-      <section className="px-4 py-6 sm:px-8">
+      }
+    >
+      <section className="px-4 pt-6 sm:px-8">
         <Stepper current={step} />
-        <div className="mt-8 rounded-card border border-border bg-card p-6 sm:p-8">
+        <div className="mt-8">
           {step === 1 && <BasicInfoStep info={info} onChange={setInfo} onNext={() => goTo(2)} />}
           {step === 2 && <CrewSizeStep tierId={tierId} onTierChange={setTierId} onBack={() => goTo(1)} onNext={() => goTo(3)} />}
           {step === 3 && <RolesStep roles={roles} onChange={setRoles} onBack={() => goTo(2)} onNext={() => goTo(4)} />}

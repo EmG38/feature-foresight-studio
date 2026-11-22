@@ -39,7 +39,10 @@ export interface Shift {
   startTime: string;
   endTime: string;
   checkInMargin: string;
+  checkInAfter: string;
   checkOutMargin: string;
+  checkOutAfter: string;
+  paidTraining: boolean;
 }
 export interface DraftRole {
   id: string;
