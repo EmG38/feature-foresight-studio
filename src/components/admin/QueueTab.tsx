@@ -51,10 +51,11 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
             <AccordionItem
               key={g.id} value={g.id}
               style={{ animationDelay: `${Math.min(i * 50, 250)}ms` }}
-              className="enter-rise overflow-hidden rounded-card border border-border bg-muted"
+              className="enter-rise rounded-card border border-border bg-muted"
             >
-              {/* Pale violet header bar; the rest of the zone section sits on light grey. */}
-              <div className="flex items-center bg-primary-subtle pr-4 [&>h3]:flex-1">
+              {/* Pale violet header bar; the rest of the zone section sits on light grey.
+                  Sticky so Accept All Ready stays reachable while scrolling a long zone's candidates. */}
+              <div className="sticky top-0 z-10 flex items-center rounded-t-card bg-primary-subtle pr-4 [&>h3]:flex-1">
               <AccordionTrigger className="flex-1 gap-3 bg-primary-subtle px-5 py-3.5 text-primary-hover hover:no-underline [&>svg]:hidden">
                 <h2 className="mr-auto text-base font-medium">{g.zone} · {g.area}</h2>
                 {/* Full badge sits left of the count so the count's right edge never moves between rows. */}
@@ -69,8 +70,9 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
               </div>
               </div>
               <AccordionContent className="pt-0 pb-0">
-                {/* Tree layout: roles hang off the zone; only the vertical guide under a role is drawn. */}
-                <div className="py-1">
+                {/* Tree layout: roles hang off the zone; only the vertical guide under a role is drawn.
+                    Clipped here so the last row never paints over the section's rounded bottom corners. */}
+                <div className="overflow-hidden rounded-b-card py-1">
                   {g.roles.map((r) => (
                     <RoleSection key={r.id} all={all} g={g} r={r} onPlaceAs={onPlaceAs} onPlace={onPlace} onPass={onPass} onOverride={onOverride} />
                   ))}
