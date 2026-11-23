@@ -54,9 +54,10 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
             >
               {/* Pale violet header bar; the rest of the zone section sits on light grey. */}
               <AccordionTrigger className="gap-3 bg-primary-subtle px-5 py-3.5 text-primary-hover hover:no-underline [&>svg]:text-primary-hover">
-                <h2 className="text-base font-medium">{g.zone} · {g.area}</h2>
-                <span className="rounded-pill bg-primary-soft px-2.5 py-0.5 text-xs font-medium text-primary-hover">{zoneOpen(g)} open</span>
+                <h2 className="mr-auto text-base font-medium">{g.zone} · {g.area}</h2>
+                {/* Full badge sits left of the count so the count's right edge never moves between rows. */}
                 {isZoneFull(g) && <FullBadge />}
+                <span className="inline-flex min-w-[72px] items-center justify-center rounded-pill bg-primary-soft px-2.5 py-0.5 text-xs font-medium tabular-nums text-primary-hover">{zoneOpen(g)} open</span>
               </AccordionTrigger>
               <AccordionContent className="pt-0 pb-0">
                 {/* Tree layout: roles hang off the zone; only the vertical guide under a role is drawn. */}
