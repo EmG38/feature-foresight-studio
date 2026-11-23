@@ -24,7 +24,7 @@ export function OverridePanel({ groups, c, zone, home, onConfirm, onCancel, clas
           aria-label={`Review role for ${c.name}`}
           value={target}
           onChange={(e) => setTarget(e.target.value)}
-          className={cn("h-8 rounded-lg border bg-background px-2 text-sm outline-none focus:border-primary", target !== home.id ? "border-warning text-warning" : "border-border text-foreground")}
+          className="h-8 rounded-lg border border-border bg-background px-2 text-sm text-foreground outline-none focus:border-primary"
         >
           {opts.map((o) => <option key={o.r.id} value={o.r.id}>{o.label}{o.r.role === home.role ? " (applied role)" : ""}</option>)}
         </select>

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { cn } from "@/lib/utils";
 import { canPlaceInto, type Candidate, type RoleGroup, type ZoneGroup } from "@/lib/crew-match/data";
 
 export type PlaceOption = { role: RoleGroup; zone: ZoneGroup };
@@ -19,7 +18,7 @@ function RoleSelect({ options, own, home, value, onChange, label }: { options: P
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={cn("h-8 rounded-lg border bg-background px-2 text-sm outline-none focus:border-primary", value !== home.id ? "border-warning text-warning" : "border-border text-foreground")}
+      className="h-8 rounded-lg border border-border bg-background px-2 text-sm text-foreground outline-none focus:border-primary"
     >
       {options.map((o) => <option key={o.role.id} value={o.role.id}>{optionLabel(o, own)}{o.role.role === home.role ? " (applied role)" : ""}</option>)}
     </select>
