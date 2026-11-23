@@ -35,6 +35,9 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
   const unassigned = unassignedByRole(all);
   const sorted = sortByCoverage(groups);
   const [expanded, setExpanded] = useState(sorted[0]?.id ?? "");
+  // Lives at section level: the accepted row unmounts on placement, so the mini burst can't live on it.
+  const [acceptedName, setAcceptedName] = useState<string | null>(null);
+  const celebrate = (name: string) => { setAcceptedName(name); window.setTimeout(() => setAcceptedName(null), 1700); };
 
   if (groups.length === 0 && unassigned.length === 0) {
     return (
@@ -75,7 +78,7 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
                     Clipped here so the last row never paints over the section's rounded bottom corners. */}
                 <div className="overflow-hidden rounded-b-card py-1">
                   {g.roles.map((r) => (
-                    <RoleSection key={r.id} all={all} g={g} r={r} onPlaceAs={onPlaceAs} onPlace={onPlace} onPass={onPass} onOverride={onOverride} />
+                    <RoleSection key={r.id} all={all} g={g} r={r} onPlaceAs={onPlaceAs} onPlace={onPlace} onPass={onPass} onOverride={onOverride} onAccepted={celebrate} />
                   ))}
                 </div>
               </AccordionContent>
@@ -83,12 +86,13 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
           ))}
         </Accordion>
       )}
-      {unassigned.length > 0 && <UnassignedSection all={all} groups={unassigned} onReject={onPass} onPlaceAs={onPlaceAs} />}
+      {unassigned.length > 0 && <UnassignedSection all={all} groups={unassigned} onReject={onPass} onPlaceAs={onPlaceAs} onAccepted={celebrate} />}
+      {acceptedName && <MiniAcceptCelebration name={acceptedName} />}
     </div>
   );
 }
 
-function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { all: ZoneGroup[]; g: ZoneGroup; r: RoleGroup; onPlaceAs: (picks: { id: string; roleId: string }[]) => void; onPlace: (ids: string[]) => void; onPass: (id: string, reason: string) => void; onOverride: (id: string, roleId: string) => void }) {
+function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs, onAccepted }: { all: ZoneGroup[]; g: ZoneGroup; r: RoleGroup; onPlaceAs: (picks: { id: string; roleId: string }[]) => void; onPlace: (ids: string[]) => void; onPass: (id: string, reason: string) => void; onOverride: (id: string, roleId: string) => void; onAccepted?: ((name: string) => void) | undefined }) {
   const ready = readyIds(r);
   const [suggesting, setSuggesting] = useState(false);
   const [suggestLimit, setSuggestLimit] = useState(SUGGESTIONS_SHOWN);
@@ -123,7 +127,7 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
       ) : visible.length > 0 && (
         <ul className="divide-y divide-border">
           {visible.map((c) => (
-            <CandidateRow key={c.id} all={all} c={c} zone={g} home={r} canPlace={canPlaceInto(r)} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} onOverride={(roleId) => onOverride(c.id, roleId)} />
+            <CandidateRow key={c.id} all={all} c={c} zone={g} home={r} canPlace={canPlaceInto(r)} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} onOverride={(roleId) => onOverride(c.id, roleId)} onAccepted={onAccepted} />
           ))}
         </ul>
       )}
@@ -140,7 +144,7 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
             <ul className="-mx-5 mt-3 divide-y divide-border border-y border-border">
               <li className="bg-background px-5 py-2 text-xs text-neutral-muted">From other roles and zones across this event, best score first</li>
               {suggestions.slice(0, suggestLimit).map(({ candidate: c, from, fromZone }) => (
-                <CandidateRow key={c.id} all={all} c={c} zone={fromZone} targetZone={g} home={from} canPlace={canPlaceInto(from)} suggestFor={r} suggestReason={suggestionReason(c, from)} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} />
+                <CandidateRow key={c.id} all={all} c={c} zone={fromZone} targetZone={g} home={from} canPlace={canPlaceInto(from)} suggestFor={r} suggestReason={suggestionReason(c, from)} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} onAccepted={onAccepted} />
               ))}
               {suggestions.length > suggestLimit && (
                 <li className="px-5 py-2">
@@ -158,7 +162,7 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
   );
 }
 
-export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggestFor, suggestReason, onPlaceAs, onPass, onOverride }: {
+export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggestFor, suggestReason, onPlaceAs, onPass, onOverride, onAccepted }: {
   all: ZoneGroup[]; c: Candidate; zone: ZoneGroup; home: RoleGroup; canPlace: boolean;
   /** Zone of the short role this row is suggested for (may differ from the candidate's own zone). */
   targetZone?: ZoneGroup;
@@ -167,6 +171,8 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
   /** Honest one-line reason this suggestion is here, shown instead of "Applied as X" when set. */
   suggestReason?: string;
   onPlaceAs: (roleId: string) => void; onPass?: (reason: string) => void; onOverride?: (roleId: string) => void;
+  /** Fired after a successful manual accept so the parent can show the mini celebration (this row unmounts). */
+  onAccepted?: ((name: string) => void) | undefined;
 }) {
   const [placing, setPlacing] = useState(false);
   // Place is offered while any role anywhere in the event still has room.
@@ -220,7 +226,7 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
       {/* Panels stay open on their own clicks — they must not reopen the detail dialog behind them. */}
       <div onClick={(e) => e.stopPropagation()}>
       {placing && (
-        <PlacePanel all={all} c={c} zone={zone} targetZone={targetZone} home={home} initialTarget={suggestFor ? suggestFor.id : canPlace ? home.id : undefined} onCancel={() => setPlacing(false)} onConfirm={(roleId) => { setPlacing(false); onPlaceAs(roleId); }} />
+        <PlacePanel all={all} c={c} zone={zone} targetZone={targetZone} home={home} initialTarget={suggestFor ? suggestFor.id : canPlace ? home.id : undefined} onCancel={() => setPlacing(false)} onConfirm={(roleId) => { setPlacing(false); onAccepted?.(c.name.split(" ")[0] ?? c.name); onPlaceAs(roleId); }} />
       )}
       {passing && (
         <ReasonPrompt className="mt-3 pl-14" placeholder="Reason for rejecting (short reason)" confirmLabel="Confirm reject" onConfirm={(r) => onPass?.(r)} onCancel={() => setPassing(false)} />
@@ -250,6 +256,25 @@ function AcceptAllReady({ g, onPlace }: { g: ZoneGroup; onPlace: (ids: string[])
       )}
       {burst != null && <AcceptCelebration count={burst} />}
     </div>
+  );
+}
+
+/** Quieter one-applicant version of the Accept All Ready burst: small gradient pill, a few sparks, quick fade. */
+export function MiniAcceptCelebration({ name }: { name: string }) {
+  return createPortal(
+    <div aria-live="polite" className="pointer-events-none fixed left-1/2 top-28 z-[100] -translate-x-1/2">
+      <div className="relative flex items-center justify-center">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <span key={i} className="ai-orbit-spark" style={{ ["--a" as string]: `${i * 90}deg`, animationDelay: `${i * 60}ms` }} />
+        ))}
+        <div className="ai-mini-card flex items-center gap-2 whitespace-nowrap rounded-pill px-4 py-2 text-sm font-medium">
+          <ScoringSpark className="ai-card-spark h-3.5 w-3.5" />
+          <span className="relative z-10">{name} accepted</span>
+          <span className="ai-shimmer" aria-hidden="true" />
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -257,6 +257,26 @@
 .ai-orbit-spark:nth-child(3n) { background: var(--scoring-magenta); box-shadow: 0 0 6px var(--scoring-glow-magenta); }
 .ai-orbit-spark:nth-child(4n) { background: var(--success); }
 
+/* Manual Accept — smaller, quieter version of the achievement burst (no rings, quick fade). */
+.ai-mini-card {
+  position: relative;
+  overflow: hidden;
+  background-image: var(--scoring-gradient);
+  color: var(--scoring-foreground);
+  box-shadow: 0 6px 18px -6px var(--scoring-glow-violet);
+  animation: ai-mini-pop 1.6s cubic-bezier(.2,1.4,.4,1) forwards;
+}
+@keyframes ai-mini-pop {
+  0% { opacity: 0; transform: scale(0.6) translateY(4px); }
+  15% { opacity: 1; transform: scale(1.05); }
+  25% { transform: scale(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-6px) scale(0.97); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-mini-card { animation: none; opacity: 1; }
+}
+
 @keyframes ai-burst-pop {
   0% { opacity: 0; transform: scale(0.5) translateY(6px); }
   12% { opacity: 1; transform: scale(1.06); }

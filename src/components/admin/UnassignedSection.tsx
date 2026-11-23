@@ -14,6 +14,8 @@ interface Props {
   groups: UnassignedGroup[];
   onReject: (id: string, reason: string) => void;
   onPlaceAs: (picks: { id: string; roleId: string }[]) => void;
+  /** Fired after a successful manual accept so the caller can show the mini celebration (the row unmounts). */
+  onAccepted?: ((name: string) => void) | undefined;
 }
 
 /**
@@ -21,7 +23,7 @@ interface Props {
  * slot anywhere right now. They're real, scored requests — not hidden, just blocked on capacity.
  * Informational, not an error — styled with the same AI accent used everywhere else, not a warning color.
  */
-export function UnassignedSection({ all, groups, onReject, onPlaceAs }: Props) {
+export function UnassignedSection({ all, groups, onReject, onPlaceAs, onAccepted }: Props) {
   const total = groups.reduce((n, g) => n + g.waiting.length, 0);
   return (
     <section className="overflow-hidden rounded-card border border-primary-soft bg-primary-subtle">
@@ -37,14 +39,14 @@ export function UnassignedSection({ all, groups, onReject, onPlaceAs }: Props) {
       </header>
       <div className="divide-y divide-primary-soft">
         {groups.map((group) => (
-          <RoleGroupRow key={group.role} all={all} group={group} onReject={onReject} onPlaceAs={onPlaceAs} />
+          <RoleGroupRow key={group.role} all={all} group={group} onReject={onReject} onPlaceAs={onPlaceAs} onAccepted={onAccepted} />
         ))}
       </div>
     </section>
   );
 }
 
-function RoleGroupRow({ all, group, onReject, onPlaceAs }: { group: UnassignedGroup } & Pick<Props, "all" | "onReject" | "onPlaceAs">) {
+function RoleGroupRow({ all, group, onReject, onPlaceAs, onAccepted }: { group: UnassignedGroup } & Pick<Props, "all" | "onReject" | "onPlaceAs" | "onAccepted">) {
   return (
     <div className="px-5 py-3.5">
       <h3 className="text-sm font-semibold">{group.role} <span className="font-normal text-neutral-muted">({group.waiting.length} waiting)</span></h3>
@@ -52,13 +54,13 @@ function RoleGroupRow({ all, group, onReject, onPlaceAs }: { group: UnassignedGr
         These {group.role} applicants weren't selected — the open slots go to higher-scored Ready applicants. Place one into another zone or role below, or add more {group.role} slots from Edit Event above.
       </p>
       <ul className="mt-3 divide-y divide-primary-soft/60">
-        {group.waiting.map(({ candidate: c, from, zone }) => <WaitingRow key={c.id} all={all} candidate={c} role={from} zone={zone} onReject={onReject} onPlaceAs={onPlaceAs} />)}
+        {group.waiting.map(({ candidate: c, from, zone }) => <WaitingRow key={c.id} all={all} candidate={c} role={from} zone={zone} onReject={onReject} onPlaceAs={onPlaceAs} onAccepted={onAccepted} />)}
       </ul>
     </div>
   );
 }
 
-function WaitingRow({ all, candidate: c, role, zone, onReject, onPlaceAs }: { all: ZoneGroup[]; candidate: Candidate; role: RoleGroup; zone: ZoneGroup; onReject: Props["onReject"]; onPlaceAs: Props["onPlaceAs"] }) {
+function WaitingRow({ all, candidate: c, role, zone, onReject, onPlaceAs, onAccepted }: { all: ZoneGroup[]; candidate: Candidate; role: RoleGroup; zone: ZoneGroup; onReject: Props["onReject"]; onPlaceAs: Props["onPlaceAs"]; onAccepted?: Props["onAccepted"] }) {
   const [rejecting, setRejecting] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -98,7 +100,7 @@ function WaitingRow({ all, candidate: c, role, zone, onReject, onPlaceAs }: { al
       {(placing || rejecting) && (
         <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           {placing && (
-            <PlacePanel all={all} c={c} zone={zone} home={role} onCancel={() => setPlacing(false)} onConfirm={(roleId) => { setPlacing(false); onPlaceAs([{ id: c.id, roleId }]); }} />
+            <PlacePanel all={all} c={c} zone={zone} home={role} onCancel={() => setPlacing(false)} onConfirm={(roleId) => { setPlacing(false); onAccepted?.(c.name.split(" ")[0] ?? c.name); onPlaceAs([{ id: c.id, roleId }]); }} />
           )}
           {rejecting && (
             <ReasonPrompt className="mt-2 pl-14" placeholder="Reason for rejecting (short reason)" confirmLabel="Confirm reject" onConfirm={(r) => onReject(c.id, r)} onCancel={() => setRejecting(false)} />
