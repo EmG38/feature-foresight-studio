@@ -1,4 +1,5 @@
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { OctagonAlert } from "lucide-react";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { formatScoredAgo, initials, type Candidate, type RoleGroup, type ZoneGroup } from "@/lib/crew-match/data";
 import { DEFAULT_WEIGHTS, FACTORS } from "@/lib/weights/weights";
@@ -13,6 +14,7 @@ interface Props {
 
 /** Everything behind one applicant's score — the detail view a row opens into. */
 export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, zone }: Props) {
+  const excluded = c.tier === "excluded";
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
@@ -27,16 +29,27 @@ export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, 
         {c.score != null && (
           <div className="mt-4">
             <div className="flex items-end gap-2">
-              <span className="text-3xl font-semibold">{c.score}</span>
+              <span className={`text-3xl font-semibold ${excluded ? "text-destructive" : ""}`}>{c.score}</span>
               <span className="mb-1 text-xs text-neutral-muted">Match score out of 100 · {role.role} weight profile</span>
             </div>
             <div className="mt-2 h-2 overflow-hidden rounded-pill bg-neutral-border/60">
-              <div className="h-full rounded-pill bg-primary transition-[width] duration-500 ease-out" style={{ width: `${c.score}%` }} />
+              <div className={`h-full rounded-pill ${excluded ? "bg-destructive" : "bg-primary"} transition-[width] duration-500 ease-out`} style={{ width: `${c.score}%` }} />
             </div>
           </div>
         )}
 
-        {c.reason && (
+        {c.reason && excluded && (
+          <div role="alert" className="mt-4 flex gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+            <OctagonAlert className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-destructive">Excluded by AI · hard filter failed</p>
+              <p className="mt-1 text-sm font-medium text-foreground">{c.reason}</p>
+              <p className="mt-1 text-xs text-neutral-muted">This applicant can't be accepted unless an admin overrides the exclusion.</p>
+            </div>
+          </div>
+        )}
+
+        {c.reason && !excluded && (
           <div className="mt-4">
             <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-muted">
               <ScoringSpark className="h-3 w-3 shrink-0 text-primary" />
