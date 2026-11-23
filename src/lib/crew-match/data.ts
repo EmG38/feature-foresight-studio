@@ -168,6 +168,19 @@ function expand(base: ZoneGroup[]): ZoneGroup[] {
     }];
     n++; i++;
   }
+  // Top up Ready applicants so "Accept All Ready" nearly fills each zone: only 2 slots per zone stay open.
+  groups.forEach((g) => g.roles.forEach((r, ri) => {
+    const target = Math.max(r.quota - r.filled - (ri < 2 ? 1 : 0), 0);
+    let ready = r.candidates.filter((c) => c.tier === "ready").length;
+    while (ready < target) {
+      r.candidates = [...r.candidates, {
+        id: `g${i}`, staffId: `#${115000 + i * 7}`, nationality: NAT[i % NAT.length]!,
+        name: `${FIRST[(i * 7) % FIRST.length]} ${LAST[(i * 3 + 1) % LAST.length]}`, tier: "ready", score: 80 + (i * 7) % 18,
+        reason: REASONS.ready[i % 3]!, scoredMinutesAgo: 1 + (i * 11) % 240,
+      }];
+      ready++; i++;
+    }
+  }));
   all.forEach((r) => r.candidates.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)));
   return groups;
 }

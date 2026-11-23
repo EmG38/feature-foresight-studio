@@ -214,8 +214,14 @@ d2("unassigned after fill", () => {
 
 import { MOCK_GROUPS as MG } from "./data";
 d2("expanded mock queue", () => {
-  i2("has 120 applicants, 5+ roles per zone, 5–8 slots per role", () => {
-    e2(MG.flatMap((g) => g.roles).reduce((n, r) => n + r.candidates.length, 0)).toBe(120);
+  i2("accepting all Ready leaves exactly 2 open slots per zone", () => {
+    for (const g of MG) {
+      const open = g.roles.reduce((n, r) => n + Math.max(r.quota - r.filled - r.candidates.filter((c) => c.tier === "ready").length, 0), 0);
+      e2(open).toBe(2);
+    }
+  });
+  i2("has 120+ applicants, 5+ roles per zone, 5–8 slots per role", () => {
+    e2(MG.flatMap((g) => g.roles).reduce((n, r) => n + r.candidates.length, 0)).toBeGreaterThanOrEqual(120);
     for (const g of MG) {
       e2(g.roles.length).toBeGreaterThanOrEqual(5);
       for (const r of g.roles) { e2(r.quota).toBeGreaterThanOrEqual(5); e2(r.quota).toBeLessThanOrEqual(8); }
