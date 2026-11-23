@@ -55,13 +55,18 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
             >
               {/* Pale violet header bar; the rest of the zone section sits on light grey. */}
               <div className="flex items-center bg-primary-subtle pr-4 [&>h3]:flex-1">
-              <AccordionTrigger className="flex-1 gap-3 bg-primary-subtle px-5 py-3.5 text-primary-hover hover:no-underline [&>svg]:text-primary-hover">
+              <AccordionTrigger className="flex-1 gap-3 bg-primary-subtle px-5 py-3.5 text-primary-hover hover:no-underline [&>svg]:hidden">
                 <h2 className="mr-auto text-base font-medium">{g.zone} · {g.area}</h2>
                 {/* Full badge sits left of the count so the count's right edge never moves between rows. */}
                 {isZoneFull(g) && <FullBadge />}
                 <span className="inline-flex min-w-[72px] items-center justify-center rounded-pill bg-primary-soft px-2.5 py-0.5 text-xs font-medium tabular-nums text-primary-hover">{zoneOpen(g)} open</span>
               </AccordionTrigger>
-              <AcceptAllReady g={g} onPlace={onPlace} />
+              <div className="flex items-center gap-3">
+                <AcceptAllReady g={g} onPlace={onPlace} />
+                <button type="button" onClick={() => setExpanded(expanded === g.id ? "" : g.id)} aria-label={`${expanded === g.id ? "Collapse" : "Expand"} ${g.zone}`} className="rounded p-1 text-primary-hover hover:bg-primary-soft">
+                  <ChevronDown className={cn("h-4 w-4 transition-transform duration-200", expanded === g.id && "rotate-180")} />
+                </button>
+              </div>
               </div>
               <AccordionContent className="pt-0 pb-0">
                 {/* Tree layout: roles hang off the zone; only the vertical guide under a role is drawn. */}
