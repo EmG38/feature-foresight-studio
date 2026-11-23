@@ -78,10 +78,6 @@ function CrewMatchPage() {
             "-mb-px whitespace-nowrap border-b-2 py-3 text-sm font-medium",
             t === "Applicants" ? "border-primary text-primary" : "border-transparent text-neutral-muted",
           );
-          // Zones lives on its own route (not a sidebar page) — this tab is its real home, matching Figma.
-          if (t === "Zones") {
-            return <Link key={t} to="/zones" className={cn(cls, "hover:text-foreground")}>{t}</Link>;
-          }
           return <span key={t} aria-current={t === "Applicants" ? "page" : undefined} className={cls}>{t}</span>;
         })}
       </nav>
