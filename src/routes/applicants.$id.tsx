@@ -191,7 +191,7 @@ function Section({ title, fields, editing, last }: { title: string; fields: { la
   );
 }
 
-function IconTile({ children, muted }: { children: ReactNode; muted?: boolean }) {
+function IconTile({ children, muted }: { children: ReactNode; muted?: boolean | undefined }) {
   return <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", muted ? "bg-muted text-neutral-subtle" : "bg-primary-subtle text-primary")}>{children}</div>;
 }
 

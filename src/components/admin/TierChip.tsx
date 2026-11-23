@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import type { Candidate } from "@/lib/crew-match/data";
 
 /** role/zoneLabel are optional: when given, the chip explains the score is specific to that slot. onClick turns the chip into a "see score details" button. */
-export function TierChip({ c, role, zoneLabel, onClick }: { c: Candidate; role?: string; zoneLabel?: string; onClick?: () => void }) {
+export function TierChip({ c, role, zoneLabel, onClick }: { c: Candidate; role?: string; zoneLabel?: string; onClick?: (() => void) | undefined }) {
   const base = "inline-flex items-center gap-1.5 rounded-pill px-2.5 py-1 text-xs font-medium whitespace-nowrap";
   const scan = <ScoringSpark className="h-3 w-3" />;
   const title = role && zoneLabel ? `Scored for ${role} · ${zoneLabel} — click to see score details` : "Click to see score details";
