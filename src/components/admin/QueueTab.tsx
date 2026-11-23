@@ -58,8 +58,8 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
                 {isZoneFull(g) && <FullBadge />}
               </AccordionTrigger>
               <AccordionContent className="pt-0 pb-0">
-                {/* Tree layout: roles hang off the zone with a guide line, like a folder tree. */}
-                <div className="ml-7 border-l border-border py-1">
+                {/* Tree layout: roles hang off the zone; only the vertical guide under a role is drawn. */}
+                <div className="py-1">
                   {g.roles.map((r) => (
                     <RoleSection key={r.id} all={all} g={g} r={r} onPlaceAs={onPlaceAs} onPlace={onPlace} onPass={onPass} onOverride={onOverride} />
                   ))}
@@ -89,7 +89,6 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
   const [open, setOpen] = useState(true);
   return (
     <div className="relative">
-      <span aria-hidden className="absolute left-0 top-6 h-px w-4 bg-border" />
       <div className="ml-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-background px-3 py-3 my-1 mr-3">
         <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={`${open ? "Collapse" : "Expand"} ${r.role}`} className="-ml-1 rounded p-0.5 text-neutral-muted hover:bg-muted">
           <ChevronDown className={cn("h-4 w-4 transition-transform", !open && "-rotate-90")} />
