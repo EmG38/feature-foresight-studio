@@ -5,7 +5,7 @@ import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
 import { TierChip } from "@/components/admin/TierChip";
 import { ApplicantDetailDialog } from "@/components/admin/ApplicantDetailDialog";
 import { PlacePanel } from "@/components/admin/PlacePanel";
-import { canPass, canPlaceInto, initials, formatScoredAgo, type Candidate, type RoleGroup, type UnassignedGroup, type ZoneGroup } from "@/lib/crew-match/data";
+import { canPass, canPlaceInto, initials, type Candidate, type RoleGroup, type UnassignedGroup, type ZoneGroup } from "@/lib/crew-match/data";
 
 interface Props {
   /** Whole event, so Place can offer any role with room anywhere — not just this candidate's own (full) role. */
@@ -63,16 +63,18 @@ function WaitingRow({ all, candidate: c, role, zone, onReject, onPlaceAs }: { al
   // Their own role has no room, but Place lets the admin pick any OTHER role across the event that still has one.
   const anyRoom = all.some((z) => z.roles.some((r) => canPlaceInto(r)));
   return (
-    <li className="py-2.5">
+    // Clicking anywhere on the row opens the applicant's detail dialog; the action buttons opt out below.
+    <li
+      className="cursor-pointer py-2.5 transition-colors hover:bg-background/70"
+      onClick={() => setDetailsOpen(true)}
+    >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-background text-xs font-semibold text-primary">{initials(c.name)}</div>
         <div className="min-w-0 flex-1 basis-48">
           <div className="text-sm font-medium"><span className="mr-1.5 text-xs font-normal text-neutral-subtle">{c.staffId}</span>{c.name}</div>
-          <p className="text-sm text-neutral-muted">{c.reason}</p>
-          <p className="mt-1 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
           <button type="button" onClick={() => setDetailsOpen(true)} className="mt-1 text-xs font-medium text-primary hover:underline">See more details</button>
         </div>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
           <TierChip c={c} role={role.role} zoneLabel={`${zone.zone} · ${zone.area}`} />
           {canPass(c) && !placing && !rejecting && anyRoom && (
             <button type="button" onClick={() => setPlacing(true)} className="rounded-lg border border-primary px-3 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary-subtle">

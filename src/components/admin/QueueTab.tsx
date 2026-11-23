@@ -10,7 +10,7 @@ import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
 import { OverridePanel } from "@/components/admin/OverridePanel";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import {
-  canPass, canPlaceInto, formatScoredAgo, isRoleStuck, isShortWithNoApplicants, suggestionsFor, suggestionReason, initials, isZoneFull, openSlots, readyIds, sortByCoverage, unassignedByRole, zoneOpen,
+  canPass, canPlaceInto, isRoleStuck, isShortWithNoApplicants, suggestionsFor, suggestionReason, initials, isZoneFull, openSlots, readyIds, sortByCoverage, unassignedByRole, zoneOpen,
   type Candidate, type RoleGroup, type ZoneGroup,
 } from "@/lib/crew-match/data";
 
@@ -178,7 +178,11 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
   const [detailsOpen, setDetailsOpen] = useState(false);
   const excluded = c.tier === "excluded";
   return (
-    <li className={cn("px-5 py-3.5", excluded && "bg-neutral-border/50")}>
+    // The whole row is the trigger for the detail dialog; the action buttons below stop the click from bubbling.
+    <li
+      className={cn("cursor-pointer px-5 py-3.5 transition-colors", excluded ? "bg-neutral-border/50 hover:bg-neutral-border" : "hover:bg-background")}
+      onClick={() => setDetailsOpen(true)}
+    >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-pill text-sm font-semibold", excluded ? "bg-neutral-border text-neutral-muted" : "bg-primary-subtle text-primary")}>
           {initials(c.name)}
@@ -187,13 +191,11 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
           <div className={cn("text-sm font-medium", excluded && "text-neutral-muted")}>
             <span className="mr-1.5 text-xs font-normal text-neutral-subtle">{c.staffId}</span>{c.name}
           </div>
-          <p className={cn("text-sm", excluded ? "text-neutral-subtle" : "text-neutral-muted")}>{c.reason}</p>
           {suggestFor && <p className="mt-1 text-xs text-neutral-subtle">{suggestReason ?? `Applied as ${c.overriddenFrom ?? home.role}`}</p>}
           {c.overriddenFrom && <p className="mt-1 text-xs text-warning">AI exclusion overridden{c.overriddenFrom !== home.role ? ` · applied as ${c.overriddenFrom}` : ""}</p>}
-          <p className="mt-1 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
           <button type="button" onClick={() => setDetailsOpen(true)} className="mt-1 text-xs font-medium text-primary hover:underline">See more details</button>
         </div>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
           <TierChip c={c} role={home.role} zoneLabel={`${zone.zone} · ${zone.area}`} />
           {canPass(c) && !passing && !placing && anyRoom && (
             <button type="button" onClick={() => setPlacing(true)} className="rounded-lg border border-primary px-3 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary-subtle">
@@ -212,6 +214,8 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
           )}
         </div>
       </div>
+      {/* Panels stay open on their own clicks — they must not reopen the detail dialog behind them. */}
+      <div onClick={(e) => e.stopPropagation()}>
       {placing && (
         <PlacePanel all={all} c={c} zone={zone} targetZone={targetZone} home={home} initialTarget={suggestFor ? suggestFor.id : canPlace ? home.id : undefined} onCancel={() => setPlacing(false)} onConfirm={(roleId) => { setPlacing(false); onPlaceAs(roleId); }} />
       )}
@@ -221,6 +225,7 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
       {overriding && onOverride && (
         <OverridePanel groups={all} c={c} zone={zone} home={home} onConfirm={(roleId) => { setOverriding(false); onOverride(roleId); }} onCancel={() => setOverriding(false)} />
       )}
+      </div>
       <ApplicantDetailDialog open={detailsOpen} onOpenChange={setDetailsOpen} candidate={c} role={home} zone={zone} />
     </li>
   );
