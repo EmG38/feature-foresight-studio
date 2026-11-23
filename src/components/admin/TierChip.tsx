@@ -8,6 +8,6 @@ export function TierChip({ c, role, zoneLabel }: { c: Candidate; role?: string; 
   const scan = <ScoringSpark className="h-3 w-3" />;
   const title = role && zoneLabel ? `Scored for ${role} · ${zoneLabel} — the same applicant can score differently for another role or zone` : undefined;
   if (c.tier === "ready") return <span title={title} className={cn(base, "bg-success-subtle text-success-hover")}>{scan}{c.score} · Ready</span>;
-  if (c.tier === "review") return <span title={title} className={cn(base, "bg-warning-subtle text-warning")}>{scan}{c.score != null ? `${c.score} · ` : ""}Review</span>;
+  if (c.tier === "review") return <span title={title} className={cn(base, "bg-warning-subtle text-warning")}>{scan}{c.score != null ? c.score : ""}</span>;
   return <span className={cn(base, "bg-neutral-border text-neutral-muted")}>Excluded</span>;
 }
