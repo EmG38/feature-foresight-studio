@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ZonesRouteImport } from './routes/zones'
+import { Route as ApplicantsIdRouteImport } from './routes/applicants.$id'
 import { Route as EventsNewRouteImport } from './routes/events.new'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +30,11 @@ const ZonesRoute = ZonesRouteImport.update({
   path: '/zones',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApplicantsIdRoute = ApplicantsIdRouteImport.update({
+  id: '/applicants/$id',
+  path: '/applicants/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EventsNewRoute = EventsNewRouteImport.update({
   id: '/events/new',
   path: '/events/new',
@@ -39,12 +45,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/settings': typeof SettingsRoute
   '/zones': typeof ZonesRoute
+  '/applicants/$id': typeof ApplicantsIdRoute
   '/events/new': typeof EventsNewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/settings': typeof SettingsRoute
   '/zones': typeof ZonesRoute
+  '/applicants/$id': typeof ApplicantsIdRoute
   '/events/new': typeof EventsNewRoute
 }
 export interface FileRoutesById {
@@ -52,20 +60,28 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/settings': typeof SettingsRoute
   '/zones': typeof ZonesRoute
+  '/applicants/$id': typeof ApplicantsIdRoute
   '/events/new': typeof EventsNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/settings' | '/zones' | '/events/new'
+  fullPaths: '/' | '/settings' | '/zones' | '/applicants/$id' | '/events/new'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/settings' | '/zones' | '/events/new'
-  id: '__root__' | '/' | '/settings' | '/zones' | '/events/new'
+  to: '/' | '/settings' | '/zones' | '/applicants/$id' | '/events/new'
+  id:
+    | '__root__'
+    | '/'
+    | '/settings'
+    | '/zones'
+    | '/applicants/$id'
+    | '/events/new'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   SettingsRoute: typeof SettingsRoute
   ZonesRoute: typeof ZonesRoute
+  ApplicantsIdRoute: typeof ApplicantsIdRoute
   EventsNewRoute: typeof EventsNewRoute
 }
 
@@ -92,6 +108,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ZonesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/applicants/$id': {
+      id: '/applicants/$id'
+      path: '/applicants/$id'
+      fullPath: '/applicants/$id'
+      preLoaderRoute: typeof ApplicantsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/events/new': {
       id: '/events/new'
       path: '/events/new'
@@ -106,6 +129,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SettingsRoute: SettingsRoute,
   ZonesRoute: ZonesRoute,
+  ApplicantsIdRoute: ApplicantsIdRoute,
   EventsNewRoute: EventsNewRoute,
 }
 export const routeTree = rootRouteImport

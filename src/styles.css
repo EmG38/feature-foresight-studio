@@ -200,3 +200,16 @@
 @media (prefers-reduced-motion: reduce) {
   .enter-rise { animation: none; }
 }
+
+/* Clickable score chip: lifts with a soft shadow + ring so admins know it opens details. */
+.score-chip-btn {
+  transition: transform 150ms ease, box-shadow 150ms ease;
+  box-shadow: 0 0 0 1px color-mix(in oklab, currentColor 18%, transparent);
+}
+.score-chip-btn:hover, .score-chip-btn:focus-visible {
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 1px color-mix(in oklab, currentColor 35%, transparent), 0 4px 10px -2px color-mix(in oklab, currentColor 35%, transparent);
+  outline: none;
+}
+.score-chip-btn:active { transform: translateY(0); }
+@media (prefers-reduced-motion: reduce) { .score-chip-btn:hover { transform: none; } }

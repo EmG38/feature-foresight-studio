@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
@@ -61,17 +62,19 @@ function WaitingRow({ all, candidate: c, role, zone, onReject, onPlaceAs }: { al
   const [rejecting, setRejecting] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const navigate = useNavigate();
+  const openProfile = () => navigate({ to: "/applicants/$id", params: { id: c.id } });
   // Their own role has no room, but Place lets the admin pick any OTHER role across the event that still has one.
   const anyRoom = all.some((z) => z.roles.some((r) => canPlaceInto(r)));
   return (
     // Clicking anywhere on the row opens the applicant's detail dialog; the action buttons opt out below.
     <li
       className="cursor-pointer py-2.5 transition-colors hover:bg-background/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
-      onClick={() => setDetailsOpen(true)}
-      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDetailsOpen(true); } }}
+      onClick={openProfile}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openProfile(); } }}
       role="button"
       tabIndex={0}
-      aria-label={`More details for ${c.name}`}
+      aria-label={`Open profile for ${c.name}`}
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-background text-xs font-semibold text-primary">{initials(c.name)}</div>
@@ -79,7 +82,7 @@ function WaitingRow({ all, candidate: c, role, zone, onReject, onPlaceAs }: { al
           <div className="text-sm font-medium"><span className="mr-1.5 text-xs font-normal text-neutral-subtle">{c.staffId}</span>{c.name}</div>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-          <TierChip c={c} role={role.role} zoneLabel={`${zone.zone} · ${zone.area}`} />
+          <TierChip c={c} role={role.role} zoneLabel={`${zone.zone} · ${zone.area}`} onClick={c.score != null ? () => setDetailsOpen(true) : undefined} />
           {canPass(c) && !placing && !rejecting && anyRoom && (
             <button type="button" onClick={() => setPlacing(true)} className="rounded-lg border border-primary px-3 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary-subtle">
               Place

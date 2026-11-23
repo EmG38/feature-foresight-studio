@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { FullBadge } from "@/components/admin/FullBadge";
 import { UnassignedSection } from "@/components/admin/UnassignedSection";
@@ -176,16 +177,18 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
   const [passing, setPassing] = useState(false);
   const [overriding, setOverriding] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const navigate = useNavigate();
+  const openProfile = () => navigate({ to: "/applicants/$id", params: { id: c.id } });
   const excluded = c.tier === "excluded";
   return (
     // The whole row is the trigger for the detail dialog; the action buttons below stop the click from bubbling.
     <li
       className={cn("cursor-pointer px-5 py-3.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40", excluded ? "bg-neutral-border/50 hover:bg-neutral-border" : "hover:bg-background")}
-      onClick={() => setDetailsOpen(true)}
-      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDetailsOpen(true); } }}
+      onClick={openProfile}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openProfile(); } }}
       role="button"
       tabIndex={0}
-      aria-label={`More details for ${c.name}`}
+      aria-label={`Open profile for ${c.name}`}
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-pill text-sm font-semibold", excluded ? "bg-neutral-border text-neutral-muted" : "bg-primary-subtle text-primary")}>
@@ -199,7 +202,7 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
           {c.overriddenFrom && <p className="mt-1 text-xs text-warning">AI exclusion overridden{c.overriddenFrom !== home.role ? ` · applied as ${c.overriddenFrom}` : ""}</p>}
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
-          <TierChip c={c} role={home.role} zoneLabel={`${zone.zone} · ${zone.area}`} />
+          <TierChip c={c} role={home.role} zoneLabel={`${zone.zone} · ${zone.area}`} onClick={c.score != null ? () => setDetailsOpen(true) : undefined} />
           {canPass(c) && !passing && !placing && anyRoom && (
             <button type="button" onClick={() => setPlacing(true)} className="rounded-lg border border-primary px-3 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary-subtle">
               Place
