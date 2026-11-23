@@ -95,11 +95,15 @@ function WaitingRow({ all, candidate: c, role, zone, onReject, onPlaceAs }: { al
           )}
         </div>
       </div>
-      {placing && (
-        <PlacePanel all={all} c={c} zone={zone} home={role} onCancel={() => setPlacing(false)} onConfirm={(roleId) => { setPlacing(false); onPlaceAs([{ id: c.id, roleId }]); }} />
-      )}
-      {rejecting && (
-        <ReasonPrompt className="mt-2 pl-14" placeholder="Reason for rejecting (short reason)" confirmLabel="Confirm reject" onConfirm={(r) => onReject(c.id, r)} onCancel={() => setRejecting(false)} />
+      {(placing || rejecting) && (
+        <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          {placing && (
+            <PlacePanel all={all} c={c} zone={zone} home={role} onCancel={() => setPlacing(false)} onConfirm={(roleId) => { setPlacing(false); onPlaceAs([{ id: c.id, roleId }]); }} />
+          )}
+          {rejecting && (
+            <ReasonPrompt className="mt-2 pl-14" placeholder="Reason for rejecting (short reason)" confirmLabel="Confirm reject" onConfirm={(r) => onReject(c.id, r)} onCancel={() => setRejecting(false)} />
+          )}
+        </div>
       )}
       <ApplicantDetailDialog open={detailsOpen} onOpenChange={setDetailsOpen} candidate={c} role={role} zone={zone} />
     </li>
