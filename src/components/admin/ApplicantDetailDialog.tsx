@@ -13,8 +13,6 @@ interface Props {
 
 /** Everything behind one applicant's score — the detail view "See more details" opens into. */
 export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, zone }: Props) {
-  const reasons = c.reason.split(/,\s*/).filter(Boolean);
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
@@ -38,21 +36,17 @@ export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, 
           </div>
         )}
 
-        {reasons.length > 0 && (
+        {c.reason && (
           <div className="mt-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-neutral-muted">Top reasons</p>
-            <ul className="mt-2 flex flex-col gap-1.5">
-              {reasons.map((r) => (
-                <li key={r} className="flex items-start gap-2 text-sm">
-                  <ScoringSpark className="mt-0.5 h-3 w-3 shrink-0 text-primary" />
-                  {r}
-                </li>
-              ))}
-            </ul>
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-muted">
+              <ScoringSpark className="h-3 w-3 shrink-0 text-primary" />
+              Why this score
+            </p>
+            <p className="mt-2 text-sm">{c.reason}</p>
           </div>
         )}
 
-        <p className="mt-4 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
+        <p className="mt-3 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
 
         {c.score != null && (
           <div className="mt-4 rounded-lg border border-border bg-muted/50 p-3">
