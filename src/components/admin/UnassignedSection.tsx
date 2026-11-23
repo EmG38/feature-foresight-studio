@@ -85,7 +85,7 @@ function WaitingRow({ all, candidate: c, role, zone, onReject, onPlaceAs }: { al
           <TierChip c={c} role={role.role} zoneLabel={`${zone.zone} · ${zone.area}`} onClick={c.score != null ? () => setDetailsOpen(true) : undefined} />
           {canPass(c) && !placing && !rejecting && anyRoom && (
             <button type="button" onClick={() => setPlacing(true)} className="rounded-lg border border-primary px-3 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary-subtle">
-              Place
+              Accept
             </button>
           )}
           {!rejecting && (

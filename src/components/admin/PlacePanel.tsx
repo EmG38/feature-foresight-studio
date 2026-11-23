@@ -33,11 +33,11 @@ export function PlacePanel({ all, c, zone, targetZone, home, initialTarget, onCo
   const t = opts.find((o) => o.role.id === target);
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2.5 text-sm">
-      <span>Place {c.name.split(" ")[0]} as</span>
+      <span>Accept {c.name.split(" ")[0]} as</span>
       <RoleSelect options={opts} own={zone} home={home} value={target} onChange={setTarget} label={`Role for ${c.name}`} />
       <div className="ml-auto flex items-center gap-2">
         <button type="button" onClick={() => onConfirm(target)} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
-          {`Place as ${t ? optionLabel(t, zone) : home.role}`}
+          {`Accept as ${t ? optionLabel(t, zone) : home.role}`}
         </button>
         <button type="button" onClick={onCancel} className="px-2 text-sm text-neutral-muted hover:text-foreground">Cancel</button>
       </div>

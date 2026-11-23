@@ -213,3 +213,29 @@
 }
 .score-chip-btn:active { transform: translateY(0); }
 @media (prefers-reduced-motion: reduce) { .score-chip-btn:hover { transform: none; } }
+
+/* Accept All Ready — achievement burst */
+.ai-accept-btn:active { transform: scale(0.96); }
+.ai-burst-card { animation: ai-burst-pop 2.2s cubic-bezier(.2,1.4,.4,1) forwards; }
+.ai-burst-dot {
+  position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; border-radius: 9999px;
+  background: var(--primary); opacity: 0;
+  animation: ai-burst-fly 900ms ease-out forwards;
+}
+.ai-burst-dot:nth-child(3n) { background: var(--success); }
+.ai-burst-dot:nth-child(3n+1) { background: #a21caf; }
+@keyframes ai-burst-fly {
+  0% { opacity: 1; transform: rotate(var(--a)) translateX(0) scale(1); }
+  100% { opacity: 0; transform: rotate(var(--a)) translateX(70px) scale(0.3); }
+}
+@keyframes ai-burst-pop {
+  0% { opacity: 0; transform: scale(0.6) translateY(4px); }
+  15% { opacity: 1; transform: scale(1.05); }
+  25% { transform: scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-burst-dot { display: none; }
+  .ai-burst-card { animation-duration: 2.2s; animation-timing-function: linear; }
+}

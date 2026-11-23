@@ -22,8 +22,8 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     const prev = snapshot();
     const r = placeCandidates(groups, ids, new Date());
     setGroups(r.groups); setPlaced((p) => [...r.moved, ...p]);
-    if (r.moved.length === 1) notify(`Placed ${r.moved[0]!.candidate.name}`, prev, `${r.moved[0]!.role} · ${r.moved[0]!.zone}`);
-    else if (r.moved.length > 1) notify(`Placed ${r.moved.length} people`, prev, [...new Set(r.moved.map((m) => m.role))].join(", "));
+    if (r.moved.length === 1) notify(`Accepted ${r.moved[0]!.candidate.name}`, prev, `${r.moved[0]!.role} · ${r.moved[0]!.zone}`);
+    else if (r.moved.length > 1) notify(`Accepted ${r.moved.length} people`, prev, [...new Set(r.moved.map((m) => m.role))].join(", "));
   };
   const pass = (id: string, reason: string) => {
     const prev = snapshot();
@@ -43,8 +43,8 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     const prev = snapshot();
     const r = placeAsMany(groups, picks, new Date());
     setGroups(r.groups); setPlaced((p) => [...r.moved, ...p]);
-    if (r.moved.length === 1) notify(`Placed ${r.moved[0]!.candidate.name}`, prev, `${r.moved[0]!.role} · ${r.moved[0]!.zone}`);
-    else if (r.moved.length > 1) notify(`Placed ${r.moved.length} people`, prev);
+    if (r.moved.length === 1) notify(`Accepted ${r.moved[0]!.candidate.name}`, prev, `${r.moved[0]!.role} · ${r.moved[0]!.zone}`);
+    else if (r.moved.length > 1) notify(`Accepted ${r.moved.length} people`, prev);
   };
   const override = (id: string, roleId: string) => {
     const prev = snapshot();

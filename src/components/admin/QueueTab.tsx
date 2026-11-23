@@ -6,6 +6,7 @@ import { UnassignedSection } from "@/components/admin/UnassignedSection";
 import { ApplicantDetailDialog } from "@/components/admin/ApplicantDetailDialog";
 import { TierChip } from "@/components/admin/TierChip";
 import { PlacePanel } from "@/components/admin/PlacePanel";
+import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { cn } from "@/lib/utils";
 import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
 import { OverridePanel } from "@/components/admin/OverridePanel";
@@ -53,12 +54,15 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
               className="enter-rise overflow-hidden rounded-card border border-border bg-muted"
             >
               {/* Pale violet header bar; the rest of the zone section sits on light grey. */}
-              <AccordionTrigger className="gap-3 bg-primary-subtle px-5 py-3.5 text-primary-hover hover:no-underline [&>svg]:text-primary-hover">
+              <div className="flex items-center bg-primary-subtle pr-4 [&>h3]:flex-1">
+              <AccordionTrigger className="flex-1 gap-3 bg-primary-subtle px-5 py-3.5 text-primary-hover hover:no-underline [&>svg]:text-primary-hover">
                 <h2 className="mr-auto text-base font-medium">{g.zone} · {g.area}</h2>
                 {/* Full badge sits left of the count so the count's right edge never moves between rows. */}
                 {isZoneFull(g) && <FullBadge />}
                 <span className="inline-flex min-w-[72px] items-center justify-center rounded-pill bg-primary-soft px-2.5 py-0.5 text-xs font-medium tabular-nums text-primary-hover">{zoneOpen(g)} open</span>
               </AccordionTrigger>
+              <AcceptAllReady g={g} onPlace={onPlace} />
+              </div>
               <AccordionContent className="pt-0 pb-0">
                 {/* Tree layout: roles hang off the zone; only the vertical guide under a role is drawn. */}
                 <div className="py-1">
@@ -100,13 +104,6 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
             <div className={cn("h-full rounded-pill transition-[width] duration-500 ease-out", openSlots(r) === 0 ? "bg-success" : "bg-primary")} style={{ width: `${pct}%` }} />
           </div>
           <span className="text-xs text-neutral-muted">{Math.min(r.filled, r.quota)}/{r.quota} filled</span>
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          {ready.length > 0 && (
-            <button type="button" onClick={() => onPlace(ready)} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover">
-              Place All Ready ({ready.length})
-            </button>
-          )}
         </div>
       </div>
       {open && <div className="ml-10 mr-3 border-l border-border">
@@ -197,7 +194,7 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
           <TierChip c={c} role={home.role} zoneLabel={`${zone.zone} · ${zone.area}`} onClick={c.score != null ? () => setDetailsOpen(true) : undefined} />
           {canPass(c) && !passing && !placing && anyRoom && (
             <button type="button" onClick={() => setPlacing(true)} className="rounded-lg border border-primary px-3 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary-subtle">
-              Place
+              Accept
             </button>
           )}
           {onPass && canPass(c) && !passing && !placing && (
@@ -229,3 +226,36 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
   );
 }
 
+
+/** Zone-level bulk accept: takes every still-Ready candidate across this zone's roles (each capped by its own open slots). */
+function AcceptAllReady({ g, onPlace }: { g: ZoneGroup; onPlace: (ids: string[]) => void }) {
+  const ids = g.roles.flatMap((r) => readyIds(r));
+  const [burst, setBurst] = useState<number | null>(null);
+  if (ids.length === 0 && burst == null) return null;
+  return (
+    <div className="relative">
+      {ids.length > 0 && (
+        <button type="button" onClick={() => { setBurst(ids.length); onPlace(ids); window.setTimeout(() => setBurst(null), 2200); }}
+          className="ai-accept-btn inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover">
+          <ScoringSpark className="h-3.5 w-3.5" /> Accept All Ready ({ids.length})
+        </button>
+      )}
+      {burst != null && <AcceptCelebration count={burst} />}
+    </div>
+  );
+}
+
+function AcceptCelebration({ count }: { count: number }) {
+  return (
+    <div aria-live="polite" className="pointer-events-none fixed left-1/2 top-24 z-50 -translate-x-1/2">
+      <div className="relative">
+        {Array.from({ length: 12 }).map((_, i) => (
+          <span key={i} className="ai-burst-dot" style={{ ["--a" as string]: `${i * 30}deg`, animationDelay: `${(i % 3) * 40}ms` }} />
+        ))}
+        <div className="ai-burst-card whitespace-nowrap rounded-pill bg-success-subtle px-4 py-2 text-base font-medium text-success-hover shadow-md">
+          ✓ AI matched {count} {count === 1 ? "applicant" : "applicants"} for you
+        </div>
+      </div>
+    </div>
+  );
+}

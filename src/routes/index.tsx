@@ -106,7 +106,7 @@ function CrewMatchPage() {
                 tab === t ? "bg-primary text-primary-foreground" : "text-neutral-muted hover:text-foreground",
               )}
             >
-              {`${t} · ${counts[t]}`}
+              {`${t === "Placed" ? "Accepted" : t} · ${counts[t]}`}
             </button>
           ))}
         </div>
@@ -126,7 +126,7 @@ function CrewMatchPage() {
         )}
         <div className="mt-6">
           {tab === "Queue" && <QueueTab groups={queueGroups} allGroups={groups} onPlace={place} onPass={pass} onOverride={override} onPlaceAs={placeAs} />}
-          {tab === "Placed" && <MovedTable entries={placed} kind="placed" empty="No one placed yet" onRemove={remove} />}
+          {tab === "Placed" && <MovedTable entries={placed} kind="placed" empty="No one accepted yet" onRemove={remove} />}
           {tab === "Rejected" && <MovedTable entries={rejectedRows} kind="rejected" empty="No one rejected yet" onOverride={override} groups={groups} />}
           {tab === "Removed" && <MovedTable entries={removed} kind="removed" empty="No one removed yet" />}
         </div>
