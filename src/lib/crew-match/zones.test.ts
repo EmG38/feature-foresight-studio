@@ -11,7 +11,7 @@ describe("Zones overview", () => {
   it("sums open slots across a zone's roles", () => {
     // Usher is full (0 open) in the fixture — only Cleaner (5) contributes.
     expect(zoneSummary(z("z1-main"), BASE_GROUPS, []).openSlots).toBe(5);
-    expect(zoneSummary(z("z2-logistics"), BASE_GROUPS, []).applicants).toHaveLength(0);
+    expect(zoneSummary(z("z2-logistics"), BASE_GROUPS, []).applicants).toHaveLength(5);
   });
   it("defaults to the worst-covered zone that still has someone to review — same order Crew Match uses", () => {
     // z1-main's only role with Ready people (Usher) is full, so none count toward its coverage —

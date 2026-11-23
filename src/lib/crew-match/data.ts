@@ -98,7 +98,17 @@ export const BASE_GROUPS: ZoneGroup[] = [
   },
   {
     id: "z2-logistics", zone: "Zone 2", area: "Loading Dock", shift: "Day · 08:00–16:00",
-    roles: [role("z2-logistics", "Traffic", 2), role("z2-logistics", "Guard", 2)],
+    roles: [
+      role("z2-logistics", "Traffic", 2, [
+        { id: "c24", staffId: "#114282", nationality: "Saudi Arabia", name: "Talal Al-Harbi", tier: "ready", score: 92, reason: "Strong attendance record, prior shifts in this role, certificates valid", scoredMinutesAgo: 7 },
+        { id: "c25", staffId: "#114289", nationality: "Saudi Arabia", name: "Munira Al-Otaibi", tier: "ready", score: 88, reason: "Rated 4.7+ by recent supervisors, available full event", scoredMinutesAgo: 12 },
+        { id: "c26", staffId: "#114296", nationality: "Egypt", name: "Karim Abdelaziz", tier: "review", score: 66, reason: "Good ratings but limited experience in this role", scoredMinutesAgo: 20 },
+      ]),
+      role("z2-logistics", "Guard", 2, [
+        { id: "c27", staffId: "#114303", nationality: "Saudi Arabia", name: "Salem Al-Dossari", tier: "ready", score: 90, reason: "Lives close to venue, consistent on-time arrivals", scoredMinutesAgo: 9 },
+        { id: "c28", staffId: "#114310", nationality: "Jordan", name: "Omar Nasser", tier: "ready", score: 85, reason: "Strong attendance record, prior shifts in this role, certificates valid", scoredMinutesAgo: 15 },
+      ]),
+    ],
   },
   {
     id: "z3-vip", zone: "Zone 3", area: "VIP Gate", shift: "Evening · 18:00–02:00",
@@ -124,7 +134,14 @@ export const BASE_GROUPS: ZoneGroup[] = [
   },
   {
     id: "z5-food", zone: "Zone 5", area: "Food Court", shift: "Day · 12:00–22:00",
-    roles: [role("z5-food", "Cleaner", 4, [], 1), role("z5-food", "Host", 2), role("z5-food", "Usher", 1, [
+    roles: [role("z5-food", "Cleaner", 4, [
+      { id: "c29", staffId: "#114317", nationality: "Saudi Arabia", name: "Noura Al-Qahtani", tier: "ready", score: 89, reason: "Rated 4.7+ by recent supervisors, available full event", scoredMinutesAgo: 6 },
+      { id: "c30", staffId: "#114324", nationality: "Yemen", name: "Ahmed Saleh", tier: "ready", score: 84, reason: "Lives close to venue, consistent on-time arrivals", scoredMinutesAgo: 13 },
+    ], 1), role("z5-food", "Host", 2, [
+      { id: "c31", staffId: "#114331", nationality: "Saudi Arabia", name: "Dana Al-Shehri", tier: "ready", score: 91, reason: "Strong attendance record, prior shifts in this role, certificates valid", scoredMinutesAgo: 4 },
+      { id: "c32", staffId: "#114338", nationality: "Saudi Arabia", name: "Lina Al-Malki", tier: "ready", score: 87, reason: "Rated 4.7+ by recent supervisors, available full event", scoredMinutesAgo: 10 },
+      { id: "c33", staffId: "#114345", nationality: "Egypt", name: "Mona Hassan", tier: "review", score: 63, reason: "New applicant, solid references, needs a closer look", scoredMinutesAgo: 18 },
+    ]), role("z5-food", "Usher", 1, [
       { id: "c9", staffId: "#114184", nationality: "Saudi Arabia", name: "Yousef Al-Ghamdi", tier: "ready", score: 91, reason: "11 food-court shifts, food-safety cert valid until Jan 2027, 95% attendance", scoredMinutesAgo: 5 },
       { id: "c10", staffId: "#114190", nationality: "Saudi Arabia", name: "Hessa Al-Anazi", tier: "ready", score: 86, reason: "Guest-service rating 4.7, bilingual Arabic/English, lives 6 km from venue", scoredMinutesAgo: 8 },
       { id: "c11", staffId: "#114197", nationality: "Saudi Arabia", name: "Majed Al-Subaie", tier: "review", score: 72, reason: "Reliable record but only one prior festival shift, available evenings only", scoredMinutesAgo: 14 },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  BASE_GROUPS, ROLES, canPass, formatScoredAgo, isRoleStuck, isZoneFull, placeCandidates, readyIds, rejectCandidate, removePlaced, sortByCoverage, unassignedByRole,
+  BASE_GROUPS, ROLES, canPass, coverage, formatScoredAgo, isRoleStuck, isZoneFull, placeCandidates, readyIds, rejectCandidate, removePlaced, sortByCoverage, unassignedByRole,
   type RoleGroup, type ZoneGroup,
 } from "./data";
 
@@ -38,8 +38,8 @@ describe("roles and zones", () => {
     // z1-main has the worst ready-coverage: its only role with Ready people (Usher) is full,
     // so none of them count toward coverage — worse than z5-food, which still has one open Ready slot.
     expect(sorted[0]!.id).toBe("z1-main");
-    // A zone with nobody waiting anywhere isn't "worst covered" — it has nothing to act on, so it sorts last.
-    expect(sorted.at(-1)!.roles.every((r) => r.candidates.length === 0)).toBe(true);
+    // Every zone now has someone waiting; the best-covered zone sorts last.
+    expect(coverage(sorted.at(-1)!)).toBeGreaterThanOrEqual(coverage(sorted[0]!));
   });
 });
 
@@ -184,7 +184,7 @@ describe("unassigned — candidates with no open slot for their role anywhere", 
     const groups = unassignedByRole(BASE_GROUPS);
     expect(groups[0]!.role).toBe("Usher");
     const byRole = new Map(groups.map((g) => [g.role, g]));
-    expect([...byRole.keys()].sort()).toEqual(["Photographer", "Security", "Supervisor", "Usher"]);
+    expect([...byRole.keys()].sort()).toEqual(["Host", "Photographer", "Security", "Supervisor", "Traffic", "Usher"]);
     // z1-main Usher is full (all 4 wait); z5-food Usher has 1 open slot — c9 takes it, c10/c11 wait.
     expect(byRole.get("Usher")!.waiting.map((w) => w.candidate.id)).toEqual(["c4", "c5", "c6", "c7", "c10", "c11"]);
     expect(byRole.get("Photographer")!.waiting.map((w) => w.candidate.id)).toEqual(["c12", "c13"]);
