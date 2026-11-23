@@ -184,10 +184,18 @@ describe("unassigned — candidates with no open slot for their role anywhere", 
     const groups = unassignedByRole(BASE_GROUPS);
     expect(groups[0]!.role).toBe("Usher");
     const byRole = new Map(groups.map((g) => [g.role, g]));
-    expect([...byRole.keys()].sort()).toEqual(["Photographer", "Supervisor", "Usher"]);
-    expect(byRole.get("Usher")!.waiting.map((w) => w.candidate.id)).toEqual(["c4", "c5", "c6", "c7"]);
+    expect([...byRole.keys()].sort()).toEqual(["Photographer", "Security", "Supervisor", "Usher"]);
+    // z1-main Usher is full (all 4 wait); z5-food Usher has 1 open slot — c9 takes it, c10/c11 wait.
+    expect(byRole.get("Usher")!.waiting.map((w) => w.candidate.id)).toEqual(["c4", "c5", "c6", "c7", "c10", "c11"]);
     expect(byRole.get("Photographer")!.waiting.map((w) => w.candidate.id)).toEqual(["c12", "c13"]);
+    // z3-vip Security has 2 open slots — c1 (Ready) takes one, c2 (Review) is never auto-placed.
+    expect(byRole.get("Security")!.waiting.map((w) => w.candidate.id)).toEqual(["c2"]);
     expect(byRole.get("Supervisor")!.waiting).toHaveLength(10);
+  });
+  it("never lists a Ready candidate who fits an open slot", () => {
+    const waiting = unassignedByRole(BASE_GROUPS).flatMap((g) => g.waiting.map((w) => w.candidate.id));
+    expect(waiting).not.toContain("c9"); // top Ready for z5-food Usher's open slot
+    expect(waiting).not.toContain("c1"); // top Ready for z3-vip Security's open slots
   });
 });
 

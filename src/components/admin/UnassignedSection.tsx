@@ -27,7 +27,7 @@ export function UnassignedSection({ all, groups, onReject, onPlaceAs }: Props) {
       <header className="flex items-center gap-2 border-b border-primary-soft px-5 py-3.5">
         <ScoringSpark className="h-4 w-4 shrink-0 text-primary" />
         <h2 className="text-base font-semibold text-primary-hover">
-          {total} unassigned applicant{total === 1 ? "" : "s"} — not selected for filled roles
+          {total} unassigned applicant{total === 1 ? "" : "s"} — not selected for the open slots
         </h2>
       </header>
       <div className="divide-y divide-primary-soft">
@@ -44,7 +44,7 @@ function RoleGroupRow({ all, group, onReject, onPlaceAs }: { group: UnassignedGr
     <div className="px-5 py-3.5">
       <h3 className="text-sm font-semibold">{group.role} <span className="font-normal text-neutral-muted">({group.waiting.length} waiting)</span></h3>
       <p className="mt-1 text-xs text-neutral-muted">
-        These {group.role} applicants weren't selected once the role was filled. Place one into another zone or role below, or add more {group.role} slots from Edit Event.
+        These {group.role} applicants weren't selected — the open slots go to higher-scored Ready applicants. Place one into another zone or role below, or add more {group.role} slots from Edit Event.
       </p>
       <Link to="/events/new" className="mt-2 inline-flex items-center gap-1 rounded-pill border border-primary bg-background px-3 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary-subtle">
         Edit Event →

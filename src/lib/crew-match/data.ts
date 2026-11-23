@@ -260,14 +260,18 @@ export interface UnassignedGroup {
   waiting: { candidate: Candidate; from: RoleGroup; zone: ZoneGroup }[];
 }
 
-/** Ready/Review candidates stuck in a role with no open slot anywhere in the event right now, grouped by role. */
+/**
+ * Ready/Review candidates who wouldn't be selected right now, grouped by role: Review
+ * candidates are never auto-placed, and Ready candidates beyond the role's open slots
+ * lose the slot to a higher score. They stay visible here until an admin acts on them.
+ */
 export function unassignedByRole(all: ZoneGroup[]): UnassignedGroup[] {
   const byRole = new Map<Role, UnassignedGroup>();
   for (const zone of all) {
     for (const r of zone.roles) {
-      if (!isRoleStuck(all, r)) continue;
+      const selected = new Set(readyIds(r));
       const group = byRole.get(r.role) ?? { role: r.role, waiting: [] };
-      for (const candidate of r.candidates) if (canPass(candidate)) group.waiting.push({ candidate, from: r, zone });
+      for (const candidate of r.candidates) if (canPass(candidate) && !selected.has(candidate.id)) group.waiting.push({ candidate, from: r, zone });
       byRole.set(r.role, group);
     }
   }
