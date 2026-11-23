@@ -79,7 +79,6 @@ export function QueueTab({ groups, allGroups, onPlace, onPass, onOverride, onPla
 function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { all: ZoneGroup[]; g: ZoneGroup; r: RoleGroup; onPlaceAs: (picks: { id: string; roleId: string }[]) => void; onPlace: (ids: string[]) => void; onPass: (id: string, reason: string) => void; onOverride: (id: string, roleId: string) => void }) {
   const ready = readyIds(r);
   const [suggesting, setSuggesting] = useState(false);
-  const [reviewing, setReviewing] = useState(false);
   const [suggestLimit, setSuggestLimit] = useState(SUGGESTIONS_SHOWN);
   const short = isShortWithNoApplicants(r);
   const suggestions = short ? suggestionsFor(all, r.id) : [];
@@ -108,17 +107,9 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
               Place All Ready ({ready.length})
             </button>
           )}
-          {ready.length > 0 && (
-            <button type="button" onClick={() => setReviewing((v) => !v)} aria-expanded={reviewing} className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
-              {reviewing ? "Close review" : "Review each"}
-            </button>
-          )}
         </div>
       </div>
       {open && <div className="ml-10 mr-3 border-l border-border">
-      {reviewing && ready.length > 0 && (
-        <BulkReview all={all} zone={g} home={r} ids={ready} onCancel={() => setReviewing(false)} onConfirm={(picks) => onPlaceAs(picks)} />
-      )}
       {hiddenCount > 0 && (
         <p className="px-5 py-2 text-xs text-neutral-subtle">{hiddenCount} more waiting in Unassigned below — this role is filled.</p>
       )}
@@ -126,7 +117,7 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs }: { al
         <p className="px-5 py-3 text-sm text-neutral-subtle">No one waiting for this role</p>
       ) : visible.length > 0 && (
         <ul className="divide-y divide-border">
-          {visible.filter((c) => !(reviewing && ready.includes(c.id))).map((c) => (
+          {visible.map((c) => (
             <CandidateRow key={c.id} all={all} c={c} zone={g} home={r} canPlace={canPlaceInto(r)} onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])} onPass={(reason) => onPass(c.id, reason)} onOverride={(roleId) => onOverride(c.id, roleId)} />
           ))}
         </ul>
@@ -238,32 +229,3 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
   );
 }
 
-/** Review each: every Ready person is a clickable row; clicking opens their own Place panel. */
-function BulkReview({ all, zone, home, ids, onConfirm, onCancel }: { all: ZoneGroup[]; zone: ZoneGroup; home: RoleGroup; ids: string[]; onConfirm: (picks: { id: string; roleId: string }[]) => void; onCancel: () => void }) {
-  const people = ids.map((id) => home.candidates.find((c) => c.id === id)!).filter(Boolean);
-  const [open, setOpen] = useState<string | null>(null);
-  return (
-    <div className="border-b border-border px-5 py-3">
-      <div className="mb-2 flex items-center gap-2">
-        <p className="text-xs text-neutral-muted">Click a person to review their role and place them.</p>
-        <button type="button" onClick={onCancel} className="ml-auto px-2 text-sm text-neutral-muted hover:text-foreground">Close</button>
-      </div>
-      <ul className="divide-y divide-border rounded-lg border border-border">
-        {people.map((c) => (
-          <li key={c.id} className="text-sm">
-            <button type="button" aria-expanded={open === c.id} onClick={() => setOpen((v) => (v === c.id ? null : c.id))} className="flex w-full flex-wrap items-center gap-3 px-3 py-2 text-left hover:bg-muted/50">
-              <span className="font-medium"><span className="mr-1.5 text-xs font-normal text-neutral-subtle">{c.staffId}</span>{c.name}</span>
-              <TierChip c={c} role={home.role} zoneLabel={`${zone.zone} · ${zone.area}`} />
-              <span className="ml-auto text-xs text-neutral-subtle">Applied as {c.overriddenFrom ?? home.role}</span>
-            </button>
-            {open === c.id && (
-              <div className="px-3 pb-3">
-                <PlacePanel all={all} c={c} zone={zone} home={home} initialTarget={home.id} onCancel={() => setOpen(null)} onConfirm={(roleId) => { setOpen(null); onConfirm([{ id: c.id, roleId }]); }} />
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
