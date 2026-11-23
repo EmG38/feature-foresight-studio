@@ -255,12 +255,19 @@ function AcceptAllReady({ g, onPlace }: { g: ZoneGroup; onPlace: (ids: string[])
 function AcceptCelebration({ count }: { count: number }) {
   return (
     <div aria-live="polite" className="pointer-events-none fixed left-1/2 top-24 z-50 -translate-x-1/2">
-      <div className="relative">
-        {Array.from({ length: 12 }).map((_, i) => (
-          <span key={i} className="ai-burst-dot" style={{ ["--a" as string]: `${i * 30}deg`, animationDelay: `${(i % 3) * 40}ms` }} />
+      <div className="relative flex items-center justify-center">
+        {/* Expanding AI scan rings */}
+        <span className="ai-ring" />
+        <span className="ai-ring ai-ring-delay" />
+        {/* Orbiting sparks */}
+        {Array.from({ length: 10 }).map((_, i) => (
+          <span key={i} className="ai-orbit-spark" style={{ ["--a" as string]: `${i * 36}deg`, animationDelay: `${(i % 4) * 90}ms` }} />
         ))}
-        <div className="ai-burst-card whitespace-nowrap rounded-pill bg-success-subtle px-4 py-2 text-base font-medium text-success-hover shadow-md">
-          ✓ AI matched {count} {count === 1 ? "applicant" : "applicants"} for you
+        {/* Gradient achievement card with shimmer sweep */}
+        <div className="ai-burst-card flex items-center gap-2.5 whitespace-nowrap rounded-pill px-5 py-2.5 text-base font-medium">
+          <ScoringSpark className="ai-card-spark h-4.5 w-4.5" />
+          <span className="relative z-10">AI matched {count} {count === 1 ? "applicant" : "applicants"} for you</span>
+          <span className="ai-shimmer" aria-hidden="true" />
         </div>
       </div>
     </div>
