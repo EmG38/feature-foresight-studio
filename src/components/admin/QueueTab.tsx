@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { FullBadge } from "@/components/admin/FullBadge";
@@ -253,8 +254,10 @@ function AcceptAllReady({ g, onPlace }: { g: ZoneGroup; onPlace: (ids: string[])
 }
 
 function AcceptCelebration({ count }: { count: number }) {
-  return (
-    <div aria-live="polite" className="pointer-events-none fixed left-1/2 top-24 z-50 -translate-x-1/2">
+  // Portaled to <body>: the zone card clips its contents (rounded overflow + entry
+  // animation transform), which would trap a fixed overlay behind/inside the zones.
+  return createPortal(
+    <div aria-live="polite" className="pointer-events-none fixed left-1/2 top-24 z-[100] -translate-x-1/2">
       <div className="relative flex items-center justify-center">
         {/* Expanding AI scan rings */}
         <span className="ai-ring" />
@@ -270,6 +273,7 @@ function AcceptCelebration({ count }: { count: number }) {
           <span className="ai-shimmer" aria-hidden="true" />
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
