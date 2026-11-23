@@ -65,14 +65,17 @@ function WaitingRow({ all, candidate: c, role, zone, onReject, onPlaceAs }: { al
   return (
     // Clicking anywhere on the row opens the applicant's detail dialog; the action buttons opt out below.
     <li
-      className="cursor-pointer py-2.5 transition-colors hover:bg-background/70"
+      className="cursor-pointer py-2.5 transition-colors hover:bg-background/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
       onClick={() => setDetailsOpen(true)}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDetailsOpen(true); } }}
+      role="button"
+      tabIndex={0}
+      aria-label={`More details for ${c.name}`}
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-background text-xs font-semibold text-primary">{initials(c.name)}</div>
         <div className="min-w-0 flex-1 basis-48">
           <div className="text-sm font-medium"><span className="mr-1.5 text-xs font-normal text-neutral-subtle">{c.staffId}</span>{c.name}</div>
-          <button type="button" onClick={() => setDetailsOpen(true)} className="mt-1 text-xs font-medium text-primary hover:underline">See more details</button>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
           <TierChip c={c} role={role.role} zoneLabel={`${zone.zone} · ${zone.area}`} />

@@ -180,8 +180,12 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
   return (
     // The whole row is the trigger for the detail dialog; the action buttons below stop the click from bubbling.
     <li
-      className={cn("cursor-pointer px-5 py-3.5 transition-colors", excluded ? "bg-neutral-border/50 hover:bg-neutral-border" : "hover:bg-background")}
+      className={cn("cursor-pointer px-5 py-3.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40", excluded ? "bg-neutral-border/50 hover:bg-neutral-border" : "hover:bg-background")}
       onClick={() => setDetailsOpen(true)}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDetailsOpen(true); } }}
+      role="button"
+      tabIndex={0}
+      aria-label={`More details for ${c.name}`}
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-pill text-sm font-semibold", excluded ? "bg-neutral-border text-neutral-muted" : "bg-primary-subtle text-primary")}>
@@ -193,7 +197,6 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
           </div>
           {suggestFor && <p className="mt-1 text-xs text-neutral-subtle">{suggestReason ?? `Applied as ${c.overriddenFrom ?? home.role}`}</p>}
           {c.overriddenFrom && <p className="mt-1 text-xs text-warning">AI exclusion overridden{c.overriddenFrom !== home.role ? ` · applied as ${c.overriddenFrom}` : ""}</p>}
-          <button type="button" onClick={() => setDetailsOpen(true)} className="mt-1 text-xs font-medium text-primary hover:underline">See more details</button>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
           <TierChip c={c} role={home.role} zoneLabel={`${zone.zone} · ${zone.area}`} />

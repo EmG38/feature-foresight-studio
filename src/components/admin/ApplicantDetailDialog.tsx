@@ -11,7 +11,7 @@ interface Props {
   zone: ZoneGroup;
 }
 
-/** Everything behind one applicant's score — the detail view "See more details" opens into. */
+/** Everything behind one applicant's score — the detail view a row opens into. */
 export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, zone }: Props) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
