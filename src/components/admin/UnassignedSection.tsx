@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
+import { ChevronDown, Pencil } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
 import { TierChip } from "@/components/admin/TierChip";
@@ -25,23 +27,29 @@ interface Props {
  */
 export function UnassignedSection({ all, groups, onReject, onPlaceAs, onAccepted }: Props) {
   const total = groups.reduce((n, g) => n + g.waiting.length, 0);
+  const [open, setOpen] = useState(true);
   return (
     <section className="overflow-hidden rounded-card border border-primary-soft bg-primary-subtle">
-      <header className="flex items-center gap-2 border-b border-primary-soft px-5 py-3.5">
+      <header className="flex items-center gap-2 px-5 py-3.5">
         <ScoringSpark className="h-4 w-4 shrink-0 text-primary" />
         <h2 className="text-base font-semibold text-primary-hover">
           {total} unassigned applicant{total === 1 ? "" : "s"} — not selected for the open slots
         </h2>
-        {/* One entry point for the whole section, instead of a link under every role. */}
-        <Link to="/events/new" className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-pill border border-primary bg-background px-3 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary-subtle">
-          Edit Event →
+        {/* One entry point for the whole section, styled like the zone Accept All Ready button. */}
+        <Link to="/events/new" className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover">
+          <Pencil className="h-3.5 w-3.5" /> Edit Event
         </Link>
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={open ? "Collapse unassigned applicants" : "Expand unassigned applicants"} className="rounded p-1 text-primary-hover hover:bg-primary-soft">
+          <ChevronDown className={cn("h-4 w-4 transition-transform duration-200", open && "rotate-180")} />
+        </button>
       </header>
-      <div className="divide-y divide-primary-soft">
-        {groups.map((group) => (
-          <RoleGroupRow key={group.role} all={all} group={group} onReject={onReject} onPlaceAs={onPlaceAs} onAccepted={onAccepted} />
-        ))}
-      </div>
+      {open && (
+        <div className="divide-y divide-primary-soft border-t border-primary-soft">
+          {groups.map((group) => (
+            <RoleGroupRow key={group.role} all={all} group={group} onReject={onReject} onPlaceAs={onPlaceAs} onAccepted={onAccepted} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
