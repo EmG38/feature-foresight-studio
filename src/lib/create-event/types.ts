@@ -68,7 +68,7 @@ export const ZONE_ROLES = ["Traffic", "Usher", "Security", "Host", "Photographer
 export type ZoneRoleName = (typeof ZONE_ROLES)[number];
 export interface ZoneRoleNeed { role: ZoneRoleName; male: number; female: number }
 /** Rows a new zone starts with; the admin can add/remove rows afterwards. */
-export const DEFAULT_ZONE_ROLES: ZoneRoleName[] = ["Photographer", "Host", "Security", "Usher"];
+export const DEFAULT_ZONE_ROLES: ZoneRoleName[] = ["Traffic"];
 export const emptyZoneRoles = (): ZoneRoleNeed[] => DEFAULT_ZONE_ROLES.map((role) => ({ role, male: 0, female: 0 }));
 /** Apply a male/female edit, keeping counts whole and non-negative. */
 export function setZoneRoleCount(need: ZoneRoleNeed, field: "male" | "female", value: number): ZoneRoleNeed {
