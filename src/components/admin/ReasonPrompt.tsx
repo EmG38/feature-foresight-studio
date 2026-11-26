@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -27,16 +28,15 @@ export function ReasonPrompt({ placeholder, confirmLabel, onConfirm, onCancel, c
         placeholder={placeholder}
         className="h-9 flex-1 rounded-lg border border-border bg-background px-3 text-sm outline-none focus:border-primary"
       />
-      <button
+      <Button variant="neutral" size="ds-sm"
         type="submit"
         disabled={!reason.trim()}
-        className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-foreground disabled:text-neutral-subtle"
       >
         {confirmLabel}
-      </button>
-      <button type="button" onClick={onCancel} className="px-2 text-sm text-neutral-muted hover:text-foreground">
+      </Button>
+      <Button variant="neutral-ghost" size="ds-sm" type="button" onClick={onCancel}>
         Cancel
-      </button>
+      </Button>
     </form>
   );
 }

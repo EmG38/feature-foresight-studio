@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
@@ -94,14 +95,14 @@ function WaitingRow({ all, candidate: c, role, zone, onReject, onPlaceAs, onAcce
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
           <TierChip c={c} role={role.role} zoneLabel={`${zone.zone} · ${zone.area}`} onClick={c.score != null ? () => setDetailsOpen(true) : undefined} />
           {canPass(c) && !placing && !rejecting && anyRoom && (
-            <button type="button" onClick={() => setPlacing(true)} className="rounded-lg border border-primary px-3 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary-subtle">
+            <Button variant="brand-outline" size="ds-sm" type="button" onClick={() => setPlacing(true)}>
               Accept
-            </button>
+            </Button>
           )}
           {!rejecting && (
-            <button type="button" onClick={() => setRejecting(true)} className="rounded-lg border border-border bg-background px-3 py-1 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
+            <Button variant="neutral" size="ds-sm" type="button" onClick={() => setRejecting(true)}>
               Reject
-            </button>
+            </Button>
           )}
         </div>
       </div>

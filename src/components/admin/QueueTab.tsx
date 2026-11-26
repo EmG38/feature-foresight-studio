@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "@tanstack/react-router";
@@ -134,9 +135,9 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs, onAcce
       {short && (
         <div className="px-5 py-3 text-sm">
           <span className="text-neutral-subtle">No more candidates for this role</span>
-          <button type="button" onClick={() => setSuggesting((v) => !v)} aria-expanded={suggesting} className="ml-2 font-medium text-primary hover:underline">
+          <Button variant="brand-text" size="ds-sm" type="button" onClick={() => setSuggesting((v) => !v)} aria-expanded={suggesting} className="ml-2">
             {suggesting ? "Hide suggestions" : "Suggest from other roles"}
-          </button>
+          </Button>
           {suggesting && suggestions.length === 0 && (
             <p className="mt-2 text-xs text-neutral-subtle">No Ready or Review candidates anywhere else in this event right now.</p>
           )}
@@ -148,9 +149,9 @@ function RoleSection({ all, g, r, onPlace, onPass, onOverride, onPlaceAs, onAcce
               ))}
               {suggestions.length > suggestLimit && (
                 <li className="px-5 py-2">
-                  <button type="button" onClick={() => setSuggestLimit(suggestions.length)} className="text-xs font-medium text-primary hover:underline">
+                  <Button variant="brand-text" size="ds-sm" type="button" onClick={() => setSuggestLimit(suggestions.length)}>
                     Show {suggestions.length - suggestLimit} more
-                  </button>
+                  </Button>
                 </li>
               )}
             </ul>
@@ -207,19 +208,19 @@ export function CandidateRow({ all, c, zone, targetZone, home, canPlace, suggest
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
           <TierChip c={c} role={home.role} zoneLabel={`${zone.zone} · ${zone.area}`} onClick={c.score != null ? () => setDetailsOpen(true) : undefined} />
           {canPass(c) && !passing && !placing && anyRoom && (
-            <button type="button" onClick={() => setPlacing(true)} className="rounded-lg border border-primary px-3 py-1 text-sm font-medium text-primary transition-colors hover:bg-primary-subtle">
+            <Button variant="brand-outline" size="ds-sm" type="button" onClick={() => setPlacing(true)}>
               Accept
-            </button>
+            </Button>
           )}
           {onPass && canPass(c) && !passing && !placing && (
-            <button type="button" onClick={() => setPassing(true)} className="rounded-lg border border-border px-3 py-1 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
+            <Button variant="neutral" size="ds-sm" type="button" onClick={() => setPassing(true)}>
               Reject
-            </button>
+            </Button>
           )}
           {onOverride && excluded && !overriding && (
-            <button type="button" onClick={() => setOverriding(true)} className="rounded-lg border border-border bg-background px-3 py-1 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
+            <Button variant="neutral" size="ds-sm" type="button" onClick={() => setOverriding(true)}>
               Override
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -249,10 +250,9 @@ function AcceptAllReady({ g, onPlace }: { g: ZoneGroup; onPlace: (ids: string[])
   return (
     <div className="relative">
       {ids.length > 0 && (
-        <button type="button" onClick={() => { setBurst(ids.length); onPlace(ids); window.setTimeout(() => setBurst(null), 2200); }}
-          className="ai-accept-btn inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover">
+        <Button variant="brand" size="ds-sm" type="button" onClick={() => { setBurst(ids.length); onPlace(ids); window.setTimeout(() => setBurst(null), 2200); }} className="ai-accept-btn">
           <ScoringSpark className="h-3.5 w-3.5" /> Accept All Ready ({ids.length})
-        </button>
+        </Button>
       )}
       {burst != null && <AcceptCelebration count={burst} />}
     </div>

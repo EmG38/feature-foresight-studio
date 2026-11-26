@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -71,9 +72,9 @@ export function RolesStep({
               </button>
             );
           })}
-          <button type="button" onClick={addRole} className="flex items-center justify-center gap-1.5 rounded-lg border border-primary-soft bg-card py-2 text-xs font-medium text-primary hover:border-primary">
+          <Button variant="brand-outline" size="ds-md" type="button" onClick={addRole}>
             <Plus className="h-3.5 w-3.5" /> Add Role
-          </button>
+          </Button>
         </aside>
 
         <div className="flex flex-col gap-4">
@@ -108,13 +109,12 @@ export function RolesStep({
                         Shift {i + 1}
                       </button>
                     ))}
-                    <button
+                    <Button variant="brand-text" size="ds-sm"
                       type="button"
                       onClick={() => { update(role.id, { shifts: [...role.shifts, newShift()] }); setShiftIdx(role.shifts.length); }}
-                      className="rounded-pill border border-dashed border-border px-4 py-1.5 text-xs text-neutral-muted hover:border-primary hover:text-primary"
                     >
                       + Add Shift
-                    </button>
+                    </Button>
                   </div>
 
                   {shift && (
@@ -164,9 +164,9 @@ export function RolesStep({
             </div>
           )}
 
-          <button type="button" onClick={addRole} className="flex w-full items-center justify-center gap-1.5 rounded-card border border-border bg-card py-4 text-xs font-medium text-primary hover:border-primary-soft">
+          <Button variant="brand-outline" size="ds-lg" type="button" onClick={addRole} className="w-full">
             + Add Another Role
-          </button>
+          </Button>
         </div>
       </div>
 

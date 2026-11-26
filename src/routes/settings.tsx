@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { ChevronRight, Check } from "lucide-react";
@@ -69,19 +70,18 @@ function SettingsPage() {
         </div>
 
         <div className="mt-6 flex items-center justify-between">
-          <button type="button" onClick={() => { setW(DEFAULT_WEIGHTS); setJustSaved(false); }} className="text-sm font-medium text-primary hover:text-primary-hover hover:underline">
+          <Button variant="brand-text" size="ds-md" type="button" onClick={() => { setW(DEFAULT_WEIGHTS); setJustSaved(false); }}>
             Reset to defaults
-          </button>
+          </Button>
           <div className="flex items-center gap-3">
             {justSaved && <span className="inline-flex items-center gap-1 text-sm text-success-hover"><Check className="h-4 w-4" />Saved</span>}
-            <button
+            <Button variant="brand" size="ds-md"
               type="button"
               disabled={!dirty}
               onClick={() => { setSaved(w); setJustSaved(true); }}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-50"
             >
               Save Weights
-            </button>
+            </Button>
           </div>
         </div>
         <p className="mt-3 text-xs text-neutral-muted">Changes apply to new requests only — already-scored candidates in Crew Match keep their original score.</p>

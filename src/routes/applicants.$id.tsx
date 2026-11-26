@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowDown, ChevronRight, Copy, CreditCard, Download, FileText, Plus, Star, Stethoscope } from "lucide-react";
@@ -70,10 +71,10 @@ function ProfilePage() {
             </div>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-3">
-            <button type="button" aria-label="Download profile" className="rounded-lg bg-background p-2.5 text-foreground hover:bg-muted"><Download className="h-4 w-4" /></button>
-            {!editing && <button type="button" onClick={() => setEditing(true)} className="rounded-lg bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-muted">Edit Profile</button>}
-            <button type="button" className="rounded-lg bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-muted">Pending Requests</button>
-            <button type="button" className="rounded-lg bg-destructive px-3 py-2 text-xs font-medium text-destructive-foreground hover:opacity-90">Block Applicant</button>
+            <Button variant="neutral" size="icon" type="button" aria-label="Download profile"><Download className="h-4 w-4" /></Button>
+            {!editing && <Button variant="neutral" size="ds-md" type="button" onClick={() => setEditing(true)}>Edit Profile</Button>}
+            <Button variant="neutral" size="ds-md" type="button">Pending Requests</Button>
+            <Button variant="danger" size="ds-md" type="button">Block Applicant</Button>
           </div>
         </div>
 
@@ -145,8 +146,8 @@ function ProfilePage() {
       </div>
       {editing && (
         <div className="fixed bottom-0 left-0 right-0 z-20 flex justify-between border-t border-border bg-background px-6 py-4 md:left-60">
-          <button type="button" onClick={() => setEditing(false)} className="rounded-lg border border-foreground px-6 py-2.5 text-sm font-medium hover:bg-muted">Cancel</button>
-          <button type="button" onClick={() => setEditing(false)} className="rounded-lg bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary-hover">Save Changes</button>
+          <Button variant="neutral-ghost" size="ds-lg" type="button" onClick={() => setEditing(false)}>Cancel</Button>
+          <Button variant="brand" size="ds-lg" type="button" onClick={() => setEditing(false)}>Save Changes</Button>
         </div>
       )}
     </AdminShell>
@@ -200,7 +201,7 @@ function Doc({ name, meta, action, muted }: { name: string; meta: string; action
     <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/30 p-3">
       <IconTile muted={muted}><FileText className="h-4 w-4" /></IconTile>
       <div className="flex-1"><p className={cn("text-sm", muted ? "text-neutral-muted" : "font-medium")}>{name}</p><p className="text-xs text-neutral-subtle">{meta}</p></div>
-      {action && <button type="button" className="rounded-md bg-muted p-1.5 hover:bg-primary-subtle">{action}</button>}
+      {action && <Button variant="neutral-ghost" size="icon-sm" type="button">{action}</Button>}
     </div>
   );
 }

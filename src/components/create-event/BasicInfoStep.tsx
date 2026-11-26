@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { ChevronDown, MapPin, Plus, Trash2, Upload } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -44,9 +45,9 @@ export function BasicInfoStep({ info, onChange, onNext }: { info: BasicInfo; onC
             <div className="grid gap-4 sm:grid-cols-[110px_1fr_1fr]">
               <div className="sm:row-span-2">
                 <p className="text-xs">Event Image <span className="text-destructive">*</span></p>
-                <button type="button" className="mt-1.5 flex h-[104px] w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border bg-muted text-neutral-subtle hover:border-primary hover:text-primary">
+                <Button variant="neutral" size="ds-lg" type="button" className="mt-1.5 h-[104px] w-full flex-col">
                   <Upload className="h-4 w-4" /><span className="text-[10px]">Upload Image</span>
-                </button>
+                </Button>
               </div>
               <Field label="Event Name" required><Input value={info.eventName} onChange={(e) => set("eventName", e.target.value)} placeholder="Event Name" /></Field>
               <Field label="Event Type" required><Select value={info.eventType} onChange={(v) => set("eventType", v)} options={["Entertainment", "Sports", "Conference", "Exhibition"]} placeholder="Select type" /></Field>
@@ -110,21 +111,21 @@ export function BasicInfoStep({ info, onChange, onNext }: { info: BasicInfo; onC
             <div className="mt-5">
               <div className="flex items-center justify-between">
                 <p className="text-xs">Event Project Managers <span className="text-destructive">*</span></p>
-                <button type="button" onClick={addManager} className="text-xs font-medium text-primary hover:underline">+ Add PM</button>
+                <Button variant="brand-text" size="ds-sm" type="button" onClick={addManager}>+ Add PM</Button>
               </div>
               <div className="mt-2 grid gap-3 sm:grid-cols-3">
                 {info.managers.map((m) => (
                   <div key={m.id} className="relative rounded-lg border border-border bg-muted p-3">
-                    <button type="button" aria-label="Remove manager" onClick={() => set("managers", info.managers.filter((x) => x.id !== m.id))} className="absolute right-2 top-2 text-neutral-subtle hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+                    <Button variant="neutral-ghost" size="icon-sm" type="button" aria-label="Remove manager" onClick={() => set("managers", info.managers.filter((x) => x.id !== m.id))} className="absolute right-2 top-2"><Trash2 className="h-3.5 w-3.5" /></Button>
                     <p className="text-[11px] text-neutral-muted">Name of Project Manager</p>
                     <input value={m.name} onChange={(e) => updateManager(m.id, { name: e.target.value })} placeholder="Name" className="w-full border-none bg-transparent p-0 text-sm font-medium outline-none" />
                     <p className="mt-2 text-[11px] text-neutral-muted">Phone / Role</p>
                     <input value={m.role} onChange={(e) => updateManager(m.id, { role: e.target.value })} placeholder="Role" className="w-full border-none bg-transparent p-0 text-xs outline-none" />
                   </div>
                 ))}
-                <button type="button" onClick={addManager} className="flex min-h-[92px] flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-xs text-neutral-subtle hover:border-primary hover:text-primary">
+                <Button variant="neutral" size="ds-lg" type="button" onClick={addManager} className="min-h-[92px] flex-col">
                   <Plus className="h-4 w-4" /> Assign Manager
-                </button>
+                </Button>
               </div>
             </div>
             <Field label="Client Name" required className="mt-5">

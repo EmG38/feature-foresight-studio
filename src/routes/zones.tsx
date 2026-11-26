@@ -49,7 +49,7 @@ function ZonesPage() {
       <section className="px-4 py-6 sm:px-8">
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-2xl font-semibold">Zones</h1>
-          <Button onClick={() => setAdding(true)}><Plus />Add Zone</Button>
+          <Button variant="brand" size="ds-md" onClick={() => setAdding(true)}><Plus />Add Zone</Button>
         </div>
         <Accordion type="single" collapsible value={expanded} onValueChange={setExpanded} className="mt-6 overflow-hidden rounded-lg border border-border">
           {zones.map((zone, i) => {
@@ -116,8 +116,8 @@ function ZonesPage() {
                       </ul>
                       <div className="mt-4 flex flex-wrap gap-2"><span className="rounded-pill border border-border px-3 py-1 text-xs text-neutral-muted">Male · {summary.male}</span><span className="rounded-pill border border-border px-3 py-1 text-xs text-neutral-muted">Female · {summary.female}</span></div>
                       <div className="mt-5 flex flex-wrap gap-2">
-                        <Button variant="outline" onClick={() => setApplicantZone(zone)}>View Applicants List</Button>
-                        <Button asChild><Link to="/" search={{ zone: zone.id }}>View Queue</Link></Button>
+                        <Button variant="neutral" size="ds-md" onClick={() => setApplicantZone(zone)}>View Applicants List</Button>
+                        <Button variant="brand" size="ds-md" asChild><Link to="/" search={{ zone: zone.id }}>View Queue</Link></Button>
                       </div>
                     </div>
                   </div>
@@ -147,7 +147,7 @@ function ZonesPage() {
             setExpanded(id); setZoneType(""); setAdding(false);
           }}>
             <label className="grid gap-2 text-sm">Zone type<input required value={zoneType} onChange={(event) => setZoneType(event.target.value)} className="rounded-lg border border-border bg-background px-3 py-2" /></label>
-            <Button type="submit" disabled={!zoneType.trim()}>Add Zone</Button>
+            <Button variant="brand" size="ds-md" type="submit" disabled={!zoneType.trim()}>Add Zone</Button>
           </form>
         </DialogContent>
       </Dialog>

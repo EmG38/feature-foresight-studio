@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { ChevronDown, ImageUp, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -27,7 +28,7 @@ export function ZonesStep({
 
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-medium">Zone Management</h3>
-        <button type="button" onClick={addZone} className="text-xs text-primary hover:underline">+ Add New Zone</button>
+        <Button variant="brand-text" size="ds-sm" type="button" onClick={addZone}>+ Add New Zone</Button>
       </div>
       <div className="mt-3 flex flex-col gap-3">
         {zones.map((zone, i) => (
@@ -36,9 +37,9 @@ export function ZonesStep({
             onRemove={() => onZonesChange(zones.filter((z) => z.id !== zone.id))}
           />
         ))}
-        <button type="button" onClick={addZone} className="w-full rounded-card border border-border bg-card py-4 text-xs text-primary hover:border-primary-soft">
+        <Button variant="brand-outline" size="ds-lg" type="button" onClick={addZone} className="w-full">
           + Add Another Zone
-        </button>
+        </Button>
       </div>
 
       <h3 className="mt-8 text-xs font-medium">Zone Map</h3>
@@ -51,7 +52,7 @@ export function ZonesStep({
 
       <div className="mt-8 flex items-center justify-between">
         <h3 className="text-xs font-medium">Logistical Requirements</h3>
-        <button type="button" onClick={addReq} className="text-xs text-primary hover:underline">+ Add Item</button>
+        <Button variant="brand-text" size="ds-sm" type="button" onClick={addReq}>+ Add Item</Button>
       </div>
       <div className="mt-3 overflow-x-auto rounded-card border border-border bg-card">
         <table className="w-full min-w-[560px] border-collapse text-sm">
@@ -70,13 +71,13 @@ export function ZonesStep({
                 <td className="px-4 py-3"><Input value={r.quantity} placeholder="0" onChange={(e) => updateReq(r.id, { quantity: e.target.value })} className="h-8 w-20 text-xs" /></td>
                 <td className="px-4 py-3"><Input value={r.explanation} placeholder="Notes" onChange={(e) => updateReq(r.id, { explanation: e.target.value })} className="h-8 text-xs" /></td>
                 <td className="px-4 py-3 text-right">
-                  <button type="button" aria-label="Remove requirement" onClick={() => onRequirementsChange(requirements.filter((x) => x.id !== r.id))} className="text-neutral-subtle hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+                  <Button variant="neutral-ghost" size="icon-sm" type="button" aria-label="Remove requirement" onClick={() => onRequirementsChange(requirements.filter((x) => x.id !== r.id))}><Trash2 className="h-4 w-4" /></Button>
                 </td>
               </tr>
             ))}
             <tr className="border-t border-border">
               <td colSpan={4} className="py-3 text-center">
-                <button type="button" onClick={addReq} className="text-xs text-primary hover:underline">+ Add New Requirements</button>
+                <Button variant="brand-text" size="ds-sm" type="button" onClick={addReq}>+ Add New Requirements</Button>
               </td>
             </tr>
           </tbody>
@@ -155,16 +156,16 @@ function ZoneRoles({ roles, onChange }: { roles: ZoneRoleNeed[]; onChange: (role
                   <td className="px-3 py-2"><Input aria-label={`${r.role} female`} type="number" min={0} value={r.female || ""} placeholder="0" onChange={(e) => setAt(i, setZoneRoleCount(r, "female", Number(e.target.value)))} className="h-8 w-20 text-xs" /></td>
                   <td className="px-3 py-2 font-medium">{r.male + r.female}</td>
                   <td className="px-3 py-2 text-right">
-                    <button type="button" aria-label={`Remove ${r.role}`} onClick={() => onChange(roles.filter((_, j) => j !== i))} className="text-neutral-subtle hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+                    <Button variant="neutral-ghost" size="icon-sm" type="button" aria-label={`Remove ${r.role}`} onClick={() => onChange(roles.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></Button>
                   </td>
                 </tr>
               );
             })}
             <tr className="border-t border-border">
               <td colSpan={5} className="py-2.5 text-center">
-                <button type="button" onClick={addRow} disabled={!free.length} className="text-xs text-primary hover:underline disabled:text-neutral-subtle disabled:no-underline">
+                <Button variant="brand-text" size="ds-sm" type="button" onClick={addRow} disabled={!free.length}>
                   {free.length ? "+ Add Role" : "All roles added"}
-                </button>
+                </Button>
               </td>
             </tr>
           </tbody>

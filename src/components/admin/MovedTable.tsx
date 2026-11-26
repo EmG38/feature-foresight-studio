@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Search, SlidersHorizontal, Pencil, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -38,7 +39,6 @@ export function MovedTable({ entries, kind, empty, onRemove, onOverride, groups 
   const [bulkRemoving, setBulkRemoving] = useState(false);
   const sel = [...selected].filter((id) => entries.some((e) => e.candidate.id === id));
   const setTagFor = (ids: string[], v: string | null) => setTags((t) => { const n = { ...t }; ids.forEach((id) => (n[id] = v)); return n; });
-  const bulkBtn = "rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted";
 
   return (
     <div className="flex flex-col gap-4">
@@ -55,34 +55,34 @@ export function MovedTable({ entries, kind, empty, onRemove, onOverride, groups 
         </label>
         <div className="flex items-center gap-2">
           {isPlaced && (
-            <button type="button" className="inline-flex items-center gap-2 rounded-lg border border-primary px-4 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary-subtle">
+            <Button variant="brand-outline" size="ds-md" type="button">
               <Download className="h-4 w-4" />
               Export All
-            </button>
+            </Button>
           )}
-          <button type="button" className={cn("inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors", isPlaced ? "border-primary text-primary hover:bg-primary-subtle" : "border-border text-neutral-muted hover:bg-muted hover:text-foreground")}>
+          <Button variant={isPlaced ? "brand-outline" : "neutral"} size="ds-md" type="button">
             <SlidersHorizontal className="h-4 w-4" />
             Filter
-          </button>
+          </Button>
         </div>
       </div>
       {isPlaced && sel.length > 0 && (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className={bulkBtn} onClick={() => setBulkRemoving(true)}>Unassign</button>
-              <button type="button" className={bulkBtn}>Allocate</button>
-              <button type="button" className={bulkBtn}>Export</button>
-              <button type="button" className={bulkBtn}>Edit Role</button>
-              <button type="button" className={cn(bulkBtn, "text-destructive")} onClick={() => setBulkRemoving(true)}>Remove</button>
+              <Button variant="neutral" size="ds-sm" type="button" onClick={() => setBulkRemoving(true)}>Unassign</Button>
+              <Button variant="neutral" size="ds-sm" type="button">Allocate</Button>
+              <Button variant="neutral" size="ds-sm" type="button">Export</Button>
+              <Button variant="neutral" size="ds-sm" type="button">Edit Role</Button>
+              <Button variant="danger-outline" size="ds-sm" type="button" onClick={() => setBulkRemoving(true)}>Remove</Button>
               <div className="relative">
-                <button type="button" aria-label="Tag actions" className={bulkBtn} onClick={() => setTagMenu((v) => !v)}>
+                <Button variant="neutral-ghost" size="icon-sm" type="button" aria-label="Tag actions" onClick={() => setTagMenu((v) => !v)}>
                   <Pencil className="h-3.5 w-3.5" />
-                </button>
+                </Button>
                 {tagMenu && (
                   <div className="absolute left-0 top-full z-20 mt-1 w-40 rounded-lg border border-border bg-popover p-1 text-sm shadow-md">
-                    <button type="button" className="block w-full rounded-md px-3 py-2 text-left hover:bg-muted" onClick={() => { setTagMenu(false); setTagDraft(""); }}>Add/Edit tag</button>
-                    <button type="button" className="block w-full rounded-md px-3 py-2 text-left text-destructive hover:bg-muted" onClick={() => { setTagMenu(false); setTagFor(sel, null); }}>Delete tag</button>
+                    <Button variant="neutral-ghost" size="ds-sm" type="button" onClick={() => { setTagMenu(false); setTagDraft(""); }} className="w-full justify-start">Add/Edit tag</Button>
+                    <Button variant="danger" size="ds-sm" type="button" onClick={() => { setTagMenu(false); setTagFor(sel, null); }} className="w-full justify-start">Delete tag</Button>
                   </div>
                 )}
               </div>
@@ -92,8 +92,8 @@ export function MovedTable({ entries, kind, empty, onRemove, onOverride, groups 
           {tagDraft !== null && (
             <form className="flex flex-wrap items-center gap-2" onSubmit={(ev) => { ev.preventDefault(); if (tagDraft.trim()) setTagFor(sel, tagDraft.trim()); setTagDraft(null); }}>
               <input autoFocus value={tagDraft} onChange={(ev) => setTagDraft(ev.target.value)} placeholder="Tag name, e.g. Public gate" className="rounded-lg border border-border bg-background px-3 py-1.5 text-sm outline-none focus:border-primary" />
-              <button type="submit" className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary-hover">Save tag</button>
-              <button type="button" className={bulkBtn} onClick={() => setTagDraft(null)}>Cancel</button>
+              <Button variant="brand" size="ds-sm" type="submit">Save tag</Button>
+              <Button variant="neutral-ghost" size="ds-sm" type="button" onClick={() => setTagDraft(null)}>Cancel</Button>
             </form>
           )}
           {bulkRemoving && onRemove && (
@@ -173,13 +173,12 @@ function MovedRow({ cols: COLS, tag, onEditTag, e, kind, onRemove, onOverride, g
                 <span className={checkedIn ? "text-success-hover" : "text-neutral-muted"}>{checkedIn ? "Checked-in" : "Not Checked-in"}</span>
               </span>
               {onRemove && !removing && (
-                <button
+                <Button variant="neutral" size="ds-sm"
                   type="button"
                   onClick={() => setRemoving(true)}
-                  className="rounded-lg border border-border px-3 py-1 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground"
                 >
                   Remove
-                </button>
+                </Button>
               )}
             </div>
           ) : (
@@ -191,19 +190,19 @@ function MovedRow({ cols: COLS, tag, onEditTag, e, kind, onRemove, onOverride, g
                 </span>
               )}
               {onOverride && home && !overriding && (
-                <button type="button" onClick={() => setOverriding(true)} className="mt-1 rounded-lg border border-border px-3 py-1 text-sm font-medium text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
+                <Button variant="neutral" size="ds-sm" type="button" onClick={() => setOverriding(true)} className="mt-1">
                   Override
-                </button>
+                </Button>
               )}
             </div>
           )}
         </td>
         {kind === "placed" && (
           <td className="px-4 py-3">
-            <button type="button" onClick={onEditTag} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-pill border border-foreground px-3 py-1 text-xs font-medium hover:bg-muted">
+            <Button variant="neutral" size="ds-sm" type="button" onClick={onEditTag}>
               {tag ?? "Add tag"}
               <Pencil className="h-3 w-3" />
-            </button>
+            </Button>
           </td>
         )}
       </tr>

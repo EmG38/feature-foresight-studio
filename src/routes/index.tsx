@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
@@ -88,7 +89,7 @@ function CrewMatchPage() {
         </div>
         <p className="mt-1.5 text-sm text-neutral-muted">
           Every request below was scored automatically the moment it came in — you make the final call.{" "}
-          <button type="button" onClick={() => setRulesOpen(true)} className="font-medium text-primary hover:underline">How scoring works</button>
+          <Button variant="brand-text" size="ds-sm" type="button" onClick={() => setRulesOpen(true)}>How scoring works</Button>
         </p>
         <div role="tablist" className="mt-5 inline-flex gap-1 rounded-pill border border-border p-1">
           {TABS.map((t) => (
@@ -109,15 +110,14 @@ function CrewMatchPage() {
         {tab === "Queue" && <ApplicantSearch groups={groups} onPass={pass} onOverride={override} onPlaceAs={placeAs} />}
         {tab === "Queue" && zone && (
           <div className="mt-4">
-            <button
+            <Button variant="brand-outline" size="ds-sm"
               type="button"
               onClick={() => navigate({ search: { zone: undefined } })}
-              className="inline-flex items-center gap-1.5 rounded-pill border border-primary-soft bg-primary-subtle px-3 py-1 text-xs font-medium text-primary-hover hover:border-primary"
             >
               Showing {filterGroup ? `${filterGroup.zone} · ${filterGroup.area}` : filterZone ? `${filterZone.name} · ${filterZone.type}` : "selected zone"}
               <span className="text-neutral-muted">· Clear filter</span>
               <X className="h-3.5 w-3.5" />
-            </button>
+            </Button>
           </div>
         )}
         <div className="mt-6">

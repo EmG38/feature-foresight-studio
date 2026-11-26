@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { Copy, FileText, Trash2, TriangleAlert, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -63,7 +64,7 @@ export function PublishStep({
                   <dd className="flex items-center gap-1.5 font-medium">
                     {d.value}
                     {d.copy && (
-                      <button type="button" aria-label={`Copy ${d.label}`} onClick={() => navigator.clipboard?.writeText(d.value)} className="text-primary hover:text-primary-hover"><Copy className="h-3.5 w-3.5" /></button>
+                      <Button variant="neutral-ghost" size="icon-sm" type="button" aria-label={`Copy ${d.label}`} onClick={() => navigator.clipboard?.writeText(d.value)}><Copy className="h-3.5 w-3.5" /></Button>
                     )}
                   </dd>
                 </div>
@@ -97,7 +98,7 @@ export function PublishStep({
                 <FileText className="h-4 w-4 text-primary" />
                 <span className="flex-1 truncate">{fileName}</span>
                 <span className="font-semibold text-success">100%</span>
-                <button type="button" aria-label="Remove file" onClick={() => setFileName(undefined)} className="text-neutral-subtle hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+                <Button variant="neutral-ghost" size="icon-sm" type="button" aria-label="Remove file" onClick={() => setFileName(undefined)}><Trash2 className="h-3.5 w-3.5" /></Button>
               </div>
               <div className="mt-2 h-1 overflow-hidden rounded-pill bg-neutral-border"><div className="h-full w-full rounded-pill bg-success" /></div>
             </div>

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import type { ReactNode } from "react";
 import { Bell, ChevronDown, Globe, Building2, CalendarDays, LayoutDashboard, Settings, User, UserPlus, Users, DollarSign } from "lucide-react";
 import { Link } from "@tanstack/react-router";
@@ -53,12 +54,12 @@ export function AdminShell({ active, children, topLeft, className }: { active: s
       <main className={"min-w-0 flex-1 " + (className ?? "")}>
         <div className="flex h-14 items-center justify-end gap-2 border-b border-border bg-background px-8">
           {topLeft && <div className="mr-auto min-w-0">{topLeft}</div>}
-          <button type="button" aria-label="Notifications" className="rounded-pill p-2 text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
+          <Button variant="neutral-ghost" size="icon" type="button" aria-label="Notifications">
             <Bell className="h-5 w-5" />
-          </button>
-          <button type="button" aria-label="Language" className="rounded-pill p-2 text-neutral-muted transition-colors hover:bg-muted hover:text-foreground">
+          </Button>
+          <Button variant="neutral-ghost" size="icon" type="button" aria-label="Language">
             <Globe className="h-5 w-5" />
-          </button>
+          </Button>
           <div className="ml-2 flex h-8 w-8 items-center justify-center rounded-pill bg-primary text-xs font-semibold text-primary-foreground" aria-label="Signed in as SA">
             SA
           </div>

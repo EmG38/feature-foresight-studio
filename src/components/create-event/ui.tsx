@@ -50,9 +50,9 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
 
 export function RemoveButton({ children, onClick }: { children: ReactNode; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} className="inline-flex items-center gap-1.5 rounded-lg border border-destructive/40 px-2.5 py-1 text-xs font-medium text-destructive transition-colors hover:bg-destructive/5">
+    <Button variant="danger-outline" size="ds-sm" type="button" onClick={onClick}>
       <Trash2 className="h-3.5 w-3.5" /> {children}
-    </button>
+    </Button>
   );
 }
 
@@ -61,13 +61,13 @@ export function StepFooter({ onBack, nextLabel, onNext, nextDisabled }: { onBack
   return (
     <div className="sticky bottom-0 z-10 -mx-4 mt-10 flex items-center justify-between gap-3 border-t border-border bg-background px-4 py-4 sm:-mx-8 sm:px-8">
       {onBack ? (
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-2 text-sm text-neutral-muted hover:text-foreground">
+        <Button variant="neutral-ghost" size="ds-lg" type="button" onClick={onBack}>
           <ArrowLeft className="h-4 w-4" /> Back
-        </button>
+        </Button>
       ) : <span />}
       <div className="flex gap-2">
-        <Button variant="outline">Save As Draft</Button>
-        <Button onClick={onNext} disabled={nextDisabled}>{nextLabel}</Button>
+        <Button variant="neutral" size="ds-lg">Save As Draft</Button>
+        <Button variant="brand" size="ds-lg" onClick={onNext} disabled={nextDisabled}>{nextLabel}</Button>
       </div>
     </div>
   );

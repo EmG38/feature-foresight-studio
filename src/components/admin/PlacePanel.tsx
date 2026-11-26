@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { canPlaceInto, type Candidate, type RoleGroup, type ZoneGroup } from "@/lib/crew-match/data";
 
@@ -35,10 +36,10 @@ export function PlacePanel({ all, c, zone, targetZone, home, initialTarget, onCo
       <span>Accept {c.name.split(" ")[0]} as</span>
       <RoleSelect options={opts} own={zone} home={home} value={target} onChange={setTarget} label={`Role for ${c.name}`} />
       <div className="ml-auto flex items-center gap-2">
-        <button type="button" onClick={() => onConfirm(target)} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
+        <Button variant="brand" size="ds-sm" type="button" onClick={() => onConfirm(target)}>
           {`Accept as ${t ? optionLabel(t, zone) : home.role}`}
-        </button>
-        <button type="button" onClick={onCancel} className="px-2 text-sm text-neutral-muted hover:text-foreground">Cancel</button>
+        </Button>
+        <Button variant="neutral-ghost" size="ds-sm" type="button" onClick={onCancel}>Cancel</Button>
       </div>
     </div>
   );

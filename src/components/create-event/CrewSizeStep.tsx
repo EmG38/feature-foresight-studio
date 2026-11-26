@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { ChevronRight, Headphones } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CREW_SIZE_TIERS, type CrewSizeTierId } from "@/lib/create-event/types";
@@ -24,14 +25,14 @@ export function CrewSizeStep({
         ))}
       </div>
 
-      <button type="button" className="mt-4 flex w-full items-center gap-3 rounded-card border border-border bg-card p-4 text-left hover:border-primary-soft">
+      <Button variant="neutral" size="ds-lg" type="button" className="mt-4 w-full justify-start whitespace-normal text-left">
         <Headphones className="h-4 w-4 shrink-0 text-primary" />
         <div className="flex-1">
           <p className="text-sm font-semibold">Custom Plan</p>
           <p className="mt-0.5 text-xs">Need more than 300 applicants? Talk to our sales team for a tailored crew size and rate.</p>
         </div>
         <ChevronRight className="h-4 w-4 text-neutral-subtle" />
-      </button>
+      </Button>
 
       {!tierId && (
         <div className="mt-4 rounded-card border border-primary-soft bg-card p-4">

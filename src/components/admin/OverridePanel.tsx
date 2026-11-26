@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { Candidate, RoleGroup, ZoneGroup } from "@/lib/crew-match/data";
@@ -29,10 +30,10 @@ export function OverridePanel({ groups, c, zone, home, onConfirm, onCancel, clas
           {opts.map((o) => <option key={o.r.id} value={o.r.id}>{o.label}{o.r.role === home.role ? " (applied role)" : ""}</option>)}
         </select>
         <div className="ml-auto flex items-center gap-2">
-          <button type="button" onClick={() => onConfirm(target)} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary-hover">
+          <Button variant="brand" size="ds-sm" type="button" onClick={() => onConfirm(target)}>
             {target === home.id ? "Confirm override" : `Confirm as ${t?.label}`}
-          </button>
-          <button type="button" onClick={onCancel} className="px-2 text-sm text-neutral-muted hover:text-foreground">Cancel</button>
+          </Button>
+          <Button variant="neutral-ghost" size="ds-sm" type="button" onClick={onCancel}>Cancel</Button>
         </div>
       </div>
     </div>
