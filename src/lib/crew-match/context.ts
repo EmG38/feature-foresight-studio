@@ -1,16 +1,22 @@
 import { createContext, useContext } from "react";
-import type { MovedEntry, ZoneGroup } from "./data";
+import type { JoinedEntry, MovedEntry, PendingRoleGroup, Role, ZoneGroup } from "./data";
 
 export interface CrewMatchState {
   groups: ZoneGroup[];
+  pending: PendingRoleGroup[];
+  joined: JoinedEntry[];
   placed: MovedEntry[];
   rejected: MovedEntry[];
   removed: MovedEntry[];
-  place: (ids: string[]) => void;
-  pass: (id: string, reason: string) => void;
+  /** Suggest by role: accept these Pending ids into the role, no zone yet. */
+  acceptByRole: (ids: string[]) => void;
+  /** Suggest by role + Split into zones in one step (the opt-in combined path). */
+  acceptAndSplit: (role: Role, ids: string[]) => void;
+  reject: (id: string, reason: string) => void;
   remove: (id: string, reason: string) => void;
-  placeAs: (picks: { id: string; roleId: string }[]) => void;
-  override: (id: string, roleId: string) => void;
+  override: (id: string, targetRole: Role) => void;
+  /** Split into zones: place everyone currently Joined with no zone (optionally scoped to one role). */
+  splitIntoZones: (role?: Role) => void;
 }
 
 // Keep context identity outside the refreshable provider component module.

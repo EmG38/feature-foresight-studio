@@ -1,26 +1,36 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { CandidateRow, MiniAcceptCelebration } from "@/components/admin/QueueTab";
-import { canPlaceInto, type ZoneGroup } from "@/lib/crew-match/data";
+import type { PendingRoleGroup, Role } from "@/lib/crew-match/data";
 
 interface Props {
-  groups: ZoneGroup[];
-  onPass: (id: string, reason: string) => void;
-  onOverride: (id: string, roleId: string) => void;
-  onPlaceAs: (picks: { id: string; roleId: string }[]) => void;
+  pending: PendingRoleGroup[];
+  onAcceptByRole: (ids: string[]) => void;
+  onReject: (id: string, reason: string) => void;
+  onOverride: (id: string, targetRole: Role) => void;
 }
 
-/** Find any queued applicant by name or ID and act on them directly (place anywhere, reject, override). */
-export function ApplicantSearch({ groups, onPass, onOverride, onPlaceAs }: Props) {
+/** Find any Pending applicant by name or ID and act on them directly (accept, reject, override). */
+export function ApplicantSearch({ pending, onAcceptByRole, onReject, onOverride }: Props) {
   const [q, setQ] = useState("");
   // Lives here, not on the row: the accepted row leaves the results on placement.
   const [acceptedName, setAcceptedName] = useState<string | null>(null);
-  const celebrate = (name: string) => { setAcceptedName(name); window.setTimeout(() => setAcceptedName(null), 1700); };
+  const celebrate = (name: string) => {
+    setAcceptedName(name);
+    window.setTimeout(() => setAcceptedName(null), 1700);
+  };
   const term = q.trim().toLowerCase().replace(/^#/, "");
   const hits = term
-    ? groups.flatMap((z) => z.roles.flatMap((r) => r.candidates
-        .filter((c) => c.name.toLowerCase().includes(term) || c.staffId.toLowerCase().replace(/^#/, "").includes(term) || c.id.toLowerCase() === term)
-        .map((c) => ({ c, z, r }))))
+    ? pending.flatMap((pg) =>
+        pg.candidates
+          .filter(
+            (c) =>
+              c.name.toLowerCase().includes(term) ||
+              c.staffId.toLowerCase().replace(/^#/, "").includes(term) ||
+              c.id.toLowerCase() === term,
+          )
+          .map((c) => ({ c, role: pg.role })),
+      )
     : [];
   return (
     <div className="mt-4">
@@ -37,15 +47,23 @@ export function ApplicantSearch({ groups, onPass, onOverride, onPlaceAs }: Props
       {term && (
         <div className="mt-3 overflow-hidden rounded-card border border-border border-l-4 border-l-primary bg-card">
           {hits.length === 0 ? (
-            <p className="px-5 py-3 text-sm text-neutral-subtle">No applicant in the queue matches “{q.trim()}”.</p>
+            <p className="px-5 py-3 text-sm text-neutral-subtle">
+              No applicant in Pending matches “{q.trim()}”.
+            </p>
           ) : (
             <ul className="divide-y divide-border">
-              {hits.map(({ c, z, r }) => (
-                <CandidateRow key={c.id} all={groups} c={c} zone={z} home={r} canPlace={canPlaceInto(r)}
-                  onPlaceAs={(roleId) => onPlaceAs([{ id: c.id, roleId }])}
-                  onPass={(reason) => onPass(c.id, reason)}
-                  onOverride={(roleId) => onOverride(c.id, roleId)}
-                  onAccepted={celebrate} />
+              {hits.map(({ c, role }) => (
+                <CandidateRow
+                  key={c.id}
+                  c={c}
+                  role={role}
+                  onAccept={() => {
+                    celebrate(c.name.split(" ")[0] ?? c.name);
+                    onAcceptByRole([c.id]);
+                  }}
+                  onReject={(reason) => onReject(c.id, reason)}
+                  onOverride={(targetRole) => onOverride(c.id, targetRole)}
+                />
               ))}
             </ul>
           )}

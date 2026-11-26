@@ -1,4 +1,13 @@
-import { coverage, isActionable, isZoneFull, zoneCandidates, zoneFilled, zoneOpen, zoneQuota, zoneReadyCount, type MovedEntry, type ZoneGroup } from "./data";
+import {
+  isZoneFull,
+  openSlots,
+  zoneFilled,
+  zoneOpen,
+  zoneQuota,
+  type JoinedEntry,
+  type MovedEntry,
+  type ZoneGroup,
+} from "./data";
 
 export interface ZoneDetails {
   id: string;
@@ -19,13 +28,26 @@ export const ZONES: ZoneDetails[] = [
 // Gender is illustrative profile data for this prototype, not inferred at runtime.
 const FEMALE_IDS = new Set(["c2", "c5", "c7"]);
 
-export function zoneSummary(zone: ZoneDetails, groups: ZoneGroup[], moved: MovedEntry[]) {
+/** How many of the Joined-no-zone pool could fill this zone's open roles right now — what Split into zones would act on. */
+function readyForZone(group: ZoneGroup | undefined, joined: JoinedEntry[]): number {
+  if (!group) return 0;
+  return group.roles.reduce((n, r) => {
+    const open = openSlots(r);
+    if (open <= 0) return n;
+    return n + Math.min(joined.filter((j) => j.role === r.role).length, open);
+  }, 0);
+}
+
+export function zoneSummary(
+  zone: ZoneDetails,
+  groups: ZoneGroup[],
+  moved: MovedEntry[],
+  joined: JoinedEntry[] = [],
+) {
   const group = groups.find((item) => item.id === zone.id);
-  const candidates = [
-    ...(group ? zoneCandidates(group) : []),
-    ...moved.filter((entry) => entry.zone === zone.name).map((entry) => entry.candidate),
-  ];
-  const applicants = [...new Map(candidates.map((candidate) => [candidate.id, candidate])).values()];
+  const applicants = moved
+    .filter((entry) => entry.zone === zone.name)
+    .map((entry) => entry.candidate);
   const female = applicants.filter((candidate) => FEMALE_IDS.has(candidate.id)).length;
   return {
     applicants,
@@ -34,25 +56,31 @@ export function zoneSummary(zone: ZoneDetails, groups: ZoneGroup[], moved: Moved
     openSlots: group ? zoneOpen(group) : 0,
     totalStaff: group ? zoneFilled(group) : 0,
     quota: group ? zoneQuota(group) : 0,
-    readyCount: group ? zoneReadyCount(group) : 0,
-    actionable: group ? isActionable(group) : false,
+    readyCount: readyForZone(group, joined),
+    actionable: readyForZone(group, joined) > 0,
     full: group ? isZoneFull(group) : false,
     roles: group?.roles ?? [],
   };
 }
 
 /**
- * Same ranking as the Queue (zones with a real pending decision first, worst-covered among
- * those first, empty zones last) so this page and Crew Match never disagree on zone order.
+ * Zones Split into zones could act on right now sort first (most waiting-to-split people among
+ * those first); zones with nothing to split sort last regardless of open slots — an empty zone
+ * isn't "actionable", it's just nothing to do yet.
  */
-export function sortZones(zones: ZoneDetails[], groups: ZoneGroup[]): ZoneDetails[] {
+export function sortZones(
+  zones: ZoneDetails[],
+  groups: ZoneGroup[],
+  joined: JoinedEntry[] = [],
+): ZoneDetails[] {
   const group = (zone: ZoneDetails) => groups.find((g) => g.id === zone.id);
   return [...zones].sort((a, b) => {
-    const ga = group(a), gb = group(b);
-    const aActionable = ga ? isActionable(ga) : false, bActionable = gb ? isActionable(gb) : false;
-    if (aActionable !== bActionable) return aActionable ? -1 : 1;
-    const covDiff = (ga ? coverage(ga) : 1) - (gb ? coverage(gb) : 1);
-    if (covDiff !== 0) return covDiff;
+    const ga = group(a),
+      gb = group(b);
+    const ra = readyForZone(ga, joined),
+      rb = readyForZone(gb, joined);
+    if (ra > 0 !== rb > 0) return ra > 0 ? -1 : 1;
+    if (ra !== rb) return rb - ra;
     const openDiff = (gb ? zoneOpen(gb) : 0) - (ga ? zoneOpen(ga) : 0);
     return openDiff !== 0 ? openDiff : a.name.localeCompare(b.name);
   });
