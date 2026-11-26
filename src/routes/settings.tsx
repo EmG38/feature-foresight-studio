@@ -36,23 +36,23 @@ function SettingsPage() {
         </nav>
       </header>
       <section className="max-w-3xl px-8 py-6">
-        <div className="flex items-center gap-3">
+        <div className="enter-rise flex items-center gap-3">
           <h1 className="text-2xl font-semibold">AI Matching Weights</h1>
           <AutoScoredBadge />
         </div>
         <p className="mt-1.5 text-sm text-neutral-muted">These weights decide how Crew Match scores every applicant request.</p>
 
-        <div className="mt-6 rounded-card border border-border bg-card p-6">
+        <div className={`settings-factors mt-6 rounded-card border border-border bg-card p-6${justSaved ? " settings-factors-saved" : ""}`}>
           <div className="mb-4 flex items-center justify-between text-sm">
             <span className="font-medium">Scoring factors</span>
             <span className="text-neutral-muted">Total <span className="font-semibold text-foreground">{totalOf(w)}%</span></span>
           </div>
           <div className="flex flex-col gap-5">
             {FACTORS.map((f) => (
-              <div key={f.id}>
+              <div key={f.id} className="settings-factor">
                 <div className="flex items-baseline justify-between">
                   <label htmlFor={`w-${f.id}`} className="text-sm font-medium">{f.label}</label>
-                  <span className="w-12 text-right text-sm font-semibold tabular-nums">{w[f.id]}%</span>
+                  <span key={w[f.id]} className="settings-weight-value w-12 text-right text-sm font-semibold tabular-nums">{w[f.id]}%</span>
                 </div>
                 <p className="text-xs text-neutral-subtle">{f.hint}</p>
                 <input
@@ -74,7 +74,9 @@ function SettingsPage() {
             Reset to defaults
           </Button>
           <div className="flex items-center gap-3">
-            {justSaved && <span className="inline-flex items-center gap-1 text-sm text-success-hover"><Check className="h-4 w-4" />Saved</span>}
+            <span role="status" aria-live="polite" className="inline-flex min-w-16 items-center justify-end text-sm text-success-hover">
+              {justSaved && <span className="settings-save-result inline-flex items-center gap-1.5"><Check className="settings-save-check h-4 w-4" />Saved</span>}
+            </span>
             <Button variant="brand" size="ds-md"
               type="button"
               disabled={!dirty}

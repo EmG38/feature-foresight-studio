@@ -364,6 +364,54 @@
   animation: enter-rise 320ms ease-out both;
 }
 
+/* Settings: restrained entrance, value feedback, and a one-time save confirmation. */
+.settings-factor {
+  animation: enter-rise 360ms ease-out both;
+}
+.settings-factor:nth-child(2) { animation-delay: 45ms; }
+.settings-factor:nth-child(3) { animation-delay: 90ms; }
+.settings-factor:nth-child(4) { animation-delay: 135ms; }
+.settings-factor:nth-child(5) { animation-delay: 180ms; }
+.settings-weight-value {
+  animation: settings-value-settle 180ms ease-out both;
+}
+.settings-factors-saved {
+  animation: settings-save-border 1000ms ease-out both;
+}
+.settings-save-result {
+  animation: enter-rise 240ms ease-out both;
+}
+.settings-save-check {
+  animation: settings-check-settle 400ms cubic-bezier(.2,.8,.3,1) both;
+}
+.settings-save-check polyline {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: settings-check-draw 320ms ease-out 100ms forwards;
+}
+@keyframes settings-value-settle {
+  from { transform: translateY(2px); }
+  to { transform: translateY(0); }
+}
+@keyframes settings-save-border {
+  0%, 35% { border-color: var(--success); }
+  100% { border-color: var(--border); }
+}
+@keyframes settings-check-settle {
+  from { transform: scale(.7); }
+  to { transform: scale(1); }
+}
+@keyframes settings-check-draw {
+  to { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-factor, .settings-weight-value, .settings-factors-saved,
+  .settings-save-result, .settings-save-check, .settings-save-check polyline {
+    animation: none;
+  }
+  .settings-save-check polyline { stroke-dashoffset: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .enter-rise { animation: none; }
 }
