@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { ChevronRight, Check } from "lucide-react";
-import { AutoScoredBadge, ScoringSpark } from "@/components/admin/AutoScoredBadge";
+import { AutoScoredBadge } from "@/components/admin/AutoScoredBadge";
 import { AdminShell } from "@/components/admin/AdminShell";
-import { AHMED_FACTORS, DEFAULT_WEIGHTS, FACTORS, rebalance, scoreWith, totalOf, type Weights } from "@/lib/weights/weights";
+import { DEFAULT_WEIGHTS, FACTORS, rebalance, totalOf, type Weights } from "@/lib/weights/weights";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -23,9 +23,6 @@ function SettingsPage() {
   const [saved, setSaved] = useState<Weights>(DEFAULT_WEIGHTS);
   const [w, setW] = useState<Weights>(DEFAULT_WEIGHTS);
   const [justSaved, setJustSaved] = useState(false);
-  const base = scoreWith(DEFAULT_WEIGHTS, AHMED_FACTORS);
-  const score = scoreWith(w, AHMED_FACTORS);
-  const delta = score - base;
   const dirty = FACTORS.some((f) => w[f.id] !== saved[f.id]);
 
   return (
@@ -68,24 +65,6 @@ function SettingsPage() {
                 />
               </div>
             ))}
-          </div>
-        </div>
-
-        <div className="mt-4 flex items-center gap-4 rounded-card border border-border bg-card p-5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-subtle text-sm font-semibold text-primary">AA</div>
-          <div className="flex-1">
-            <div className="text-sm font-medium">Preview · Ahmed Al-Saud</div>
-            <div className="text-xs text-neutral-muted">Currently scored {base} for Security in Zone 3 · VIP Gate</div>
-            <div className="text-xs text-neutral-subtle">Scores are per zone and role — the same applicant can score differently elsewhere</div>
-          </div>
-          <div className="text-right">
-            <span className="inline-flex items-center gap-1 rounded-pill bg-success-subtle px-2.5 py-1 text-sm font-semibold text-success-hover">
-              <ScoringSpark />
-              {score}
-            </span>
-            <div className="mt-1 text-xs text-neutral-muted" data-testid="delta">
-              {delta === 0 ? "No change" : `${delta > 0 ? "+" : ""}${delta} vs current`}
-            </div>
           </div>
         </div>
 
