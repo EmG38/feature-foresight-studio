@@ -35,7 +35,7 @@ function SettingsPage() {
           <span className="font-medium text-foreground">AI Matching Weights</span>
         </nav>
       </header>
-      <section className="max-w-3xl px-8 py-6">
+      <section className="w-full px-8 py-6">
         <div className="enter-rise flex items-center gap-3">
           <h1 className="text-2xl font-semibold">AI Matching Weights</h1>
           <AutoScoredBadge />
