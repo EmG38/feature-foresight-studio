@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronRight, Check, LockKeyhole, UnlockKeyhole, Undo2 } from "lucide-react";
 import { AutoScoredBadge } from "@/components/admin/AutoScoredBadge";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -24,16 +24,45 @@ export const Route = createFileRoute("/settings")({
 
 type Allocation = { weights: Weights; locked: FactorId[] };
 
+/** Controlled input with its own draft text, so clearing it to retype doesn't
+ * reallocate the other factors as if this one were set to 0 mid-edit. */
+function FactorWeightInput({
+  factorId, label, value, disabled, min, max, onChange,
+}: {
+  factorId: string; label: string; value: number; disabled: boolean; min: number; max: number;
+  onChange: (value: number) => void;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => setDraft(String(value)), [value]);
+  return (
+    <input id={`w-${factorId}`} aria-label={`${label} weight`}
+      type="number" min={min} max={max} step={1} inputMode="numeric"
+      value={draft} disabled={disabled}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        if (event.target.value.trim() === "") return;
+        const parsed = Number(event.target.value);
+        if (Number.isFinite(parsed)) onChange(parsed);
+      }}
+      onBlur={() => { if (draft.trim() === "") onChange(0); }}
+      className="w-12 bg-transparent text-right text-sm font-semibold tabular-nums outline-hidden disabled:cursor-not-allowed" />
+  );
+}
+
 export function SettingsPage() {
   const [allocation, setAllocation] = useState<Allocation>({ weights: DEFAULT_WEIGHTS, locked: [] });
   const [undo, setUndo] = useState<Allocation | null>(null);
   const [justSaved, setJustSaved] = useState(false);
   const { weights, locked } = allocation;
 
-  const change = (next: Weights, previous = weights) => {
-    if (FACTORS.every((factor) => next[factor.id] === weights[factor.id])) return;
-    setUndo({ weights: previous, locked });
-    setAllocation({ weights: next, locked });
+  /** Reads the latest committed state via the updater, so two near-simultaneous
+   * changes (e.g. two quick lock clicks) can't silently overwrite each other. */
+  const change = (next: Weights, previous?: Weights) => {
+    setAllocation((prev) => {
+      if (FACTORS.every((factor) => next[factor.id] === prev.weights[factor.id])) return prev;
+      setUndo({ weights: previous ?? prev.weights, locked: prev.locked });
+      return { weights: next, locked: prev.locked };
+    });
     setJustSaved(false);
   };
 
@@ -81,18 +110,23 @@ export function SettingsPage() {
                         aria-label={`${pinned ? "Unlock" : "Lock"} ${factor.label}`} aria-pressed={pinned}
                         title={`${pinned ? "Unlock" : "Lock"} ${factor.label}`}
                         onClick={() => {
-                          setUndo(allocation);
-                          setAllocation({ weights, locked: pinned ? locked.filter((id) => id !== factor.id) : [...locked, factor.id] });
+                          setAllocation((prev) => {
+                            setUndo({ weights: prev.weights, locked: prev.locked });
+                            return {
+                              weights: prev.weights,
+                              locked: prev.locked.includes(factor.id)
+                                ? prev.locked.filter((id) => id !== factor.id)
+                                : [...prev.locked, factor.id],
+                            };
+                          });
                           setJustSaved(false);
                         }}>
                         {pinned ? <LockKeyhole /> : <UnlockKeyhole />}
                       </Button>
                       <div className={`flex items-center rounded-lg border border-border px-2 py-1.5 focus-within:ring-1 focus-within:ring-ring ${zero || fixed ? "bg-muted text-neutral-muted" : "bg-background"}`}>
-                        <input id={`w-${factor.id}`} aria-label={`${factor.label} weight`}
-                          type="number" min={0} max={pinned ? weights[factor.id] : max} step={1} inputMode="numeric"
-                          value={weights[factor.id]} disabled={fixed}
-                          onChange={(event) => change(allocate(weights, factor.id, Number(event.target.value), locked))}
-                          className="w-12 bg-transparent text-right text-sm font-semibold tabular-nums outline-hidden disabled:cursor-not-allowed" />
+                        <FactorWeightInput factorId={factor.id} label={factor.label} value={weights[factor.id]}
+                          disabled={fixed} min={0} max={pinned ? weights[factor.id] : max}
+                          onChange={(value) => change(allocate(weights, factor.id, value, locked))} />
                         <span className="ml-1 text-sm text-neutral-muted">%</span>
                       </div>
                     </div>
@@ -107,9 +141,11 @@ export function SettingsPage() {
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Button variant="brand-text" size="ds-md" type="button" onClick={() => {
-              if (locked.length === 0 && FACTORS.every((f) => weights[f.id] === DEFAULT_WEIGHTS[f.id])) return;
-              setUndo(allocation);
-              setAllocation({ weights: DEFAULT_WEIGHTS, locked: [] });
+              setAllocation((prev) => {
+                if (prev.locked.length === 0 && FACTORS.every((f) => prev.weights[f.id] === DEFAULT_WEIGHTS[f.id])) return prev;
+                setUndo({ weights: prev.weights, locked: prev.locked });
+                return { weights: DEFAULT_WEIGHTS, locked: [] };
+              });
               setJustSaved(false);
             }}>Reset to defaults</Button>
             <Button variant="neutral-ghost" size="icon-sm" type="button" disabled={!undo} aria-label="Undo last change" title="Undo last change"

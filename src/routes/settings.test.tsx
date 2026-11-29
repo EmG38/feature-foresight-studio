@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/admin/AdminShell", () => ({ AdminShell: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
@@ -50,6 +50,21 @@ describe("settings allocation actions", () => {
     expect(input("Attendance")).toHaveValue(75);
     expect(input("Rating")).toBeDisabled();
     expect(dsToast).not.toHaveBeenCalled();
+  });
+  it("locking all four factors in the same tick locks all of them, not just the last click", () => {
+    render(<SettingsPage />);
+    const lockButtons = ["Attendance", "Rating", "Past events in the same role", "Past events of the same event type"]
+      .map((label) => screen.getByRole("button", { name: `Lock ${label}` }));
+    // Fire every click inside one act() so React batches the state updates together,
+    // the same way near-simultaneous real clicks would — this is what exposed the
+    // stale-closure bug where only the last click's lock actually stuck.
+    act(() => { lockButtons.forEach((button) => button.click()); });
+    for (const button of lockButtons) {
+      expect(button).toHaveAttribute("aria-pressed", "true");
+    }
+    ["Attendance", "Rating", "Past events in the same role", "Past events of the same event type"].forEach((label) => {
+      expect(input(label)).toBeDisabled();
+    });
   });
   it("the allocation edge supports keyboard changes including zero and Undo", () => {
     render(<SettingsPage />);

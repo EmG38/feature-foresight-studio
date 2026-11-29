@@ -4,7 +4,7 @@ import { CheckCircle2, XCircle, X } from "lucide-react";
 type Kind = "success" | "error";
 
 const styles: Record<Kind, { box: string; icon: string }> = {
-  success: { box: "border-[#bbf7d0] bg-[#f0fdf4] text-[#166534]", icon: "text-[#16a34a]" },
+  success: { box: "border-[#bbf7d0] bg-[#f0fdf4] text-[#166534]", icon: "text-[#059669]" },
   error: { box: "border-[#fecaca] bg-[#fef2f2] text-[#dc2626]", icon: "text-[#dc2626]" },
 };
 
