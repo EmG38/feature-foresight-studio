@@ -10,68 +10,56 @@ export const FACTORS: { id: FactorId; label: string; hint: string }[] = [
 
 export const DEFAULT_WEIGHTS: Weights = { attendance: 25, rating: 25, pastRole: 25, pastEventType: 25 };
 
-/** Ahmed Al-Saud's per-factor sub-scores (0-100); default weights yield his Queue score of 96. */
+/** Ahmed Al-Saud's per-factor sub-scores (0-100). */
 export const AHMED_FACTORS: Weights = { attendance: 96, rating: 100, pastRole: 90, pastEventType: 100 };
 
 export const totalOf = (w: Weights) => Object.values(w).reduce((a, b) => a + b, 0);
 
-export type RebalanceResult = { weights: Weights; requested: number; applied: number };
-
-/**
- * Set one weight; the difference is taken from (or given back to) the other factors
- * one point at a time, in turn, so each moves by the same amount. A factor at 0 cannot
- * give more, so an increase is capped when the others run out. Total always stays 100.
- */
-export function rebalanceEven(w: Weights, id: FactorId, value: number): RebalanceResult {
-  const v = Math.max(0, Math.min(100, Math.round(value)));
-  const requested = v - w[id];
-  const next = { ...w } as Weights;
-  const others = FACTORS.map((f) => f.id).filter((k) => k !== id);
-  let left = Math.abs(requested);
-  let applied = 0;
-  let i = 0;
-  while (left > 0) {
-    if (requested > 0 && others.every((k) => next[k] <= 0)) break;
-    const k = others[i % others.length]!;
-    i++;
-    if (requested > 0) {
-      if (next[k] <= 0) continue;
-      next[k]--; next[id]++;
-    } else {
-      next[k]++; next[id]--;
-    }
-    left--; applied++;
-  }
-  return { weights: next, requested, applied: Math.sign(requested) * applied };
-}
-
-/** Backwards-compatible helper returning only the weights. */
-export const rebalance = (w: Weights, id: FactorId, value: number) => rebalanceEven(w, id, value).weights;
-
 export const scoreWith = (w: Weights, f: Weights) =>
   Math.round(FACTORS.reduce((a, { id }) => a + (w[id] * f[id]) / 100, 0));
 
-/** Clamp a typed value to a whole number 0-100 without touching the others. */
-export const setManual = (w: Weights, id: FactorId, value: number): Weights => ({
-  ...w,
-  [id]: Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : 0,
-});
-
 /**
- * Auto-correct: bring the total back to 100 by spreading the gap evenly, one point at a time,
- * across every factor except `keep` (the one the admin just typed). Factors at 0 give nothing.
+ * Reserve pinned weights, then allocate the remaining budget in the current ratios.
+ * Largest remainders receive spare integer points, with stable factor-order tie breaks.
+ * Zero weights stay zero unless every remaining factor is zero, when we split evenly.
  */
-export function autoCorrect(w: Weights, keep?: FactorId): Weights {
-  const next = { ...w } as Weights;
-  let others = FACTORS.map((f) => f.id).filter((k) => k !== keep);
-  let gap = 100 - totalOf(next);
-  if (gap < 0 && others.every((k) => next[k] <= 0)) others = FACTORS.map((f) => f.id);
-  let i = 0;
-  let guard = 0;
-  while (gap !== 0 && guard++ < 10000) {
-    const k = others[i++ % others.length]!;
-    if (gap > 0 && next[k] < 100) { next[k]++; gap--; }
-    else if (gap < 0 && next[k] > 0) { next[k]--; gap++; }
+export function allocate(w: Weights, id: FactorId, value: number, locked: readonly FactorId[] = []): Weights {
+  if (locked.includes(id) || !Number.isFinite(value)) return w;
+  const others = FACTORS.map((f) => f.id).filter((k) => k !== id && !locked.includes(k));
+  if (others.length === 0) return w;
+  const reserved = FACTORS.reduce((sum, f) => sum + (locked.includes(f.id) ? w[f.id] : 0), 0);
+  const next = { ...w, [id]: Math.max(0, Math.min(100 - reserved, Math.round(value))) };
+  const budget = 100 - reserved - next[id];
+  const previousTotal = others.reduce((sum, k) => sum + w[k], 0);
+  const shares = others.map((k, order) => {
+    const numerator = budget * (previousTotal === 0 ? 1 : w[k]);
+    const denominator = previousTotal === 0 ? others.length : previousTotal;
+    const floor = Math.floor(numerator / denominator);
+    return { id: k, order, floor, remainder: numerator % denominator };
+  });
+  let spare = budget - shares.reduce((sum, share) => sum + share.floor, 0);
+  shares.sort((a, b) => b.remainder - a.remainder || a.order - b.order);
+  for (const share of shares) {
+    next[share.id] = share.floor + (spare > 0 ? 1 : 0);
+    if (spare > 0) spare--;
   }
   return next;
+}
+
+/** Find the integer allocation whose visible segment edge is nearest the pointer. */
+export function allocateAtEdge(w: Weights, id: FactorId, percent: number, locked: readonly FactorId[] = []): Weights {
+  if (!Number.isFinite(percent)) return w;
+  const index = FACTORS.findIndex((f) => f.id === id);
+  const edgeOf = (weights: Weights) => FACTORS.slice(0, index + 1).reduce((sum, f) => sum + weights[f.id], 0);
+  let best = w;
+  let distance = Math.abs(edgeOf(w) - percent);
+  for (let value = 0; value <= 100; value++) {
+    const candidate = allocate(w, id, value, locked);
+    const candidateDistance = Math.abs(edgeOf(candidate) - percent);
+    if (candidateDistance < distance || (candidateDistance === distance && Math.abs(candidate[id] - w[id]) < Math.abs(best[id] - w[id]))) {
+      best = candidate;
+      distance = candidateDistance;
+    }
+  }
+  return best;
 }

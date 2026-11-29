@@ -365,6 +365,20 @@
 }
 
 /* Settings: restrained entrance, value feedback, and a one-time save confirmation. */
+:root {
+  --allocation-attendance: var(--primary);
+  --allocation-rating: var(--color-cyan-800);
+  --allocation-past-role: var(--color-warning-500);
+  --allocation-event-type: var(--success);
+  --allocation-handle-shadow: 0 2px 6px color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+.allocation-factor[data-factor="attendance"] { --allocation-color: var(--allocation-attendance); }
+.allocation-factor[data-factor="rating"] { --allocation-color: var(--allocation-rating); }
+.allocation-factor[data-factor="pastRole"] { --allocation-color: var(--allocation-past-role); }
+.allocation-factor[data-factor="pastEventType"] { --allocation-color: var(--allocation-event-type); }
+.allocation-swatch { background: var(--allocation-color); }
+.allocation-factor[data-zero="true"] .allocation-swatch { background: var(--neutral-subtle); }
+.allocation-handle { box-shadow: var(--allocation-handle-shadow); touch-action: none; }
 .settings-factor {
   animation: enter-rise 360ms ease-out both;
 }
