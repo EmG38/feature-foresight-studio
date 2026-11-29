@@ -4,8 +4,8 @@ export type Weights = Record<FactorId, number>;
 export const FACTORS: { id: FactorId; label: string; hint: string }[] = [
   { id: "attendance", label: "Attendance", hint: "Shift days checked in (plus excused absences) ÷ shift days assigned, over the last 12 months, across all companies" },
   { id: "rating", label: "Rating", hint: "The applicant's overall rating (1–5) × 20" },
-  { id: "pastRole", label: "Past events in the same role", hint: "Ended events, across all companies, where the applicant was Joined in this role — 10+ events = full marks" },
-  { id: "pastEventType", label: "Past events of the same event type", hint: "Same rule as past-role, for this event's type — 10+ events = full marks" },
+  { id: "pastRole", label: "Past events in the same role", hint: "Ended events, across all companies, where the applicant was Joined in this role. 10+ events = full marks" },
+  { id: "pastEventType", label: "Past events of the same event type", hint: "Same rule as past-role, for this event's type. 10+ events = full marks" },
 ];
 
 export const DEFAULT_WEIGHTS: Weights = { attendance: 25, rating: 25, pastRole: 25, pastEventType: 25 };

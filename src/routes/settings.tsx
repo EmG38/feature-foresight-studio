@@ -86,7 +86,7 @@ function SettingsPage() {
             </Button>
           </div>
         </div>
-        <p className="mt-3 text-xs text-neutral-muted">Changes apply to new requests only — already-scored candidates in Crew Match keep their original score.</p>
+        <p className="mt-3 text-xs text-neutral-muted">Changes apply to new requests only. Already-scored candidates in Crew Match keep their original score.</p>
       </section>
     </AdminShell>
   );
