@@ -15,21 +15,38 @@ export const AHMED_FACTORS: Weights = { attendance: 96, rating: 100, pastRole: 9
 
 export const totalOf = (w: Weights) => Object.values(w).reduce((a, b) => a + b, 0);
 
-/** Set one weight, scaling the others proportionally so the integer total stays exactly 100. */
-export function rebalance(w: Weights, id: FactorId, value: number): Weights {
+export type RebalanceResult = { weights: Weights; requested: number; applied: number };
+
+/**
+ * Set one weight; the difference is taken from (or given back to) the other factors
+ * one point at a time, in turn, so each moves by the same amount. A factor at 0 cannot
+ * give more, so an increase is capped when the others run out. Total always stays 100.
+ */
+export function rebalanceEven(w: Weights, id: FactorId, value: number): RebalanceResult {
   const v = Math.max(0, Math.min(100, Math.round(value)));
+  const requested = v - w[id];
+  const next = { ...w } as Weights;
   const others = FACTORS.map((f) => f.id).filter((k) => k !== id);
-  const remaining = 100 - v;
-  const otherSum = others.reduce((a, k) => a + w[k], 0);
-  const raw = others.map((k) => (otherSum === 0 ? remaining / others.length : (w[k] / otherSum) * remaining));
-  const floors = raw.map(Math.floor);
-  let left = remaining - floors.reduce((a, b) => a + b, 0);
-  const order = raw.map((r, i) => [r - (floors[i] ?? 0), i] as const).sort((a, b) => b[0] - a[0]);
-  for (const [, i] of order) { if (left <= 0) break; floors[i] = (floors[i] ?? 0) + 1; left--; }
-  const next = { ...w, [id]: v } as Weights;
-  others.forEach((k, i) => (next[k] = floors[i] ?? 0));
-  return next;
+  let left = Math.abs(requested);
+  let applied = 0;
+  let i = 0;
+  while (left > 0) {
+    if (requested > 0 && others.every((k) => next[k] <= 0)) break;
+    const k = others[i % others.length]!;
+    i++;
+    if (requested > 0) {
+      if (next[k] <= 0) continue;
+      next[k]--; next[id]++;
+    } else {
+      next[k]++; next[id]--;
+    }
+    left--; applied++;
+  }
+  return { weights: next, requested, applied: Math.sign(requested) * applied };
 }
+
+/** Backwards-compatible helper returning only the weights. */
+export const rebalance = (w: Weights, id: FactorId, value: number) => rebalanceEven(w, id, value).weights;
 
 export const scoreWith = (w: Weights, f: Weights) =>
   Math.round(FACTORS.reduce((a, { id }) => a + (w[id] * f[id]) / 100, 0));

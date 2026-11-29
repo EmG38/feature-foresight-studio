@@ -4,7 +4,8 @@ import { useState } from "react";
 import { ChevronRight, Check } from "lucide-react";
 import { AutoScoredBadge } from "@/components/admin/AutoScoredBadge";
 import { AdminShell } from "@/components/admin/AdminShell";
-import { DEFAULT_WEIGHTS, FACTORS, rebalance, totalOf, type Weights } from "@/lib/weights/weights";
+import { dsToast } from "@/components/ui/ds-toast";
+import { DEFAULT_WEIGHTS, FACTORS, rebalanceEven, totalOf, type FactorId, type Weights } from "@/lib/weights/weights";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -25,6 +26,27 @@ function SettingsPage() {
   const [w, setW] = useState<Weights>(DEFAULT_WEIGHTS);
   const [justSaved, setJustSaved] = useState(false);
   const dirty = FACTORS.some((f) => w[f.id] !== saved[f.id]);
+  const labelOf = (id: FactorId) => FACTORS.find((f) => f.id === id)!.label;
+
+  const change = (id: FactorId, value: number) => {
+    const r = rebalanceEven(w, id, value);
+    setW(r.weights);
+    setJustSaved(false);
+    const name = labelOf(id);
+    if (r.requested > 0 && r.applied === 0) {
+      dsToast("error", `Can't raise ${name} above ${w[id]}%. All other factors are already at 0%.`, "weights");
+    } else if (r.requested > 0 && r.applied < r.requested) {
+      dsToast("error", `${name} stopped at ${r.weights[id]}%. The other factors have no weight left to give.`, "weights");
+    } else if (r.applied !== 0) {
+      const others = FACTORS.filter((f) => f.id !== id);
+      const per = Math.abs(r.applied) / others.length;
+      const verb = r.applied > 0 ? "dropped" : "rose";
+      const how = Number.isInteger(per) ? `each ${verb} by ${per}%` : `${verb} by ${Math.abs(r.applied)}% in total, one point at a time`;
+      dsToast("success", `${name} set to ${r.weights[id]}%. Other factors ${how}.`, "weights");
+      const emptied = others.filter((f) => r.weights[f.id] === 0 && w[f.id] > 0);
+      if (emptied.length) dsToast("error", `${emptied.map((f) => f.label).join(", ")} reached 0% and will be ignored in scoring.`, "weights-zero");
+    }
+  };
 
   return (
     <AdminShell active="Settings">
@@ -61,7 +83,7 @@ function SettingsPage() {
                   min={0}
                   max={100}
                   value={w[f.id]}
-                  onChange={(e) => { setW(rebalance(w, f.id, Number(e.target.value))); setJustSaved(false); }}
+                  onChange={(e) => change(f.id, Number(e.target.value))}
                   className="mt-2 w-full accent-primary"
                 />
               </div>
@@ -70,7 +92,10 @@ function SettingsPage() {
         </div>
 
         <div className="mt-6 flex items-center justify-between">
-          <Button variant="brand-text" size="ds-md" type="button" onClick={() => { setW(DEFAULT_WEIGHTS); setJustSaved(false); }}>
+          <Button variant="brand-text" size="ds-md" type="button" onClick={() => {
+            if (FACTORS.every((f) => w[f.id] === DEFAULT_WEIGHTS[f.id])) { dsToast("error", "Weights are already at their defaults.", "weights"); return; }
+            setW(DEFAULT_WEIGHTS); setJustSaved(false); dsToast("success", "Weights reset to defaults (25% each). Save to apply.", "weights");
+          }}>
             Reset to defaults
           </Button>
           <div className="flex items-center gap-3">
@@ -80,7 +105,10 @@ function SettingsPage() {
             <Button variant="brand" size="ds-md"
               type="button"
               disabled={!dirty}
-              onClick={() => { setSaved(w); setJustSaved(true); }}
+              onClick={() => {
+                if (totalOf(w) !== 100) { dsToast("error", `Weights must total 100%. They total ${totalOf(w)}% now.`, "weights"); return; }
+                setSaved(w); setJustSaved(true); dsToast("success", "Weights saved successfully. New requests will use them.", "weights");
+              }}
             >
               Save Weights
             </Button>
