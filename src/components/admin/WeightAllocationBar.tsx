@@ -1,5 +1,4 @@
 import { useRef } from "react";
-import { GripVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { allocate, allocateAtEdge, FACTORS, type FactorId, type Weights } from "@/lib/weights/weights";
 
@@ -33,11 +32,11 @@ export function WeightAllocationBar({ weights, locked, onChange }: Props) {
         const disabled = locked.includes(factor.id) || FACTORS.every((f) => f.id === factor.id || locked.includes(f.id));
         const max = 100 - FACTORS.reduce((sum, f) => sum + (locked.includes(f.id) ? weights[f.id] : 0), 0);
         return (
-          <Button key={factor.id} variant="neutral" size="icon-sm" role="slider" type="button"
+          <Button key={factor.id} variant="neutral-ghost" size="icon-sm" role="slider" type="button"
             aria-label={`${factor.label} allocation`} aria-valuemin={0} aria-valuemax={max}
             aria-valuenow={weights[factor.id]} aria-valuetext={`${weights[factor.id]}%`} aria-orientation="horizontal"
             disabled={disabled} title={`${factor.label}: ${weights[factor.id]}%`}
-            className="allocation-handle absolute top-1/2 z-10 h-10 w-6 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize border-border"
+            className="allocation-handle absolute top-1/2 z-10 flex h-8 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center cursor-ew-resize"
             style={{ left: `${position}%` }}
             onPointerDown={(event) => {
               if (event.button !== 0 || !track.current) return;
@@ -66,7 +65,8 @@ export function WeightAllocationBar({ weights, locked, onChange }: Props) {
               event.preventDefault();
               onChange(allocate(weights, factor.id, value, locked), weights);
             }}>
-            <GripVertical className="h-4 w-4 text-neutral-muted" />
+            {/* Matches ui/slider.tsx's thumb exactly, so this handle reads as the same control. */}
+            <span aria-hidden className="block h-4 w-4 rounded-full border border-primary/50 bg-background shadow transition-colors" />
           </Button>
         );
       })}
