@@ -40,3 +40,23 @@ describe("matching weights", () => {
     expect(capped.applied).toBe(0);
   });
 });
+
+import { autoCorrect, setManual } from "./weights";
+describe("manual entry + auto-correct", () => {
+  it("typing a value leaves the others alone", () => {
+    expect(setManual(DEFAULT_WEIGHTS, "attendance", 40)).toEqual({ attendance: 40, rating: 25, pastRole: 25, pastEventType: 25 });
+  });
+  it("auto-correct takes an over-100 gap evenly from the others", () => {
+    const w = autoCorrect({ attendance: 40, rating: 25, pastRole: 25, pastEventType: 25 }, "attendance");
+    expect(w).toEqual({ attendance: 40, rating: 20, pastRole: 20, pastEventType: 20 });
+  });
+  it("auto-correct gives an under-100 gap evenly to the others", () => {
+    const w = autoCorrect({ attendance: 10, rating: 25, pastRole: 25, pastEventType: 25 }, "attendance");
+    expect(w).toEqual({ attendance: 10, rating: 30, pastRole: 30, pastEventType: 30 });
+  });
+  it("auto-correct skips factors at 0 and always lands on 100", () => {
+    const w = autoCorrect({ attendance: 90, rating: 30, pastRole: 0, pastEventType: 0 }, "attendance");
+    expect(w).toEqual({ attendance: 90, rating: 10, pastRole: 0, pastEventType: 0 });
+    expect(totalOf(autoCorrect({ attendance: 100, rating: 50, pastRole: 0, pastEventType: 0 }, "attendance"))).toBe(100);
+  });
+});

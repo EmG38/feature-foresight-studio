@@ -50,3 +50,28 @@ export const rebalance = (w: Weights, id: FactorId, value: number) => rebalanceE
 
 export const scoreWith = (w: Weights, f: Weights) =>
   Math.round(FACTORS.reduce((a, { id }) => a + (w[id] * f[id]) / 100, 0));
+
+/** Clamp a typed value to a whole number 0-100 without touching the others. */
+export const setManual = (w: Weights, id: FactorId, value: number): Weights => ({
+  ...w,
+  [id]: Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : 0,
+});
+
+/**
+ * Auto-correct: bring the total back to 100 by spreading the gap evenly, one point at a time,
+ * across every factor except `keep` (the one the admin just typed). Factors at 0 give nothing.
+ */
+export function autoCorrect(w: Weights, keep?: FactorId): Weights {
+  const next = { ...w } as Weights;
+  let others = FACTORS.map((f) => f.id).filter((k) => k !== keep);
+  let gap = 100 - totalOf(next);
+  if (gap < 0 && others.every((k) => next[k] <= 0)) others = FACTORS.map((f) => f.id);
+  let i = 0;
+  let guard = 0;
+  while (gap !== 0 && guard++ < 10000) {
+    const k = others[i++ % others.length]!;
+    if (gap > 0 && next[k] < 100) { next[k]++; gap--; }
+    else if (gap < 0 && next[k] > 0) { next[k]--; gap++; }
+  }
+  return next;
+}
