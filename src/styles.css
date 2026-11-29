@@ -180,7 +180,9 @@
   --card-foreground: oklch(0.1822 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.1822 0 0);
-  --primary: oklch(0.541 0.247 293.009); /* #7c3aed */
+  /* Figma's real primary/default (color/primary/500, #9645FF) — was a generic
+     shadcn violet (#7c3aed) that never matched the actual Proline primitive. */
+  --primary: var(--color-brand-500);
   --primary-hover: oklch(0.432 0.211 292.759); /* #5b21b6 */
   --primary-subtle: oklch(0.969 0.016 293.756); /* #f5f3ff */
   --primary-soft: oklch(0.894 0.057 293.283); /* #ddd6fe */
@@ -193,11 +195,19 @@
   --scoring-glow-magenta: color-mix(in srgb, var(--scoring-magenta) 24%, transparent);
   --scoring-glow-rest: 0 0 5px var(--scoring-glow-violet), 0 0 9px var(--scoring-glow-magenta);
   --scoring-glow-peak: 0 0 9px var(--scoring-glow-violet), 0 0 16px var(--scoring-glow-magenta);
-  --success: oklch(0.627 0.17 149.214); /* #16a34a */
+  /* Figma's real success/default (color/success/500, #059669) — was a generic
+     shadcn green (#16a34a) that didn't match any step in the real ramp. */
+  --success: var(--color-success-500);
   --success-hover: oklch(0.448 0.119 151.328); /* #166534 */
-  --success-subtle: oklch(0.962 0.044 156.743); /* #dcfce7 */
-  --warning: oklch(0.646 0.222 41.116); /* #ea580c */
-  --warning-subtle: oklch(0.98 0.016 73.684); /* #fff7ed */
+  --success-subtle: var(--color-success-0); /* Figma success/subtle, #F0FDF4 */
+  /* Not Figma's literal warning/default (#F59E0B, color/warning/500): every
+     place this app uses --warning is as readable text on a light background,
+     and #F59E0B fails contrast there (~2.1:1). color/warning/Active (#9A6100,
+     700-step) is the nearest real Figma warning token that's actually legible
+     — same reasoning as the file's own cyan chip, which substitutes cyan/800
+     for cyan/default for the same reason (see claude memory.md). */
+  --warning: var(--color-warning-700);
+  --warning-subtle: var(--color-warning-0); /* Figma warning/subtle, #FFFBEB */
   --neutral-muted: oklch(0.554 0.046 257.417); /* #64748b */
   --neutral-subtle: oklch(0.704 0.04 256.788); /* #94a3b8 */
   --neutral-border: oklch(0.929 0.013 255.508); /* #e2e8f0 */
