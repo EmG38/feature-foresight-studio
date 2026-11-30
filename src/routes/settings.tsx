@@ -154,15 +154,10 @@ export function SettingsPage() {
             });
             setJustSaved(false);
           }}>Reset to defaults</Button>
-          <div className="flex items-center gap-3">
-            <span aria-live="polite" className="inline-flex min-w-16 items-center justify-end text-sm text-success-hover">
-              {justSaved && <span className="settings-save-result inline-flex items-center gap-1.5"><Check className="settings-save-check h-4 w-4" />Saved</span>}
-            </span>
-            <Button variant="brand" size="ds-md" type="button" onClick={() => {
-              setJustSaved(true);
-              dsToast("success", "Weights saved successfully.", "weights");
-            }}>Save Weights</Button>
-          </div>
+          <Button variant="brand" size="ds-md" type="button" onClick={() => {
+            setJustSaved(true);
+            dsToast("success", "Weights saved successfully.", "weights");
+          }}>Save Weights</Button>
         </div>
         <p className="mt-3 text-xs text-neutral-muted">Changes apply to new requests only. Already-scored candidates in Crew Match keep their original score.</p>
       </section>
