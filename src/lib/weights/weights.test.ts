@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { allocate, allocateAtEdge, AHMED_FACTORS, DEFAULT_WEIGHTS, FACTORS, scoreWith, totalOf, type FactorId, type Weights } from "./weights";
+import { allocate, AHMED_FACTORS, DEFAULT_WEIGHTS, FACTORS, scoreWith, totalOf, type FactorId, type Weights } from "./weights";
 
 describe("linked matching allocation", () => {
   it("defaults to four 25% factors totaling 100", () => {
@@ -48,13 +48,6 @@ describe("linked matching allocation", () => {
     expect(allocate(DEFAULT_WEIGHTS, "attendance", 150).attendance).toBe(100);
     expect(allocate(DEFAULT_WEIGHTS, "attendance", 40.6).attendance).toBe(41);
     for (const value of [NaN, Infinity, -Infinity]) expect(allocate(DEFAULT_WEIGHTS, "attendance", value)).toEqual(DEFAULT_WEIGHTS);
-  });
-  it("moves the visible edge to the pointer while preserving allocation ratios", () => {
-    const result = allocateAtEdge(DEFAULT_WEIGHTS, "rating", 60);
-    expect(result).toEqual({ attendance: 21, rating: 39, pastRole: 20, pastEventType: 20 });
-    expect(result.attendance + result.rating).toBe(60);
-    expect(allocateAtEdge(DEFAULT_WEIGHTS, "attendance", -10).attendance).toBe(0);
-    expect(allocateAtEdge(DEFAULT_WEIGHTS, "attendance", 120).attendance).toBe(100);
   });
   it("keeps every integer allocation at exactly 100 across sequential edits and all lock combinations", () => {
     let current: Weights = DEFAULT_WEIGHTS;

@@ -375,24 +375,6 @@
 }
 
 /* Settings: restrained entrance, value feedback, and a one-time save confirmation. */
-:root {
-  /* Categorical palette for the weights bar: brand + cyan + fuchsia + neutral.
-     Deliberately not success/warning/error — those are status colors elsewhere
-     in this design system, and reusing them here would make a plain scoring
-     factor read as "good" or "needs attention". All four pass WCAG AA (>=4.5:1)
-     against the white segment labels. */
-  --allocation-attendance: var(--primary);
-  --allocation-rating: var(--color-cyan-900);
-  --allocation-past-role: var(--color-fuchsia-700);
-  --allocation-event-type: var(--color-neutral-700);
-}
-.allocation-factor[data-factor="attendance"] { --allocation-color: var(--allocation-attendance); }
-.allocation-factor[data-factor="rating"] { --allocation-color: var(--allocation-rating); }
-.allocation-factor[data-factor="pastRole"] { --allocation-color: var(--allocation-past-role); }
-.allocation-factor[data-factor="pastEventType"] { --allocation-color: var(--allocation-event-type); }
-.allocation-swatch { background: var(--allocation-color); }
-.allocation-factor[data-zero="true"] .allocation-swatch { background: var(--neutral-subtle); }
-.allocation-handle { touch-action: none; }
 .settings-factor {
   animation: enter-rise 360ms ease-out both;
 }

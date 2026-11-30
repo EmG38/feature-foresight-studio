@@ -45,21 +45,3 @@ export function allocate(w: Weights, id: FactorId, value: number, locked: readon
   }
   return next;
 }
-
-/** Find the integer allocation whose visible segment edge is nearest the pointer. */
-export function allocateAtEdge(w: Weights, id: FactorId, percent: number, locked: readonly FactorId[] = []): Weights {
-  if (!Number.isFinite(percent)) return w;
-  const index = FACTORS.findIndex((f) => f.id === id);
-  const edgeOf = (weights: Weights) => FACTORS.slice(0, index + 1).reduce((sum, f) => sum + weights[f.id], 0);
-  let best = w;
-  let distance = Math.abs(edgeOf(w) - percent);
-  for (let value = 0; value <= 100; value++) {
-    const candidate = allocate(w, id, value, locked);
-    const candidateDistance = Math.abs(edgeOf(candidate) - percent);
-    if (candidateDistance < distance || (candidateDistance === distance && Math.abs(candidate[id] - w[id]) < Math.abs(best[id] - w[id]))) {
-      best = candidate;
-      distance = candidateDistance;
-    }
-  }
-  return best;
-}

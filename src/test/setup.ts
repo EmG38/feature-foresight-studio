@@ -18,3 +18,12 @@ Object.defineProperty(window, "matchMedia", {
     dispatchEvent: () => {},
   }),
 });
+
+/** jsdom has no ResizeObserver; Radix's Slider (useSize) needs one to mount. */
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+// @ts-expect-error -- test-only stub, not a spec-complete ResizeObserver
+window.ResizeObserver = ResizeObserverStub;
