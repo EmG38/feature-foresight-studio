@@ -66,6 +66,17 @@ describe("settings allocation actions", () => {
       expect(input(label)).toBeDisabled();
     });
   });
+  it("a locked factor's slider still reports a 0-100 scale, not 100% full", () => {
+    render(<SettingsPage />);
+    fireEvent.change(input("Attendance"), { target: { value: "30" } });
+    fireEvent.click(screen.getByRole("button", { name: "Lock Attendance" }));
+    const handle = screen.getByRole("slider", { name: "Attendance allocation" });
+    // Regression: the slider's own max used to collapse to its locked value
+    // (max = value), so a locked "30%" rendered as a fully-filled bar instead
+    // of 30% full. The displayed scale must always stay 0-100.
+    expect(handle).toHaveAttribute("aria-valuemax", "100");
+    expect(handle).toHaveAttribute("aria-valuenow", "30");
+  });
   it("the allocation edge supports keyboard changes including zero and Undo", () => {
     render(<SettingsPage />);
     const handle = screen.getByRole("slider", { name: "Attendance allocation" });

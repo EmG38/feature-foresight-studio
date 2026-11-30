@@ -128,7 +128,12 @@ export function SettingsPage() {
                       </div>
                     </div>
                   </div>
-                  <Slider className="mt-3" value={[weights[factor.id]]} min={0} max={pinned ? weights[factor.id] : max}
+                  {/* Always a true 0-100 scale, even when locked or capped by other
+                   * locks — a reported "30%" must always render as 30% full,
+                   * never as 100% full because this row's own cap happens to
+                   * equal its value. The real ceiling is still enforced by
+                   * allocate()'s clamp below, same as the number input. */}
+                  <Slider className="mt-3" value={[weights[factor.id]]} min={0} max={100}
                     step={1} disabled={fixed} thumbLabel={`${factor.label} allocation`}
                     onValueChange={([value]) => change(allocate(weights, factor.id, value, locked))}
                     onThumbKeyDown={(event) => {
