@@ -14,15 +14,11 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 const input = (label: string) => screen.getByRole("spinbutton", { name: `${label} weight` });
 
 describe("settings allocation actions", () => {
-  it("typing reallocates immediately and Undo restores the last allocation", () => {
+  it("typing reallocates immediately", () => {
     render(<SettingsPage />);
     fireEvent.change(input("Attendance"), { target: { value: "40" } });
     expect(input("Attendance")).toHaveValue(40);
     expect(input("Rating")).toHaveValue(20);
-    fireEvent.click(screen.getByRole("button", { name: "Undo last change" }));
-    expect(input("Attendance")).toHaveValue(25);
-    expect(input("Rating")).toHaveValue(25);
-    expect(screen.getByRole("button", { name: "Undo last change" })).toBeDisabled();
   });
   it("Save is enabled with unchanged defaults and with zero weights, and only shows success", () => {
     render(<SettingsPage />);
@@ -36,7 +32,7 @@ describe("settings allocation actions", () => {
     fireEvent.click(save);
     expect(dsToast).toHaveBeenCalledTimes(2);
   });
-  it("Reset returns to 25% each and removes pins; Undo restores weights and pins", () => {
+  it("Reset returns to 25% each and removes pins", () => {
     render(<SettingsPage />);
     fireEvent.click(screen.getByRole("button", { name: "Lock Rating" }));
     fireEvent.change(input("Attendance"), { target: { value: "100" } });
@@ -46,9 +42,6 @@ describe("settings allocation actions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reset to defaults" }));
     expect(input("Attendance")).toHaveValue(25);
     expect(input("Rating")).toBeEnabled();
-    fireEvent.click(screen.getByRole("button", { name: "Undo last change" }));
-    expect(input("Attendance")).toHaveValue(75);
-    expect(input("Rating")).toBeDisabled();
     expect(dsToast).not.toHaveBeenCalled();
   });
   it("locking all four factors in the same tick locks all of them, not just the last click", () => {
@@ -77,15 +70,13 @@ describe("settings allocation actions", () => {
     expect(handle).toHaveAttribute("aria-valuemax", "100");
     expect(handle).toHaveAttribute("aria-valuenow", "30");
   });
-  it("the allocation edge supports keyboard changes including zero and Undo", () => {
+  it("the allocation slider supports keyboard changes, including Home to zero", () => {
     render(<SettingsPage />);
     const handle = screen.getByRole("slider", { name: "Attendance allocation" });
     fireEvent.keyDown(handle, { key: "Home" });
     expect(input("Attendance")).toHaveValue(0);
     expect(input("Rating")).toHaveValue(34);
-    fireEvent.click(screen.getByRole("button", { name: "Undo last change" }));
-    expect(input("Attendance")).toHaveValue(25);
     fireEvent.keyDown(handle, { key: "ArrowRight" });
-    expect(input("Attendance")).toHaveValue(26);
+    expect(input("Attendance")).toHaveValue(1);
   });
 });

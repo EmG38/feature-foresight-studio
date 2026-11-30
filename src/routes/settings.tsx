@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ChevronRight, Check, LockKeyhole, UnlockKeyhole, Undo2 } from "lucide-react";
+import { ChevronRight, Check, LockKeyhole, UnlockKeyhole } from "lucide-react";
 import { AutoScoredBadge } from "@/components/admin/AutoScoredBadge";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { dsToast } from "@/components/ui/ds-toast";
@@ -51,16 +51,14 @@ function FactorWeightInput({
 
 export function SettingsPage() {
   const [allocation, setAllocation] = useState<Allocation>({ weights: DEFAULT_WEIGHTS, locked: [] });
-  const [undo, setUndo] = useState<Allocation | null>(null);
   const [justSaved, setJustSaved] = useState(false);
   const { weights, locked } = allocation;
 
   /** Reads the latest committed state via the updater, so two near-simultaneous
    * changes (e.g. two quick lock clicks) can't silently overwrite each other. */
-  const change = (next: Weights, previous?: Weights) => {
+  const change = (next: Weights) => {
     setAllocation((prev) => {
       if (FACTORS.every((factor) => next[factor.id] === prev.weights[factor.id])) return prev;
-      setUndo({ weights: previous ?? prev.weights, locked: prev.locked });
       return { weights: next, locked: prev.locked };
     });
     setJustSaved(false);
@@ -107,15 +105,12 @@ export function SettingsPage() {
                         aria-label={`${pinned ? "Unlock" : "Lock"} ${factor.label}`} aria-pressed={pinned}
                         title={`${pinned ? "Unlock" : "Lock"} ${factor.label}`}
                         onClick={() => {
-                          setAllocation((prev) => {
-                            setUndo({ weights: prev.weights, locked: prev.locked });
-                            return {
-                              weights: prev.weights,
-                              locked: prev.locked.includes(factor.id)
-                                ? prev.locked.filter((id) => id !== factor.id)
-                                : [...prev.locked, factor.id],
-                            };
-                          });
+                          setAllocation((prev) => ({
+                            weights: prev.weights,
+                            locked: prev.locked.includes(factor.id)
+                              ? prev.locked.filter((id) => id !== factor.id)
+                              : [...prev.locked, factor.id],
+                          }));
                           setJustSaved(false);
                         }}>
                         {pinned ? <LockKeyhole /> : <UnlockKeyhole />}
@@ -152,23 +147,13 @@ export function SettingsPage() {
         </div>
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Button variant="brand-text" size="ds-md" type="button" onClick={() => {
-              setAllocation((prev) => {
-                if (prev.locked.length === 0 && FACTORS.every((f) => prev.weights[f.id] === DEFAULT_WEIGHTS[f.id])) return prev;
-                setUndo({ weights: prev.weights, locked: prev.locked });
-                return { weights: DEFAULT_WEIGHTS, locked: [] };
-              });
-              setJustSaved(false);
-            }}>Reset to defaults</Button>
-            <Button variant="neutral-ghost" size="icon-sm" type="button" disabled={!undo} aria-label="Undo last change" title="Undo last change"
-              onClick={() => {
-                if (!undo) return;
-                setAllocation(undo);
-                setUndo(null);
-                setJustSaved(false);
-              }}><Undo2 /></Button>
-          </div>
+          <Button variant="brand-text" size="ds-md" type="button" onClick={() => {
+            setAllocation((prev) => {
+              if (prev.locked.length === 0 && FACTORS.every((f) => prev.weights[f.id] === DEFAULT_WEIGHTS[f.id])) return prev;
+              return { weights: DEFAULT_WEIGHTS, locked: [] };
+            });
+            setJustSaved(false);
+          }}>Reset to defaults</Button>
           <div className="flex items-center gap-3">
             <span aria-live="polite" className="inline-flex min-w-16 items-center justify-end text-sm text-success-hover">
               {justSaved && <span className="settings-save-result inline-flex items-center gap-1.5"><Check className="settings-save-check h-4 w-4" />Saved</span>}
