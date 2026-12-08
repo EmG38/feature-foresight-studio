@@ -15,6 +15,7 @@ import { excludedPendingEntries } from "@/lib/crew-match/data";
 import { AiTriggerButton } from "@/components/admin/ai/AiTriggerButton";
 import { AiModeFrame } from "@/components/admin/ai/AiModeFrame";
 import { ManualPendingTable } from "@/components/admin/ai/ManualPendingTable";
+import { AiPendingByRole } from "@/components/admin/ai/AiPendingByRole";
 import { ManualJoinedTable } from "@/components/admin/ai/ManualJoinedTable";
 import { SuggestSetupDialog, type SuggestMode } from "@/components/admin/ai/SuggestSetupDialog";
 
@@ -229,12 +230,12 @@ function CrewMatchPage() {
                 </>
               }
             >
-              <ManualPendingTable
+              <AiPendingByRole
                 key={aiRun}
                 pending={pending}
                 onAccept={ai.mode === "zones" ? acceptAndPlace : acceptByRole}
                 onReject={reject}
-                ai={{ acceptLabel: ai.mode === "zones" ? "Accept and place in zones" : "Accept" }}
+                onOverride={override}
               />
             </AiModeFrame>
           )}

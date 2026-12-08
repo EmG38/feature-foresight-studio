@@ -379,7 +379,7 @@ export function MiniAcceptCelebration({ name }: { name: string }) {
   );
 }
 
-function AcceptCelebration({ count }: { count: number }) {
+export function AcceptCelebration({ count }: { count: number }) {
   // Portaled to <body>: the section card clips its contents (rounded overflow + entry
   // animation transform), which would trap a fixed overlay behind/inside the sections.
   return createPortal(
