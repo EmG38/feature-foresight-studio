@@ -16,6 +16,7 @@ import { AiTriggerButton } from "@/components/admin/ai/AiTriggerButton";
 import { AiModeFrame } from "@/components/admin/ai/AiModeFrame";
 import { ManualPendingTable } from "@/components/admin/ai/ManualPendingTable";
 import { AiPendingByRole } from "@/components/admin/ai/AiPendingByRole";
+import { AiZoneSuggestions } from "@/components/admin/ai/AiZoneSuggestions";
 import { ManualJoinedTable } from "@/components/admin/ai/ManualJoinedTable";
 import { SuggestSetupDialog, type SuggestMode } from "@/components/admin/ai/SuggestSetupDialog";
 
@@ -81,7 +82,7 @@ function CrewMatchPage() {
     reject,
     remove,
     override,
-    splitIntoZones,
+    placeInZones,
   } = useCrewMatch();
   const setTab = (t: Tab) => {
     setTabRaw(t);
@@ -187,7 +188,7 @@ function CrewMatchPage() {
             {tab === "Joined" && !aiOn && (
               <AiTriggerButton
                 onClick={() => setAi({ tab: "Joined" })}
-                disabled={!zonesReady || counts.Joined === 0}
+                disabled={counts.Joined === 0}
               >
                 Split into zones with AI
               </AiTriggerButton>
@@ -263,7 +264,7 @@ function CrewMatchPage() {
           {tab === "Joined" && ai?.tab === "Joined" && (
             <AiModeFrame
               title="Split into zones with AI"
-              subtitle="Places people without a zone using each zone's staffing needs. No one already in a zone moves."
+              subtitle="Suggested zones for joined people without one, based on each zone's staffing needs. No one already in a zone moves."
               onExit={() => setAi(null)}
             >
               {zone && (
@@ -285,28 +286,7 @@ function CrewMatchPage() {
                   </Button>
                 </div>
               )}
-              {joined.length === 0 && (
-                <p className="mb-4 rounded-card border border-dashed border-primary-soft bg-background/70 px-5 py-4 text-sm text-neutral-muted">
-                  Everyone already has a zone. Accept more people from Pending, then split again.
-                </p>
-              )}
-              {joined.length > 0 && (
-                <div className="mb-4 flex flex-wrap items-center gap-3">
-                  <p className="flex-1 text-sm text-neutral-muted">
-                    <strong className="text-foreground">{joined.length}</strong> joined applicants
-                    have no zone yet.
-                  </p>
-                  <Button
-                    variant="brand"
-                    size="ds-sm"
-                    type="button"
-                    onClick={() => splitIntoZones()}
-                  >
-                    Split all into zones
-                  </Button>
-                </div>
-              )}
-              <ManualJoinedTable joined={joined} placed={placedRows} />
+              <AiZoneSuggestions groups={groups} joined={joined} onPlace={placeInZones} />
             </AiModeFrame>
           )}
           {tab === "Rejected" && (

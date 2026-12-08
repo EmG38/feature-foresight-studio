@@ -19,6 +19,8 @@ export interface CrewMatchState {
   override: (id: string, targetRole: Role) => void;
   /** Split into zones: place everyone currently Joined with no zone (optionally scoped to one role). */
   splitIntoZones: (role?: Role) => void;
+  /** AI Joined: place these joined people into the zones the admin confirmed (person id → zone group id). */
+  placeInZones: (placements: { id: string; groupId: string }[]) => void;
 }
 
 // Keep context identity outside the refreshable provider component module.

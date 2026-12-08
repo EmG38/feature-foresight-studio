@@ -174,6 +174,36 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
       });
   };
 
+  const placeInZones = (placements: { id: string; groupId: string }[]) => {
+    const prev = snapshot();
+    const now = new Date();
+    const nextGroups = groups.map((g) => ({ ...g, roles: g.roles.map((r) => ({ ...r })) }));
+    const target = new Map(placements.map((p) => [p.id, p.groupId]));
+    const stay: JoinedEntry[] = [];
+    const moved: MovedEntry[] = [];
+    for (const entry of joined) {
+      const g = nextGroups.find((x) => x.id === target.get(entry.candidate.id));
+      const r = g?.roles.find((x) => x.role === entry.role);
+      if (!g || !r || r.filled >= r.quota) {
+        stay.push(entry);
+        continue;
+      }
+      r.filled += 1;
+      moved.push({ candidate: entry.candidate, zone: g.zone, role: entry.role, shift: g.shift, date: now });
+    }
+    if (moved.length === 0) return;
+    setGroups(nextGroups);
+    setJoined(stay);
+    setPlaced((p) => [...moved, ...p]);
+    notify(
+      moved.length === 1
+        ? `Placed ${moved[0]!.candidate.name} in ${moved[0]!.zone}`
+        : `Placed ${moved.length} people into zones`,
+      prev,
+      "They've been notified of their zone",
+    );
+  };
+
   return (
     <CrewMatchContext.Provider
       value={{
@@ -190,6 +220,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         remove,
         override,
         splitIntoZones,
+        placeInZones,
       }}
     >
       {children}
