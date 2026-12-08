@@ -35,11 +35,14 @@ interface Props {
   onAcceptAndSplit: (role: Role, ids: string[]) => void;
   onReject: (id: string, reason: string) => void;
   onOverride: (id: string, targetRole: Role) => void;
+  /** Set by AI mode: "role" joins people without a zone, "zones" places them in zones in the same step. */
+  mode?: "role" | "zones";
 }
 
 export function QueueTab({
   pending,
   groups,
+  mode,
   onAcceptByRole,
   onAcceptAndSplit,
   onReject,
@@ -89,6 +92,7 @@ export function QueueTab({
             onReject={onReject}
             onOverride={onOverride}
             onAccepted={celebrate}
+            mode={mode}
           />
         ))}
       </Accordion>
@@ -108,7 +112,9 @@ function RoleSection({
   onReject,
   onOverride,
   onAccepted,
+  mode,
 }: {
+  mode?: Props["mode"];
   pg: PendingRoleGroup;
   groups: ZoneGroup[];
   i: number;
@@ -123,7 +129,8 @@ function RoleSection({
   const ids = pendingReadyIds(pg);
   const pct = pg.quota ? Math.min(pg.filled / pg.quota, 1) * 100 : 100;
   const canSplitNow = zoneOpenForRole(groups, pg.role) > 0;
-  const [alsoZone, setAlsoZone] = useState(false);
+  const [alsoZoneChoice, setAlsoZone] = useState(false);
+  const alsoZone = mode ? mode === "zones" : alsoZoneChoice;
   const [burst, setBurst] = useState<number | null>(null);
   const acceptAll = () => {
     setBurst(ids.length);
@@ -160,11 +167,11 @@ function RoleSection({
         <div className="flex items-center gap-3">
           {ids.length > 0 && (
             <div className="relative flex items-center gap-2">
-              {canSplitNow && (
+              {canSplitNow && !mode && (
                 <label className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs text-primary-hover">
                   <input
                     type="checkbox"
-                    checked={alsoZone}
+                    checked={alsoZoneChoice}
                     onChange={(e) => setAlsoZone(e.target.checked)}
                     className="h-3.5 w-3.5 accent-primary"
                   />

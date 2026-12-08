@@ -25,5 +25,4 @@ class ResizeObserverStub {
   unobserve() {}
   disconnect() {}
 }
-// @ts-expect-error -- test-only stub, not a spec-complete ResizeObserver
 window.ResizeObserver = ResizeObserverStub;

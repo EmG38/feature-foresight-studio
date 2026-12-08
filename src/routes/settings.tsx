@@ -130,7 +130,7 @@ export function SettingsPage() {
                    * allocate()'s clamp below, same as the number input. */}
                   <Slider className="mt-3" value={[weights[factor.id]]} min={0} max={100}
                     step={1} disabled={fixed} thumbLabel={`${factor.label} allocation`}
-                    onValueChange={([value]) => change(allocate(weights, factor.id, value, locked))}
+                    onValueChange={([value]) => change(allocate(weights, factor.id, value ?? 0, locked))}
                     onThumbKeyDown={(event) => {
                       if (!event.shiftKey) return;
                       const delta = event.key === "ArrowRight" || event.key === "ArrowUp" ? 10
