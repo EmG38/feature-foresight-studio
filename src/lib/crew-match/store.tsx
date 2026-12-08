@@ -98,6 +98,32 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
       );
   };
 
+  /** AI "Pick and place them in zones": accept these ids across any roles and place only them into zones. */
+  const acceptAndPlace = (ids: string[]) => {
+    const prev = snapshot();
+    const now = new Date();
+    const a = acceptByRoleFn(pending, ids, now);
+    const s = splitIntoZonesFn(groups, a.joined, now);
+    setPending(a.pending);
+    setGroups(s.groups);
+    setJoined((j) => [...s.joined, ...j]);
+    setPlaced((p) => [...s.placed, ...p]);
+    if (s.placed.length > 0)
+      notify(
+        `Accepted and placed ${s.placed.length} ${s.placed.length === 1 ? "person" : "people"} into zones`,
+        prev,
+        s.joined.length > 0
+          ? `${s.joined.length} joined without a zone (no open place)`
+          : undefined,
+      );
+    else if (a.joined.length > 0)
+      notify(
+        `Accepted ${a.joined.length} people`,
+        prev,
+        "No open zone place yet, they joined without a zone",
+      );
+  };
+
   const reject = (id: string, reason: string) => {
     const prev = snapshot();
     const r = rejectPendingCandidate(pending, id, reason, new Date());
@@ -159,6 +185,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         removed,
         acceptByRole,
         acceptAndSplit,
+        acceptAndPlace,
         reject,
         remove,
         override,

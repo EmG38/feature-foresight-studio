@@ -8,9 +8,6 @@ import { ChevronRight, Pencil } from "lucide-react";
 import { ScoringRulesDialog } from "@/components/admin/ScoringRulesDialog";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { cn } from "@/lib/utils";
-import { QueueTab } from "@/components/admin/QueueTab";
-import { ApplicantSearch } from "@/components/admin/ApplicantSearch";
-import { JoinedSection } from "@/components/admin/JoinedSection";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
 import { ZONES } from "@/lib/crew-match/zones";
@@ -65,7 +62,12 @@ function CrewMatchPage() {
   const [tab, setTabRaw] = useState<Tab>(zone ? "Joined" : "Pending");
   const [rulesOpen, setRulesOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
-  const [ai, setAi] = useState<AiState>(zone ? { tab: "Joined" } : null);
+  const [ai, setAiRaw] = useState<AiState>(zone ? { tab: "Joined" } : null);
+  const [aiRun, setAiRun] = useState(0);
+  const setAi = (next: AiState) => {
+    setAiRaw(next);
+    setAiRun((n) => n + 1);
+  };
   const {
     groups,
     pending,
@@ -74,7 +76,7 @@ function CrewMatchPage() {
     rejected,
     removed,
     acceptByRole,
-    acceptAndSplit,
+    acceptAndPlace,
     reject,
     remove,
     override,
@@ -227,31 +229,13 @@ function CrewMatchPage() {
                 </>
               }
             >
-              <ApplicantSearch
+              <ManualPendingTable
+                key={aiRun}
                 pending={pending}
-                onAcceptByRole={
-                  ai.mode === "zones"
-                    ? (ids) =>
-                        ids.forEach((id) => {
-                          const pg = pending.find((g) => g.candidates.some((c) => c.id === id));
-                          if (pg) acceptAndSplit(pg.role, [id]);
-                        })
-                    : acceptByRole
-                }
+                onAccept={ai.mode === "zones" ? acceptAndPlace : acceptByRole}
                 onReject={reject}
-                onOverride={override}
+                ai={{ acceptLabel: ai.mode === "zones" ? "Accept and place in zones" : "Accept" }}
               />
-              <div className="mt-6">
-                <QueueTab
-                  mode={ai.mode}
-                  pending={pending}
-                  groups={groups}
-                  onAcceptByRole={acceptByRole}
-                  onAcceptAndSplit={acceptAndSplit}
-                  onReject={reject}
-                  onOverride={override}
-                />
-              </div>
             </AiModeFrame>
           )}
           {tab === "Joined" && !aiOn && (
@@ -305,13 +289,23 @@ function CrewMatchPage() {
                   Everyone already has a zone. Accept more people from Pending, then split again.
                 </p>
               )}
-              <JoinedSection joined={joined} onSplit={splitIntoZones} />
-              <MovedTable
-                entries={placedRows}
-                kind="placed"
-                empty="No one placed yet"
-                onRemove={remove}
-              />
+              {joined.length > 0 && (
+                <div className="mb-4 flex flex-wrap items-center gap-3">
+                  <p className="flex-1 text-sm text-neutral-muted">
+                    <strong className="text-foreground">{joined.length}</strong> joined applicants
+                    have no zone yet.
+                  </p>
+                  <Button
+                    variant="brand"
+                    size="ds-sm"
+                    type="button"
+                    onClick={() => splitIntoZones()}
+                  >
+                    Split all into zones
+                  </Button>
+                </div>
+              )}
+              <ManualJoinedTable joined={joined} placed={placedRows} />
             </AiModeFrame>
           )}
           {tab === "Rejected" && (

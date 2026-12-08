@@ -12,6 +12,8 @@ export interface CrewMatchState {
   acceptByRole: (ids: string[]) => void;
   /** Suggest by role + Split into zones in one step (the opt-in combined path). */
   acceptAndSplit: (role: Role, ids: string[]) => void;
+  /** Accept ids across roles and place only them into zones (AI "Pick and place them in zones"). */
+  acceptAndPlace: (ids: string[]) => void;
   reject: (id: string, reason: string) => void;
   remove: (id: string, reason: string) => void;
   override: (id: string, targetRole: Role) => void;
