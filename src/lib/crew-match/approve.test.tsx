@@ -2,7 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { CrewMatchProvider } from "./store";
 import { useCrewMatch } from "./context";
-import { MOCK_GROUPS, MOCK_PENDING, pendingByZone } from "./data";
+import { MOCK_GROUPS, MOCK_PENDING, ONE_ZONE_GROUPS, pendingByZone } from "./data";
 
 afterEach(cleanup);
 const setup = () => renderHook(() => useCrewMatch(), { wrapper: CrewMatchProvider });
@@ -68,5 +68,22 @@ describe("Pending by zone preview", () => {
       );
       expect(seen.sort()).toEqual(pg.candidates.map((c) => c.id).sort());
     }
+  });
+});
+
+describe("Proposal 2 one-zone event", () => {
+  it("has one zone holding every role, with the same needs as the 5-zone event", () => {
+    expect(ONE_ZONE_GROUPS).toHaveLength(1);
+    for (const pg of MOCK_PENDING) {
+      const r = ONE_ZONE_GROUPS[0]!.roles.find((x) => x.role === pg.role);
+      expect(r?.quota).toBe(pg.quota);
+    }
+  });
+  it("switching the demo event resets to that layout", () => {
+    const { result } = setup();
+    act(() => result.current.approve(["c1"]));
+    act(() => result.current.setZoneLayout("one"));
+    expect(result.current.groups).toHaveLength(1);
+    expect(result.current.joined).toEqual([]);
   });
 });

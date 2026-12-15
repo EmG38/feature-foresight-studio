@@ -1028,3 +1028,28 @@ export function pendingByZone(groups: ZoneGroup[], pending: PendingRoleGroup[]):
   }
   return out;
 }
+
+/**
+ * Proposal 2's one-zone demo event: every event has at least one zone, and here every role sits
+ * under that single zone. Needs and filled counts are the five-zone event's totals per role.
+ */
+export const ONE_ZONE_GROUPS: ZoneGroup[] = [
+  {
+    id: "z-one",
+    zone: "Zone 1",
+    area: "Main Venue",
+    shift: "Full day · 08:00–02:00",
+    roles: ROLES.map((r) => ({
+      id: `z-one:${r}`,
+      role: r,
+      quota: MOCK_GROUPS.reduce(
+        (n, g) => n + g.roles.filter((x) => x.role === r).reduce((m, x) => m + x.quota, 0),
+        0,
+      ),
+      filled: MOCK_GROUPS.reduce(
+        (n, g) => n + g.roles.filter((x) => x.role === r).reduce((m, x) => m + x.filled, 0),
+        0,
+      ),
+    })).filter((r) => r.quota > 0),
+  },
+];

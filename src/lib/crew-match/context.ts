@@ -38,6 +38,9 @@ export interface CrewMatchState {
   assignZone: (ids: string[], groupId: string) => void;
   /** Joined: take these people out of their zone; they stay joined with "No zone". */
   unassignZone: (ids: string[]) => void;
+  /** Demo only: which mock event is loaded (5 zones, or 1 zone holding every role). Switching resets the demo. */
+  zoneLayout: "five" | "one";
+  setZoneLayout: (layout: "five" | "one") => void;
 }
 
 // Keep context identity outside the refreshable provider component module.

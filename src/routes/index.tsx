@@ -19,6 +19,7 @@ import { AiPendingByRole } from "@/components/admin/ai/AiPendingByRole";
 import { AiZoneSuggestions } from "@/components/admin/ai/AiZoneSuggestions";
 import { ManualJoinedTable } from "@/components/admin/ai/ManualJoinedTable";
 import { SuggestSetupDialog, type SuggestMode } from "@/components/admin/ai/SuggestSetupDialog";
+import { OneZoneBanner, ProposalSwitch } from "@/components/admin/ai/ProposalSwitch";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -37,7 +38,13 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  validateSearch: zodValidator(z.object({ zone: z.string().optional().catch(undefined) })),
+  validateSearch: zodValidator(
+    z.object({
+      zone: z.string().optional().catch(undefined),
+      /** Which design proposal to show: 1 (default) or 2. */
+      p: z.coerce.number().int().min(1).max(2).optional().catch(undefined),
+    }),
+  ),
   component: CrewMatchPage,
 });
 
@@ -59,7 +66,8 @@ type Tab = (typeof TABS)[number];
 type AiState = null | { tab: "Pending"; mode: SuggestMode } | { tab: "Joined" };
 
 function CrewMatchPage() {
-  const { zone } = Route.useSearch();
+  const { zone, p } = Route.useSearch();
+  const proposal: 1 | 2 = p === 2 ? 2 : 1;
   const navigate = useNavigate({ from: "/" });
   const [tab, setTabRaw] = useState<Tab>(zone ? "Joined" : "Pending");
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -79,7 +87,16 @@ function CrewMatchPage() {
     removed,
     override,
     placeInZones,
+    zoneLayout,
+    setZoneLayout,
   } = useCrewMatch();
+  const switchProposal = (next: 1 | 2) => {
+    setAi(null);
+    // Proposal 1 always shows the five-zone event, exactly as built.
+    if (next === 1) setZoneLayout("five");
+    navigate({ search: (s) => ({ ...s, p: next === 2 ? 2 : undefined }) });
+  };
+  const oneZone = proposal === 2 && groups.length === 1;
   const setTab = (t: Tab) => {
     setTabRaw(t);
     setAi(null);
@@ -156,6 +173,15 @@ function CrewMatchPage() {
         })}
       </nav>
       <section className="px-8 py-6">
+        <ProposalSwitch
+          proposal={proposal}
+          onChange={switchProposal}
+          layout={zoneLayout}
+          onLayout={(l) => {
+            setAi(null);
+            setZoneLayout(l);
+          }}
+        />
         <div className="flex flex-wrap items-center gap-3">
           <div role="tablist" className="inline-flex gap-1 rounded-pill border border-border p-1">
             {TABS.map((t) => (
@@ -177,7 +203,12 @@ function CrewMatchPage() {
           </div>
           <div className="ml-auto">
             {tab === "Pending" && !aiOn && (
-              <AiTriggerButton onClick={() => setSetupOpen(true)} disabled={pendingCount === 0}>
+              <AiTriggerButton
+                onClick={() =>
+                  proposal === 2 ? setAi({ tab: "Pending", mode: "zones" }) : setSetupOpen(true)
+                }
+                disabled={pendingCount === 0}
+              >
                 Suggest with AI
               </AiTriggerButton>
             )}
@@ -217,7 +248,9 @@ function CrewMatchPage() {
                     variant="brand-outline"
                     size="ds-sm"
                     type="button"
-                    onClick={() => setSetupOpen(true)}
+                    onClick={() =>
+                      proposal === 2 ? setAi({ tab: "Pending", mode: "zones" }) : setSetupOpen(true)
+                    }
                     className="border-white/60 bg-white/10 text-white hover:border-white hover:text-white"
                   >
                     Suggest again
@@ -225,7 +258,8 @@ function CrewMatchPage() {
                 </>
               }
             >
-              <AiPendingByRole key={`${aiRun}-${ai.mode}`} mode={ai.mode} />
+              {oneZone && <OneZoneBanner />}
+              <AiPendingByRole key={`${aiRun}-${ai.mode}-${zoneLayout}`} mode={ai.mode} />
             </AiModeFrame>
           )}
           {tab === "Joined" && !aiOn && (
@@ -233,8 +267,16 @@ function CrewMatchPage() {
               {joined.length > 0 && (
                 <div className="mb-4 flex flex-wrap items-center gap-3 rounded-card border border-warning-300 bg-warning-0 px-5 py-3.5 text-sm">
                   <span className="flex-1">
-                    <strong>{joined.length} joined applicants have no zone.</strong> Staff can't
-                    check in on the event day without a zone and a zone supervisor.
+                    {proposal === 2 ? (
+                      <strong>
+                        {joined.length} crew have no zone. Split them into zones with AI
+                      </strong>
+                    ) : (
+                      <>
+                        <strong>{joined.length} joined applicants have no zone.</strong> Staff can't
+                        check in on the event day without a zone and a zone supervisor.
+                      </>
+                    )}
                   </span>
                   <Button
                     variant="brand-text"
@@ -274,6 +316,7 @@ function CrewMatchPage() {
                   </Button>
                 </div>
               )}
+              {oneZone && <OneZoneBanner />}
               <AiZoneSuggestions groups={groups} joined={joined} onPlace={placeInZones} />
             </AiModeFrame>
           )}

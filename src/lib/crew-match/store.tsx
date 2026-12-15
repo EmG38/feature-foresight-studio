@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
   MOCK_GROUPS,
+  ONE_ZONE_GROUPS,
   MOCK_PENDING,
   MOCK_REJECTED,
   acceptByRole as acceptByRoleFn,
@@ -35,6 +36,17 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
   const [placed, setPlaced] = useState<MovedEntry[]>([]);
   const [rejected, setRejected] = useState<MovedEntry[]>(MOCK_REJECTED);
   const [removed, setRemoved] = useState<MovedEntry[]>([]);
+  const [zoneLayout, setLayout] = useState<"five" | "one">("five");
+  const setZoneLayout = (layout: "five" | "one") => {
+    if (layout === zoneLayout) return;
+    setLayout(layout);
+    setGroups(layout === "one" ? ONE_ZONE_GROUPS : MOCK_GROUPS);
+    setPending(MOCK_PENDING);
+    setJoined([]);
+    setPlaced([]);
+    setRejected(MOCK_REJECTED);
+    setRemoved([]);
+  };
 
   const snapshot = (): Snapshot => ({ groups, pending, joined, placed, rejected, removed });
   const restore = (s: Snapshot) => {
@@ -426,6 +438,8 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         removeJoined,
         assignZone,
         unassignZone,
+        zoneLayout,
+        setZoneLayout,
       }}
     >
       {children}
