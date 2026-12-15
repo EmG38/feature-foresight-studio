@@ -60,12 +60,12 @@ describe("Joined bulk actions", () => {
 });
 
 describe("Pending by zone preview", () => {
-  it("puts every Pending applicant under exactly one zone that needs their role", () => {
-    const zones = pendingByZone(MOCK_GROUPS, MOCK_PENDING);
+  it("lists every Pending applicant once: in a zone that needs their role, or unassigned", () => {
+    const { zones, unassigned } = pendingByZone(MOCK_GROUPS, MOCK_PENDING);
     for (const pg of MOCK_PENDING) {
-      const seen = zones.flatMap((z) =>
-        z.roles.filter((r) => r.role === pg.role).flatMap((r) => r.candidates.map((c) => c.id)),
-      );
+      const seen = [...zones.flatMap((z) => z.roles), ...unassigned]
+        .filter((r) => r.role === pg.role)
+        .flatMap((r) => r.candidates.map((c) => c.id));
       expect(seen.sort()).toEqual(pg.candidates.map((c) => c.id).sort());
     }
   });
@@ -98,6 +98,31 @@ describe("Rejecting", () => {
       expect(result.current.rejected.find((m) => m.candidate.id === id)?.reason).toBe(
         "No reason given",
       );
+  });
+});
+
+describe("Without a zone", () => {
+  const filledOf = (r: { current: ReturnType<typeof useCrewMatch> }, role: string) =>
+    r.current.pending.find((p) => p.role === role)!.filled;
+
+  it("accepting without a zone takes no place until they get one", () => {
+    const { result } = setup();
+    const before = filledOf(result, "Security");
+    act(() => result.current.approve(["c1"], { zoneOf: { c1: null } }));
+    expect(result.current.joined.find((j) => j.candidate.id === "c1")?.keptWithoutZone).toBe(true);
+    expect(filledOf(result, "Security")).toBe(before);
+    const g = result.current.groups.find((x) => x.roles.some((r) => r.role === "Security"))!;
+    act(() => result.current.assignZone(["c1"], g.id));
+    expect(filledOf(result, "Security")).toBe(before + 1);
+    act(() => result.current.removeJoined(["c1"], ""));
+    expect(filledOf(result, "Security")).toBe(before);
+  });
+
+  it("rejecting a joined person moves them to Rejected with the reason", () => {
+    const { result } = setup();
+    act(() => result.current.rejectJoined(["j7"], "Score below 40%"));
+    expect(result.current.joined.some((j) => j.candidate.id === "j7")).toBe(false);
+    expect(result.current.rejected[0]).toMatchObject({ reason: "Score below 40%" });
   });
 });
 

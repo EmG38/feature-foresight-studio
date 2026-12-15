@@ -1,9 +1,10 @@
 import { toast } from "sonner";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { dsToast } from "@/components/ui/ds-toast";
 import { SUCCESS_MS } from "@/components/ui/popup-modal";
 import {
   acceptByRole as acceptByRoleFn,
+  countFilled,
   rejectPendingCandidate,
   removePlaced,
   CURRENT_ROLE,
@@ -31,8 +32,13 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
   const [scenario, setScenarioId] = useState<ScenarioId>("normal");
   const [start] = useState(() => scenarioData("normal"));
   const [groups, setGroups] = useState<ZoneGroup[]>(start.groups);
-  const [pending, setPending] = useState<PendingRoleGroup[]>(start.pending);
+  const [applicants, setPending] = useState<PendingRoleGroup[]>(start.pending);
   const [joined, setJoined] = useState<JoinedEntry[]>(start.joined);
+  // How full each role is always follows from the zones and the joined list, never kept by hand.
+  const pending = useMemo(
+    () => countFilled(applicants, groups, joined),
+    [applicants, groups, joined],
+  );
   const [placed, setPlaced] = useState<MovedEntry[]>(start.placed);
   const [rejected, setRejected] = useState<MovedEntry[]>(start.rejected);
   const [removed, setRemoved] = useState<MovedEntry[]>(start.removed);
@@ -233,13 +239,18 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
 
   const approve = (
     ids: string[],
-    opts: { role?: Role; shift?: string; groupId?: string; zoneOf?: Record<string, string> } = {},
+    opts: {
+      role?: Role;
+      shift?: string;
+      groupId?: string;
+      zoneOf?: Record<string, string | null>;
+    } = {},
   ) => {
     const prev = snapshot();
     const now = new Date();
     const want = new Set(ids);
     const newJoined: JoinedEntry[] = [];
-    let next = pending.map((pg) => {
+    const next = pending.map((pg) => {
       const taken = pg.candidates.filter((c) => want.has(c.id));
       for (const c of taken)
         newJoined.push({
@@ -247,17 +258,13 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
           role: opts.role ?? pg.role,
           date: now,
           shift: opts.shift,
+          ...(opts.zoneOf?.[c.id] === null ? { keptWithoutZone: true } : {}),
         });
       return taken.length
         ? { ...pg, candidates: pg.candidates.filter((c) => !taken.includes(c)) }
         : pg;
     });
     if (newJoined.length === 0) return;
-    // Count each person against the role they join (the new one when the admin changed it).
-    next = next.map((pg) => {
-      const n = newJoined.filter((j) => j.role === pg.role).length;
-      return n ? { ...pg, filled: pg.filled + n } : pg;
-    });
     let nextGroups = groups;
     const zoned: MovedEntry[] = [];
     const stay: JoinedEntry[] = [];
@@ -286,7 +293,11 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         ? "Request approved. Contract sent to applicant."
         : "Request approved. Contracts sent to selected applicants.",
       prev,
-      missed ? `Joined without a zone: ${missed.zone} doesn't need a ${missed.role}` : undefined,
+      missed
+        ? `Joined without a zone: ${missed.zone} doesn't need a ${missed.role}`
+        : newJoined.some((j) => j.keptWithoutZone)
+          ? `${newJoined.filter((j) => j.keptWithoutZone).length} joined without a zone`
+          : undefined,
     );
   };
 
@@ -305,7 +316,8 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     notify(rejectedMessage(moved.length), prev);
   };
 
-  const removeJoined = (ids: string[], reason: string) => {
+  /** Take joined people off the event, zoned or not. Their place reopens. */
+  const leaveEvent = (ids: string[], reason: string, to: "removed" | "rejected") => {
     const prev = snapshot();
     const now = new Date();
     const want = new Set(ids);
@@ -316,7 +328,6 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         gs = bump(gs, m.zone, m.role, -1);
         out.push({ ...m, reason: reason || NO_REASON, date: now, source: CURRENT_ROLE });
       }
-    const freed = new Map<string, number>();
     for (const j of joined)
       if (want.has(j.candidate.id)) {
         out.push({
@@ -326,25 +337,21 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
           reason: reason || NO_REASON,
           source: CURRENT_ROLE,
         });
-        freed.set(j.role, (freed.get(j.role) ?? 0) + 1);
       }
     if (out.length === 0) return;
     setGroups(gs);
     setPlaced((x) => x.filter((m) => !want.has(m.candidate.id)));
     setJoined((x) => x.filter((j) => !want.has(j.candidate.id)));
-    setPending((p) =>
-      p.map((pg) =>
-        freed.get(pg.role) ? { ...pg, filled: Math.max(pg.filled - freed.get(pg.role)!, 0) } : pg,
-      ),
-    );
-    setRemoved((x) => [...out, ...x]);
+    (to === "removed" ? setRemoved : setRejected)((x) => [...out, ...x]);
     notify(
       out.length === 1
-        ? "Applicant removed successfully."
-        : `${out.length} applicants removed successfully.`,
+        ? `Applicant ${to} successfully.`
+        : `${out.length} applicants ${to} successfully.`,
       prev,
     );
   };
+  const removeJoined = (ids: string[], reason: string) => leaveEvent(ids, reason, "removed");
+  const rejectJoined = (ids: string[], reason: string) => leaveEvent(ids, reason, "rejected");
 
   const assignZone = (ids: string[], groupId: string) => {
     const g = groups.find((x) => x.id === groupId);
@@ -438,18 +445,12 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     const prev = snapshot();
     const now = new Date();
     const want = new Set(ids);
-    const delta = new Map<string, number>();
-    const moveCount = (from: string) => {
-      delta.set(from, (delta.get(from) ?? 0) - 1);
-      delta.set(change.role, (delta.get(change.role) ?? 0) + 1);
-    };
     let gs = groups;
     let n = 0;
     const unzoned: JoinedEntry[] = [];
     const nextPlaced = placed.flatMap((m) => {
       if (!want.has(m.candidate.id)) return [m];
       n++;
-      moveCount(m.role);
       gs = bump(gs, m.zone, m.role, -1);
       const fits = groups.find((g) => g.zone === m.zone)?.roles.some((r) => r.role === change.role);
       if (fits) {
@@ -462,16 +463,12 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     const nextJoined = joined.map((j) => {
       if (!want.has(j.candidate.id)) return j;
       n++;
-      moveCount(j.role);
       return { ...j, ...change, keptWithoutZone: false };
     });
     if (n === 0) return;
     setGroups(gs);
     setPlaced(nextPlaced);
     setJoined([...unzoned, ...nextJoined]);
-    setPending((p) =>
-      p.map((pg) => ({ ...pg, filled: Math.max(pg.filled + (delta.get(pg.role) ?? 0), 0) })),
-    );
     notify(
       n === 1 ? "Role updated. Applicant notified." : `Role updated for ${n} applicants.`,
       prev,
@@ -500,6 +497,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         approve,
         rejectMany,
         removeJoined,
+        rejectJoined,
         assignZone,
         unassignZone,
         editRole,

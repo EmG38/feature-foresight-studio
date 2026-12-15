@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { PopupModal } from "@/components/ui/popup-modal";
+import { LOW_SCORE } from "@/lib/crew-match/data";
 
 interface Props {
   open: boolean;
@@ -7,29 +8,41 @@ interface Props {
   count?: number;
   /** remove: the same pop-up for taking people out of Joined. */
   action?: "reject" | "remove";
+  /** "Reject all below 40%": says so, and fills in the reason (still editable). */
+  lowScore?: boolean;
   onClose: () => void;
   onReject: (reason: string) => void;
 }
 
 /** "Confirm Rejection" pop-up from Figma (and its "Confirm Removal" twin). The reason is optional. */
-export function RejectDialog({ open, count = 1, action = "reject", onClose, onReject }: Props) {
+export function RejectDialog({
+  open,
+  count = 1,
+  action = "reject",
+  lowScore = false,
+  onClose,
+  onReject,
+}: Props) {
   const [reason, setReason] = useState("");
+  useLayoutEffect(() => {
+    if (open) setReason(lowScore ? `Score below ${LOW_SCORE}%` : "");
+  }, [open, lowScore]);
   const verb = action === "reject" ? "Reject" : "Remove";
   const noun = action === "reject" ? "Rejection" : "Removal";
-  const close = () => {
-    setReason("");
-    onClose();
-  };
   return (
     <PopupModal
       open={open}
-      onClose={close}
+      onClose={onClose}
       tone="danger"
       title={`Confirm ${noun}`}
       lead={
-        count > 1 && (
+        (count > 1 || lowScore) && (
           <p className="text-center">
-            You are about to {verb} {count} selected applicants.
+            You are about to {verb} {count}{" "}
+            {lowScore
+              ? `${count === 1 ? "applicant" : "applicants"} with a score below ${LOW_SCORE}%`
+              : "selected applicants"}
+            .
           </p>
         )
       }
@@ -37,7 +50,7 @@ export function RejectDialog({ open, count = 1, action = "reject", onClose, onRe
       confirmLabel={verb}
       onConfirm={() => {
         onReject(reason.trim());
-        close();
+        onClose();
       }}
     >
       <label className="block">

@@ -4,13 +4,22 @@ import { PopupModal, ProfileCard } from "@/components/ui/popup-modal";
 import { HeadsUpNote } from "@/components/admin/TierChip";
 import { cn } from "@/lib/utils";
 import { fireConfetti } from "@/lib/confetti";
-import { ROLES, SHIFTS, type Candidate, type Role } from "@/lib/crew-match/data";
+import {
+  LOW_SCORE,
+  ROLES,
+  SHIFTS,
+  isLowScore,
+  type Candidate,
+  type Role,
+} from "@/lib/crew-match/data";
 
 export interface ApproveTarget {
   c: Candidate;
   role: Role;
   /** Zone name, when this person is going straight into a zone. */
   zone?: string | undefined;
+  /** No zone has a place for them: they join without one. */
+  noZone?: boolean | undefined;
 }
 
 export type RoleChange = { role: Role; shift: string };
@@ -68,18 +77,22 @@ export function ApproveDialog({
   const flagged = shown.targets.filter((t) => t.c.headsUp).length;
   const ai = shown.variant !== "approve";
   const place = shown.variant === "place";
+  const noZone = n > 0 && shown.targets.every((t) => t.noZone);
+  const low = shown.targets.filter((t) => isLowScore(t.c)).length;
   const title = place
     ? `Confirm zones for ${people(n)}?`
     : ai
-      ? `Accept ${people(n)}?`
+      ? `Accept ${people(n)}${noZone ? " without a zone" : ""}?`
       : "Approve Request";
   const description = place
     ? "They'll be notified of their zone. You can still change it in the Joined list."
-    : ai
-      ? "They'll move to the Joined list. You can still edit their role and zone there."
-      : single
-        ? "This action requires your attention. Please review the details before proceeding."
-        : "This action will apply to all selected applicants.";
+    : noZone
+      ? "They'll move to the Joined list without a zone. You can assign one there later."
+      : ai
+        ? "They'll move to the Joined list. You can still edit their role and zone there."
+        : single
+          ? "This action requires your attention. Please review the details before proceeding."
+          : "This action will apply to all selected applicants.";
 
   return (
     <PopupModal
@@ -92,7 +105,7 @@ export function ApproveDialog({
           <div className="flex flex-col gap-3">
             <ProfileCard
               name={single.c.name}
-              sub={`${place ? "Role" : "Requested Role"}: ${single.role}${ai && single.zone ? ` · ${single.zone}` : ""}`}
+              sub={`${place ? "Role" : "Requested Role"}: ${single.role}${ai && single.zone ? ` · ${single.zone}` : noZone ? " · No zone" : ""}`}
             />
             {single.c.headsUp && <HeadsUpNote>{single.c.headsUp}</HeadsUpNote>}
           </div>
@@ -120,16 +133,23 @@ export function ApproveDialog({
               }
             : {
                 title: `${people(n)} accepted. ${n === 1 ? "Contract" : "Contracts"} sent.`,
-                text: "They're now in the Joined list.",
+                text: noZone
+                  ? "They're now in the Joined list, without a zone."
+                  : "They're now in the Joined list.",
               }
       }
     >
-      {(shown.allowChange || (!single && flagged > 0)) && (
+      {(shown.allowChange || (!single && (flagged > 0 || (ai && low > 0)))) && (
         <div className="flex flex-col gap-4">
           {!single && flagged > 0 && (
             <HeadsUpNote>
               {flagged} of them {flagged === 1 ? "has" : "have"} something to check, like an expired
               document.
+            </HeadsUpNote>
+          )}
+          {!single && ai && low > 0 && (
+            <HeadsUpNote>
+              {low} of them {low === 1 ? "scores" : "score"} below {LOW_SCORE}%.
             </HeadsUpNote>
           )}
           {shown.allowChange && (
@@ -177,16 +197,27 @@ const MAX_CHIPS = 6;
 function Breakdown({ targets, verb }: { targets: ApproveTarget[]; verb: string }) {
   const roles = new Set(targets.map((t) => t.role));
   const zones = new Set(targets.flatMap((t) => (t.zone ? [t.zone] : [])));
+  const without = targets.filter((t) => t.noZone).length;
+  const mixed = without > 0 && without < targets.length;
   const tally = (label: (t: ApproveTarget) => string) => {
     const counts = new Map<string, number>();
     for (const t of targets) counts.set(label(t), (counts.get(label(t)) ?? 0) + 1);
     return [...counts];
   };
   // The sentence already names a single zone. Too many zone and role pairs: one chip per zone.
-  let chips = tally((t) => (zones.size > 1 ? `${t.zone ?? "No zone"} · ${t.role}` : t.role));
-  if (zones.size > 1 && chips.length > MAX_CHIPS) chips = tally((t) => t.zone ?? "No zone");
+  let chips = tally((t) =>
+    zones.size > 1 || mixed ? `${t.zone ?? "No zone"} · ${t.role}` : t.role,
+  );
+  if ((zones.size > 1 || mixed) && chips.length > MAX_CHIPS)
+    chips = tally((t) => t.zone ?? "No zone");
   const who = roles.size === 1 ? `${[...roles][0]} applicants` : "applicants";
-  const where = zones.size === 1 ? ` into ${[...zones][0]}` : "";
+  const where = mixed
+    ? `, ${without} of them without a zone`
+    : without > 0
+      ? " without a zone"
+      : zones.size === 1
+        ? ` into ${[...zones][0]}`
+        : "";
   const across = [
     roles.size > 1 && `${roles.size} roles`,
     zones.size > 1 && `${zones.size} zones`,
@@ -196,7 +227,7 @@ function Breakdown({ targets, verb }: { targets: ApproveTarget[]; verb: string }
       <p>
         {targets.length} {who} will be {verb}
         {where}
-        {across.length > 0 && ` across ${across.join(" and ")}`}.
+        {!mixed && across.length > 0 && ` across ${across.join(" and ")}`}.
       </p>
       {chips.length > 1 && (
         <ul className="mt-3 flex flex-wrap justify-center gap-1.5">

@@ -2,7 +2,7 @@ import { AlertTriangle } from "lucide-react";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import type { Candidate } from "@/lib/crew-match/data";
+import { isLowScore, type Candidate } from "@/lib/crew-match/data";
 
 interface Props {
   c: Candidate;
@@ -14,7 +14,11 @@ interface Props {
 export function TierChip({ c, onClick }: Props) {
   const cls = cn(
     "inline-flex items-center gap-1.5 whitespace-nowrap rounded-pill px-2.5 py-1 text-xs font-medium",
-    c.tier === "ready" ? "bg-success-subtle text-success-hover" : "bg-warning-subtle text-warning",
+    isLowScore(c)
+      ? "border border-error-200 bg-error-0 text-error-500"
+      : c.tier === "ready"
+        ? "bg-success-subtle text-success-hover"
+        : "bg-warning-subtle text-warning",
     onClick && "score-chip-btn cursor-pointer",
   );
   const body = (

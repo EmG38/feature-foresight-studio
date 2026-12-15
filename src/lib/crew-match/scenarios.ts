@@ -23,12 +23,14 @@ export type ScenarioId =
   | "emptyZone"
   | "emptyRole"
   | "allFilled"
+  | "oneZoneFilled"
   | "notEnough"
   | "noPending"
   | "noResults"
   | "headsUp"
   | "allZoned"
   | "overCapacity"
+  | "extraCrew"
   | "noJoined"
   | "noRejected"
   | "someRemoved";
@@ -49,7 +51,8 @@ export const SCENARIOS: Record<ScenarioTab, ScenarioOption[]> = {
     { id: "oneZone", label: "Event with 1 zone", opens: "ai" },
     { id: "emptyZone", label: "A zone with no applicants", opens: "ai" },
     { id: "emptyRole", label: "A role nobody applied for", opens: "ai" },
-    { id: "allFilled", label: "All zones filled", opens: "ai" },
+    { id: "allFilled", label: "All roles filled, extra applicants", opens: "ai" },
+    { id: "oneZoneFilled", label: "1 zone, all roles filled", opens: "ai" },
     { id: "notEnough", label: "Not enough applicants", opens: "ai" },
     { id: "headsUp", label: "Applicants with a heads up", opens: "ai" },
     { id: "noResults", label: "Search with no results" },
@@ -59,6 +62,7 @@ export const SCENARIOS: Record<ScenarioTab, ScenarioOption[]> = {
     { id: "normal", label: "Crew without a zone (5 zones)" },
     { id: "allZoned", label: "Everyone has a zone", opens: "ai" },
     { id: "overCapacity", label: "Over zone capacity" },
+    { id: "extraCrew", label: "Every role covered, extra crew", opens: "ai" },
     { id: "oneZone", label: "Event with 1 zone", opens: "ai" },
     { id: "noJoined", label: "No one joined yet", opens: "table" },
   ],
@@ -138,7 +142,8 @@ export interface ScenarioData {
 
 /** The starting data for one scenario. */
 export function scenarioData(id: ScenarioId): ScenarioData {
-  let groups: ZoneGroup[] = id === "oneZone" ? ONE_ZONE_GROUPS : MOCK_GROUPS;
+  let groups: ZoneGroup[] =
+    id === "oneZone" || id === "oneZoneFilled" ? ONE_ZONE_GROUPS : MOCK_GROUPS;
   let joined: JoinedEntry[] = MOCK_JOINED;
   let placed: MovedEntry[] = [];
   let applicants: (pg: PendingRoleGroup, open: number) => Candidate[] = (pg) => pg.candidates;
@@ -146,6 +151,13 @@ export function scenarioData(id: ScenarioId): ScenarioData {
   if (id === "overCapacity") {
     joined = OVER_JOINED;
     groups = leaveOpen(leaveOpen(groups, "Security", 8), "Usher", 5);
+  }
+  if (id === "extraCrew") {
+    // Enough joined people for every open place, plus a few more than the zones can take.
+    const extra: Partial<Record<Role, number>> = { Security: 3, Usher: 2, Host: 2 };
+    joined = joinedCrew(
+      MOCK_PENDING.map((pg) => [pg.role, zoneOpenForRole(groups, pg.role) + (extra[pg.role] ?? 0)]),
+    );
   }
   if (id === "noJoined") {
     joined = [];
@@ -169,9 +181,10 @@ export function scenarioData(id: ScenarioId): ScenarioData {
       pg.candidates.map((c, i) =>
         i % 2 ? c : { ...c, tier: "review", headsUp: c.headsUp ?? HEADS_UP[(i / 2) % 3]! },
       );
-  if (id === "allZoned" || id === "allFilled")
+  const full = id === "allFilled" || id === "oneZoneFilled";
+  if (id === "allZoned" || full)
     ({ groups, joined, placed } = splitIntoZones(groups, joined, new Date()));
-  if (id === "allFilled")
+  if (full)
     groups = groups.map((g) => ({
       ...g,
       roles: g.roles.map((r) => ({ ...r, filled: Math.max(r.filled, r.quota) })),

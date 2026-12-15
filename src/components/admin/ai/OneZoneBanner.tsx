@@ -13,10 +13,9 @@ export function OneZoneBanner() {
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-500" />
       <p className="flex-1">
-        This event has only 1 zone. To let AI assign applicants across zones, add zones in Event
-        settings.{" "}
+        This event has only 1 zone. To let AI assign applicants across zones, create another zone.{" "}
         <Link to="/zones" className="font-medium text-primary hover:underline">
-          Add zones
+          Create zone
         </Link>
       </p>
       <button

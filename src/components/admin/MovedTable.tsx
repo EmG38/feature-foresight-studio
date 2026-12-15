@@ -47,7 +47,7 @@ export function MovedTable({ entries, kind }: Props) {
       <EmptyState
         icon={UserX}
         title="No one rejected yet"
-        body="Anyone you reject from Pending is listed here with who rejected them and why."
+        body="Anyone you reject is listed here with who rejected them and why."
       />
     ) : (
       <EmptyState

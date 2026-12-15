@@ -28,12 +28,20 @@ export interface CrewMatchState {
    */
   approve: (
     ids: string[],
-    opts?: { role?: Role; shift?: string; groupId?: string; zoneOf?: Record<string, string> },
+    opts?: {
+      role?: Role;
+      shift?: string;
+      groupId?: string;
+      /** Zone per person. null: they join without a zone on purpose. */
+      zoneOf?: Record<string, string | null>;
+    },
   ) => void;
   /** Reject several Pending ids with one reason (bulk bar). */
   rejectMany: (ids: string[], reason: string) => void;
   /** Joined: take people off the event (zoned or not) with a reason; their place reopens. */
   removeJoined: (ids: string[], reason: string) => void;
+  /** Joined: like removeJoined, but they go to Rejected ("Reject all below 40%"). */
+  rejectJoined: (ids: string[], reason: string) => void;
   /** Joined: put these people in this zone (moves them if they already have one). */
   assignZone: (ids: string[], groupId: string) => void;
   /** Joined: take these people out of their zone; they stay joined with "No zone". */

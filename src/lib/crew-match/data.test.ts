@@ -6,6 +6,7 @@ import {
   ROLES,
   acceptByRole,
   formatScoredAgo,
+  isLowScore,
   isZoneFull,
   openSlots,
   overCapacity,
@@ -217,7 +218,7 @@ describe("Suggest by role", () => {
 const ALL = [...new Set(Object.values(SCENARIOS).flatMap((l) => l.map((s) => s.id)))];
 const picksByZone = (id: ScenarioId) => {
   const d = scenarioData(id);
-  const blocks = pendingByZone(d.groups, d.pending).flatMap((z) =>
+  const blocks = pendingByZone(d.groups, d.pending).zones.flatMap((z) =>
     z.roles.map((r) => ({ key: `${z.group.id}:${r.role}`, ...r })),
   );
   return { d, blocks, picks: readyPicks(blocks, d.pending) };
@@ -232,11 +233,13 @@ describe("scenarios", () => {
       expect(splitIntoZones(d.groups, d.joined, now).joined).toEqual([]);
     }
   });
-  it("every scenario has a zone, and only the over-capacity one is over capacity", () => {
+  it("every scenario has a zone, and only the two over-capacity ones are over capacity", () => {
     for (const id of ALL) {
       const d = scenarioData(id);
       expect(d.groups.length).toBeGreaterThan(0);
-      expect(overCapacity(d.groups, d.joined, d.placed).total).toBe(id === "overCapacity" ? 8 : 0);
+      expect(overCapacity(d.groups, d.joined, d.placed).total).toBe(
+        id === "overCapacity" ? 8 : id === "extraCrew" ? 7 : 0,
+      );
     }
   });
   it("each empty or full case really is one", () => {
@@ -250,7 +253,7 @@ describe("scenarios", () => {
     expect(people("headsUp").filter((c) => c.headsUp).length).toBeGreaterThan(50);
 
     const empty = scenarioData("emptyZone");
-    const zones = pendingByZone(empty.groups, empty.pending);
+    const { zones } = pendingByZone(empty.groups, empty.pending);
     expect(zones.filter((z) => z.roles.every((r) => r.candidates.length === 0))).toHaveLength(1);
 
     const role = scenarioData("emptyRole");
@@ -260,6 +263,52 @@ describe("scenarios", () => {
 
     for (const p of scenarioData("notEnough").pending)
       expect(p.candidates.length).toBeLessThanOrEqual(pendingOpen(p));
+  });
+});
+
+describe("zones get exactly what they need", () => {
+  it("Pending: never more than a role's open places, and everyone else is unassigned", () => {
+    for (const id of ALL) {
+      const d = scenarioData(id);
+      const { zones, unassigned } = pendingByZone(d.groups, d.pending);
+      for (const pg of d.pending) {
+        const inZones = zones.flatMap((z) => z.roles.filter((r) => r.role === pg.role));
+        for (const r of inZones)
+          expect(r.candidates.length).toBeLessThanOrEqual(Math.max(r.quota - r.filled, 0));
+        const suggested = inZones.reduce((n, r) => n + r.candidates.length, 0);
+        expect(suggested).toBe(Math.min(pendingOpen(pg), pg.candidates.length));
+        const rest = unassigned.find((u) => u.role === pg.role)?.candidates.length ?? 0;
+        expect(suggested + rest).toBe(pg.candidates.length);
+      }
+    }
+  });
+  it("Joined: fills every role to its exact need, and only the extras have no place", () => {
+    const d = scenarioData("extraCrew");
+    const s = splitIntoZones(d.groups, d.joined, now);
+    for (const g of s.groups) for (const r of g.roles) expect(r.filled).toBe(r.quota);
+    expect(s.joined).toHaveLength(7);
+  });
+  it("a full event leaves every applicant unassigned, with 5 zones or 1", () => {
+    for (const id of ["allFilled", "oneZoneFilled"] as const) {
+      const d = scenarioData(id);
+      const { unassigned } = pendingByZone(d.groups, d.pending);
+      expect(unassigned.flatMap((u) => u.candidates)).toHaveLength(
+        d.pending.flatMap((p) => p.candidates).length,
+      );
+    }
+  });
+});
+
+describe("low scores", () => {
+  it("most roles have someone under 40, and nobody under 40 is Ready", () => {
+    const withLow = MOCK_PENDING.filter((p) => p.candidates.some(isLowScore));
+    expect(withLow.length).toBeGreaterThanOrEqual(6);
+    const low = [
+      ...MOCK_PENDING.flatMap((p) => p.candidates),
+      ...MOCK_JOINED.map((j) => j.candidate),
+    ].filter(isLowScore);
+    expect(low.every((c) => c.tier === "review")).toBe(true);
+    expect(MOCK_JOINED.some((j) => isLowScore(j.candidate))).toBe(true);
   });
 });
 

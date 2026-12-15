@@ -710,7 +710,18 @@ export const MOCK_GROUPS: ZoneGroup[] = EXPANDED.map((z) => ({
 export const MOCK_PENDING: PendingRoleGroup[] = ROLES.map((r) => {
   const candidates = EXPANDED.flatMap((z) =>
     z.roles.filter((x) => x.role === r).flatMap((x) => x.candidates),
-  ).sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  )
+    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+    // The weakest two of each role are clear misfits, so every role has someone under 40.
+    .map((c, i, all) =>
+      i >= all.length - 2 && c.tier === "review"
+        ? {
+            ...c,
+            score: 38 - (i % 5) - (i - all.length + 2) * 7,
+            reason: "Low attendance and little experience in this role",
+          }
+        : c,
+    );
   const quota = EXPANDED.reduce(
     (n, z) => n + z.roles.filter((x) => x.role === r).reduce((m, x) => m + x.quota, 0),
     0,
@@ -721,6 +732,10 @@ export const MOCK_PENDING: PendingRoleGroup[] = ROLES.map((r) => {
   );
   return { role: r, quota, filled, candidates };
 }).filter((g) => g.quota > 0 || g.candidates.length > 0);
+
+/** Scores under this show in red, and "Reject all below 40%" takes exactly these people. */
+export const LOW_SCORE = 40;
+export const isLowScore = (c: Candidate) => c.score != null && c.score < LOW_SCORE;
 
 /** Earlier manual rejections so the Rejected tab starts with a mix of sources. */
 export const MOCK_REJECTED: MovedEntry[] = [
@@ -779,6 +794,24 @@ export const canPlaceInto = (r: RoleGroup) => openSlots(r) > 0;
 
 /** This role's remaining open capacity across the whole event (Pending stage, no zone yet). */
 export const pendingOpen = (pg: PendingRoleGroup) => Math.max(pg.quota - pg.filled, 0);
+
+/**
+ * Refresh each role's `filled`: places taken in the zones, plus joined people still waiting for one.
+ * Someone kept without a zone takes no place.
+ */
+export const countFilled = (
+  pending: PendingRoleGroup[],
+  groups: ZoneGroup[],
+  joined: JoinedEntry[],
+): PendingRoleGroup[] =>
+  pending.map((pg) => ({
+    ...pg,
+    filled:
+      groups.reduce(
+        (n, g) => n + g.roles.filter((r) => r.role === pg.role).reduce((m, r) => m + r.filled, 0),
+        0,
+      ) + joined.filter((j) => j.role === pg.role && !j.keptWithoutZone).length,
+  }));
 
 /**
  * Ids "Accept All Ready" touches for one role: whoever is still Ready right now, best score
@@ -954,33 +987,38 @@ export interface ZonePending {
   roles: ZonePendingRole[];
 }
 
+export interface PendingPlan {
+  zones: ZonePending[];
+  /** Applicants no zone has a place for, by role, best score first. */
+  unassigned: { role: Role; candidates: Candidate[] }[];
+}
+
 /**
- * AI "Pick and place them in zones" preview: spread each role's Pending applicants over the zones
- * that need that role. Best score first, each goes to the zone with the most open places left
- * for the role; once every zone is full, the rest are shared out evenly so nobody is hidden.
+ * AI "Pick and place them in zones" preview. Each role gets exactly the number of people it still
+ * needs: best score first, each to the zone with the most open places left for the role. Places
+ * already claimed by joined people without a zone aren't offered again. Everyone else is unassigned.
  */
-export function pendingByZone(groups: ZoneGroup[], pending: PendingRoleGroup[]): ZonePending[] {
-  const out: ZonePending[] = groups.map((g) => ({
+export function pendingByZone(groups: ZoneGroup[], pending: PendingRoleGroup[]): PendingPlan {
+  const zones: ZonePending[] = groups.map((g) => ({
     group: g,
     roles: g.roles.map((r) => ({ role: r.role, quota: r.quota, filled: r.filled, candidates: [] })),
   }));
+  const unassigned: PendingPlan["unassigned"] = [];
   for (const pg of pending) {
-    const slots = out
-      .map((z) => z.roles.find((r) => r.role === pg.role))
-      .filter((r): r is ZonePendingRole => !!r);
-    if (slots.length === 0) continue;
-    const left = new Map(slots.map((r) => [r, Math.max(r.quota - r.filled, 0)]));
-    const ordered = [...pg.candidates].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
-    ordered.forEach((c, i) => {
-      const open = slots.filter((r) => (left.get(r) ?? 0) > 0);
-      const target = open.length
-        ? open.sort((a, b) => (left.get(b) ?? 0) - (left.get(a) ?? 0))[0]!
-        : slots[i % slots.length]!;
-      if (open.length) left.set(target, (left.get(target) ?? 0) - 1);
-      target.candidates.push(c);
-    });
+    const open = (r: ZonePendingRole) => r.quota - r.filled - r.candidates.length;
+    const slots = zones.flatMap((z) => z.roles.filter((r) => r.role === pg.role));
+    const rest: Candidate[] = [];
+    let need = pendingOpen(pg);
+    for (const c of [...pg.candidates].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))) {
+      const target = slots.filter((r) => open(r) > 0).sort((a, b) => open(b) - open(a))[0];
+      if (need > 0 && target) {
+        target.candidates.push(c);
+        need--;
+      } else rest.push(c);
+    }
+    if (rest.length > 0) unassigned.push({ role: pg.role, candidates: rest });
   }
-  return out;
+  return { zones, unassigned };
 }
 
 /**
@@ -1058,7 +1096,8 @@ export const joinedCrew = (counts: [Role, number][]): JoinedEntry[] =>
         nationality: NAT[(i * 2) % NAT.length]!,
         name: `${FIRST[(i * 5 + 2) % FIRST.length]} ${LAST[(i * 7 + 4) % LAST.length]}`,
         tier: i % 4 === 3 ? "review" : "ready",
-        score: i % 4 === 3 ? 66 + (i % 16) : 97 - (i % 16),
+        // Every eighth person joined with a score under 40, for example through a manual approve.
+        score: i % 8 === 7 ? 31 + (i % 7) : i % 4 === 3 ? 66 + (i % 16) : 97 - (i % 16),
         reason: REASONS[i % 4 === 3 ? "review" : "ready"][i % 3]!,
         scoredMinutesAgo: 1440 + i * 35,
       },

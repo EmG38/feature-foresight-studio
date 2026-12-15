@@ -1,18 +1,19 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, CircleCheck, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
-import { TierChip } from "@/components/admin/TierChip";
 import { EmptyState } from "@/components/admin/EmptyState";
-import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { ApproveDialog } from "./ApproveDialog";
-import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
+import { ApplicantTable, LowScoreButton } from "./ApplicantTable";
+import { BulkToolbar } from "./BulkToolbar";
 import { RejectDialog } from "./RejectDialog";
+import { UnassignedBar } from "./UnassignedBar";
 import { ZoneHeader } from "./ZoneHeader";
 import {
-  initials,
+  ROLES,
+  isLowScore,
+  openSlots,
   splitIntoZones,
   zoneFilled,
   zoneQuota,
@@ -26,7 +27,7 @@ interface Props {
   groups: ZoneGroup[];
   joined: JoinedEntry[];
   onPlace: (placements: { id: string; groupId: string }[]) => void;
-  /** Show only the over-capacity group (the banner's "Show them"). */
+  /** Show only the unassigned bar (the banner's "Show them"). */
   onlyOver: boolean;
 }
 
@@ -38,7 +39,8 @@ interface Suggestion {
 
 /**
  * AI mode on Joined: one section per zone, listing the people (joined, no zone yet) the AI
- * suggests for it. Nothing moves until the admin confirms. People no zone has a place for are listed last.
+ * suggests for it, never more than each role still needs. Nothing moves until the admin confirms.
+ * People no zone has a place for are in the unassigned bar at the end.
  */
 export function AiZoneSuggestions({ groups, joined, onPlace, onlyOver }: Props) {
   const [placing, setPlacing] = useState<Suggestion[]>([]);
@@ -66,8 +68,7 @@ function Suggestions({
   onlyOver,
   onConfirm,
 }: Omit<Props, "onPlace"> & { onConfirm: (items: Suggestion[]) => void }) {
-  const navigate = useNavigate();
-  const { assignZone, removeJoined, editRole, keepWithoutZone } = useCrewMatch();
+  const { assignZone, removeJoined, rejectJoined, editRole, keepWithoutZone } = useCrewMatch();
   const waiting = useMemo(() => joined.filter((j) => !j.keptWithoutZone), [joined]);
   const preview = useMemo(() => splitIntoZones(groups, waiting, new Date()), [groups, waiting]);
   const byZone = useMemo(() => {
@@ -87,15 +88,18 @@ function Suggestions({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<Set<string>>(() => new Set(zones[0] ? [zones[0].id] : []));
   const picked = all.filter((s) => selected.has(s.c.id));
-  const pickedIds = picked.map((s) => s.c.id);
-
-  const toggle = (id: string) =>
-    setSelected((s) => {
-      const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
+  const pickedPeople = waiting.filter((j) => selected.has(j.candidate.id));
+  const pickedIds = pickedPeople.map((j) => j.candidate.id);
+  const [leaving, setLeaving] = useState<{ ids: string[]; low: boolean }>({ ids: [], low: false });
+  const lowOf = (people: Candidate[]) => people.filter(isLowScore).map((c) => c.id);
+  const rejectLow = (ids: string[]) => setLeaving({ ids, low: true });
+  const leftIds = preview.joined.map((j) => j.candidate.id);
+  const unassigned = ROLES.map((role) => ({
+    role,
+    candidates: preview.joined.filter((j) => j.role === role).map((j) => j.candidate),
+  })).filter((g) => g.candidates.length > 0);
+  const barOnly = onlyOver && leftIds.length > 0;
+  const allLow = lowOf(waiting.map((j) => j.candidate));
 
   if (waiting.length === 0) {
     return joined.length > 0 ? (
@@ -113,47 +117,45 @@ function Suggestions({
       />
     );
   }
-  const overGroup = preview.joined.length > 0 && (
-    <OverCapacityGroup people={preview.joined} onKeep={keepWithoutZone} onRemove={removeJoined} />
-  );
-  if (onlyOver && overGroup) return overGroup;
-
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="mr-auto text-sm text-neutral-muted">
-          The AI suggests a zone for <strong className="text-foreground">{all.length}</strong> of{" "}
-          <strong className="text-foreground">{waiting.length}</strong> joined people without a
-          zone. Nothing changes until you confirm.
-        </p>
-        {picked.length > 0 && (
+      {!barOnly && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="mr-auto text-sm text-neutral-muted">
+            The AI suggests a zone for <strong className="text-foreground">{all.length}</strong> of{" "}
+            <strong className="text-foreground">{waiting.length}</strong> joined people without a
+            zone. Nothing changes until you confirm.
+          </p>
+          {picked.length > 0 && (
+            <Button
+              variant="brand-outline"
+              size="ds-sm"
+              type="button"
+              onClick={() => onConfirm(picked)}
+            >
+              Confirm selected ({picked.length})
+            </Button>
+          )}
+          <LowScoreButton count={allLow.length} onClick={() => rejectLow(allLow)} />
           <Button
-            variant="brand-outline"
+            variant="brand"
             size="ds-sm"
             type="button"
-            onClick={() => onConfirm(picked)}
+            disabled={all.length === 0}
+            onClick={() => onConfirm(all)}
+            className="ai-accept-btn"
           >
-            Confirm selected ({picked.length})
+            <ScoringSpark className="h-3.5 w-3.5" /> Confirm all and notify ({all.length})
           </Button>
-        )}
-        <Button
-          variant="brand"
-          size="ds-sm"
-          type="button"
-          disabled={all.length === 0}
-          onClick={() => onConfirm(all)}
-          className="ai-accept-btn"
-        >
-          <ScoringSpark className="h-3.5 w-3.5" /> Confirm all and notify ({all.length})
-        </Button>
-      </div>
+        </div>
+      )}
 
       <BulkToolbar
         kind="joined"
-        count={picked.length}
+        count={pickedIds.length}
         groups={groups}
-        roles={picked.map((s) => s.role)}
-        onAllocateSuggested={() => onConfirm(picked)}
+        roles={pickedPeople.map((j) => j.role)}
+        {...(picked.length > 0 ? { onAllocateSuggested: () => onConfirm(picked) } : {})}
         onAllocate={(gid) => {
           assignZone(pickedIds, gid);
           setSelected(new Set());
@@ -168,7 +170,7 @@ function Suggestions({
         }}
       />
 
-      {zones.map((g) => {
+      {(barOnly ? [] : zones).map((g) => {
         const items = byZone.get(g.id)!;
         const isOpen = open.has(g.id);
         const quota = zoneQuota(g);
@@ -176,6 +178,7 @@ function Suggestions({
         const roles = g.roles
           .map((r) => ({ r, list: items.filter((s) => s.role === r.role) }))
           .filter((x) => x.list.length > 0);
+        const low = lowOf(items.map((s) => s.c));
         return (
           <section
             key={g.id}
@@ -195,21 +198,30 @@ function Suggestions({
               meta={`${roles.length} ${roles.length === 1 ? "role" : "roles"} · ${items.length} suggested`}
               count={`${filled} + ${items.length} / ${quota} filled`}
               action={
-                <Button
-                  variant="brand-outline"
-                  size="ds-sm"
-                  type="button"
-                  onClick={() => onConfirm(items)}
-                  className="h-9"
-                >
-                  Confirm zone ({items.length})
-                </Button>
+                <>
+                  <LowScoreButton
+                    count={low.length}
+                    onClick={() => rejectLow(low)}
+                    className="h-9"
+                  />
+                  <Button
+                    variant="brand-outline"
+                    size="ds-sm"
+                    type="button"
+                    onClick={() => onConfirm(items)}
+                    className="h-9"
+                  >
+                    Confirm zone ({items.length})
+                  </Button>
+                </>
               }
             />
             {isOpen && (
               <div className="flex flex-col gap-3 p-3">
                 {roles.map(({ r, list }) => {
-                  const on = list.filter((s) => selected.has(s.c.id)).length;
+                  const people = list.map((s) => s.c);
+                  const roleLow = lowOf(people);
+                  const gap = openSlots(r) - list.length;
                   const pct = r.quota ? Math.min(r.filled / r.quota, 1) * 100 : 100;
                   const add = r.quota ? Math.min(list.length / r.quota, 1 - pct / 100) * 100 : 0;
                   return (
@@ -237,77 +249,32 @@ function Suggestions({
                         <span className="inline-flex justify-center rounded-pill bg-primary-soft px-2.5 py-0.5 text-xs font-medium tabular-nums">
                           {Math.min(r.filled, r.quota)} + {list.length} suggested / {r.quota}
                         </span>
+                        <LowScoreButton count={roleLow.length} onClick={() => rejectLow(roleLow)} />
                       </div>
-                      <table className="w-full text-sm">
-                        <thead className="bg-muted text-xs text-neutral-muted">
-                          <tr className="text-left">
-                            <th className="w-12 px-4 py-3">
-                              <SelectAllCheckbox
-                                label={`Select all suggested ${r.role} for ${g.zone}`}
-                                selected={on}
-                                total={list.length}
-                                onChange={() =>
-                                  setSelected((s) => {
-                                    const n = new Set(s);
-                                    for (const it of list) {
-                                      if (on === list.length) n.delete(it.c.id);
-                                      else n.add(it.c.id);
-                                    }
-                                    return n;
-                                  })
-                                }
-                              />
-                            </th>
-                            <th className="px-3 py-3 font-medium">ID</th>
-                            <th className="px-3 py-3 font-medium">Applicant</th>
-                            <th className="px-3 py-3 font-medium">Score</th>
-                            <th className="w-48 px-3 py-3 font-medium">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border">
-                          {list.map((s) => (
-                            <tr
-                              key={s.c.id}
-                              className={cn(
-                                "hover:bg-muted/60",
-                                selected.has(s.c.id) && "bg-primary-subtle",
-                              )}
-                            >
-                              <td className="px-4 py-3">
-                                <input
-                                  type="checkbox"
-                                  aria-label={`Select ${s.c.name}`}
-                                  checked={selected.has(s.c.id)}
-                                  onChange={() => toggle(s.c.id)}
-                                  className="h-4 w-4 accent-primary"
-                                />
-                              </td>
-                              <td className="px-3 py-3 text-neutral-muted">{s.c.staffId}</td>
-                              <td className="px-3 py-3">
-                                <Applicant
-                                  c={s.c}
-                                  onOpen={() =>
-                                    navigate({ to: "/applicants/$id", params: { id: s.c.id } })
-                                  }
-                                />
-                              </td>
-                              <td className="px-3 py-3">
-                                <TierChip c={s.c} />
-                              </td>
-                              <td className="px-3 py-3">
-                                <Button
-                                  variant="brand-outline"
-                                  size="ds-sm"
-                                  type="button"
-                                  onClick={() => onConfirm([s])}
-                                >
-                                  Confirm
-                                </Button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                      {gap > 0 && (
+                        <p className="flex items-center gap-2 border-b border-warning-300 bg-warning-0 px-5 py-2 text-sm">
+                          <AlertTriangle className="h-4 w-4 shrink-0 text-warning-500" />
+                          {openSlots(r)} needed · only {list.length} joined{" "}
+                          {list.length === 1 ? "applicant" : "applicants"} to suggest here
+                        </p>
+                      )}
+                      <ApplicantTable
+                        label={`Select all suggested ${r.role} for ${g.zone}`}
+                        role={r.role}
+                        people={people}
+                        selected={selected}
+                        onSelected={setSelected}
+                        actions={(c) => (
+                          <Button
+                            variant="brand-outline"
+                            size="ds-sm"
+                            type="button"
+                            onClick={() => onConfirm(list.filter((s) => s.c.id === c.id))}
+                          >
+                            Confirm
+                          </Button>
+                        )}
+                      />
                     </section>
                   );
                 })}
@@ -317,124 +284,74 @@ function Suggestions({
         );
       })}
 
-      {overGroup}
-    </div>
-  );
-}
+      {unassigned.length > 0 && (
+        <UnassignedBar
+          byRole={unassigned}
+          subtitle="All zone places for these roles are filled or already suggested. You can keep them without a zone and assign them later."
+          defaultOpen
+          selected={selected}
+          onSelected={setSelected}
+          actions={
+            <>
+              <LowScoreButton
+                count={lowOf(preview.joined.map((j) => j.candidate)).length}
+                onClick={() => rejectLow(lowOf(preview.joined.map((j) => j.candidate)))}
+                className="h-9"
+              />
+              <Button
+                variant="danger-outline"
+                size="ds-sm"
+                type="button"
+                onClick={() => setLeaving({ ids: leftIds, low: false })}
+                className="h-9"
+              >
+                Remove ({leftIds.length})
+              </Button>
+              <Button
+                variant="brand-outline"
+                size="ds-sm"
+                type="button"
+                onClick={() => keepWithoutZone(leftIds)}
+                className="h-9"
+              >
+                Keep without zone ({leftIds.length})
+              </Button>
+            </>
+          }
+          roleActions={(people) => (
+            <LowScoreButton count={lowOf(people).length} onClick={() => rejectLow(lowOf(people))} />
+          )}
+          rowActions={(c) => (
+            <>
+              <Button
+                variant="brand-outline"
+                size="ds-sm"
+                type="button"
+                onClick={() => keepWithoutZone([c.id])}
+              >
+                Keep without zone
+              </Button>
+              <Button
+                variant="danger-outline"
+                size="ds-sm"
+                type="button"
+                onClick={() => setLeaving({ ids: [c.id], low: false })}
+              >
+                Remove
+              </Button>
+            </>
+          )}
+        />
+      )}
 
-/** Joined people whose role is full in every zone, each with a way to solve it. */
-function OverCapacityGroup({
-  people,
-  onKeep,
-  onRemove,
-}: {
-  people: JoinedEntry[];
-  onKeep: (ids: string[]) => void;
-  onRemove: (ids: string[], reason: string) => void;
-}) {
-  const navigate = useNavigate();
-  const [removing, setRemoving] = useState<string[]>([]);
-  const everyone = people.map((j) => j.candidate.id);
-  return (
-    <section className="overflow-hidden rounded-card border border-warning-300 bg-background">
-      <div className="flex flex-wrap items-center gap-3 border-b border-warning-300 bg-warning-0 px-5 py-3">
-        <AlertTriangle className="h-4 w-4 shrink-0 text-warning-500" />
-        <div className="mr-auto">
-          <p className="text-base font-medium">Over capacity: no zone place</p>
-          <p className="text-sm text-neutral-muted">
-            {people.length} {people.length === 1 ? "person" : "people"}: their role is full in every
-            zone.{" "}
-            <Link to="/zones" className="font-medium text-primary hover:underline">
-              Adjust zones
-            </Link>
-          </p>
-        </div>
-        {people.length > 1 && (
-          <>
-            <Button variant="neutral" size="ds-sm" type="button" onClick={() => onKeep(everyone)}>
-              Keep all without zone
-            </Button>
-            <Button
-              variant="danger-outline"
-              size="ds-sm"
-              type="button"
-              onClick={() => setRemoving(everyone)}
-            >
-              Remove all
-            </Button>
-          </>
-        )}
-      </div>
-      <table className="w-full text-sm">
-        <thead className="bg-muted text-xs text-neutral-muted">
-          <tr className="text-left">
-            <th className="px-5 py-3 font-medium">ID</th>
-            <th className="px-3 py-3 font-medium">Applicant</th>
-            <th className="px-3 py-3 font-medium">Role</th>
-            <th className="px-3 py-3 font-medium">Score</th>
-            <th className="w-72 px-3 py-3 font-medium">Actions</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">
-          {people.map(({ candidate: c, role }) => (
-            <tr key={c.id} className="hover:bg-muted/60">
-              <td className="px-5 py-3 text-neutral-muted">{c.staffId}</td>
-              <td className="px-3 py-3">
-                <Applicant
-                  c={c}
-                  onOpen={() => navigate({ to: "/applicants/$id", params: { id: c.id } })}
-                />
-              </td>
-              <td className="px-3 py-3">{role}</td>
-              <td className="px-3 py-3">
-                <TierChip c={c} />
-              </td>
-              <td className="px-3 py-3">
-                <div className="flex gap-2">
-                  <Button
-                    variant="neutral"
-                    size="ds-sm"
-                    type="button"
-                    onClick={() => onKeep([c.id])}
-                  >
-                    Keep without zone
-                  </Button>
-                  <Button
-                    variant="danger-outline"
-                    size="ds-sm"
-                    type="button"
-                    onClick={() => setRemoving([c.id])}
-                  >
-                    Remove
-                  </Button>
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
       <RejectDialog
-        open={removing.length > 0}
-        count={removing.length}
-        action="remove"
-        onClose={() => setRemoving([])}
-        onReject={(reason) => onRemove(removing, reason)}
+        open={leaving.ids.length > 0}
+        count={leaving.ids.length}
+        action={leaving.low ? "reject" : "remove"}
+        lowScore={leaving.low}
+        onClose={() => setLeaving((l) => ({ ...l, ids: [] }))}
+        onReject={(reason) => (leaving.low ? rejectJoined : removeJoined)(leaving.ids, reason)}
       />
-    </section>
-  );
-}
-
-function Applicant({ c, onOpen }: { c: Candidate; onOpen: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex items-center gap-2.5 font-medium hover:text-primary"
-    >
-      <span className="flex h-8 w-8 items-center justify-center rounded-pill bg-primary-subtle text-xs font-semibold text-primary">
-        {initials(c.name)}
-      </span>
-      {c.name}
-    </button>
+    </div>
   );
 }

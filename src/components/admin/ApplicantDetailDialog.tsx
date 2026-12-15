@@ -2,7 +2,13 @@ import { PopupModal, ProfileCard } from "@/components/ui/popup-modal";
 import { CircleCheck } from "lucide-react";
 import { HeadsUpNote } from "@/components/admin/TierChip";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
-import { formatScoredAgo, type Candidate, type Role, type ZoneGroup } from "@/lib/crew-match/data";
+import {
+  formatScoredAgo,
+  isLowScore,
+  type Candidate,
+  type Role,
+  type ZoneGroup,
+} from "@/lib/crew-match/data";
 import { DEFAULT_WEIGHTS, FACTORS } from "@/lib/weights/weights";
 
 interface Props {
@@ -17,6 +23,7 @@ interface Props {
 /** Everything behind one applicant's score — the detail view a row opens into. */
 export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, zone }: Props) {
   const ready = c.tier === "ready";
+  const low = isLowScore(c);
   return (
     <PopupModal
       open={open}
@@ -33,7 +40,9 @@ export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, 
       {c.score != null && (
         <div>
           <div className="flex items-end gap-2">
-            <span className={`text-3xl font-semibold ${ready ? "text-success" : ""}`}>
+            <span
+              className={`text-3xl font-semibold ${low ? "text-error-500" : ready ? "text-success" : ""}`}
+            >
               {c.score}
             </span>
             <span className="mb-1 text-xs text-neutral-muted">
@@ -42,7 +51,7 @@ export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, 
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-pill bg-neutral-border/60">
             <div
-              className={`h-full rounded-pill ${ready ? "bg-success" : "bg-primary"} transition-[width] duration-500 ease-out`}
+              className={`h-full rounded-pill ${low ? "bg-error-500" : ready ? "bg-success" : "bg-primary"} transition-[width] duration-500 ease-out`}
               style={{ width: `${c.score}%` }}
             />
           </div>
