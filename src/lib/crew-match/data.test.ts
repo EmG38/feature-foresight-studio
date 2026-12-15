@@ -2,15 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   BASE_GROUPS,
   MOCK_GROUPS,
+  MOCK_JOINED,
   MOCK_PENDING,
   ROLES,
   acceptByRole,
-  canPass,
-  excludedPendingEntries,
+  demoData,
   formatScoredAgo,
   isZoneFull,
   openSlots,
-  overridePendingExclusion,
   pendingOpen,
   pendingReadyIds,
   rejectPendingCandidate,
@@ -84,10 +83,10 @@ describe("Pending pool is event-wide, by role only", () => {
     );
     expect(security.quota).toBe(total);
   });
-  it("Reject is offered on Ready and Review, never Excluded", () => {
-    const security = pendingOf(MOCK_PENDING, "Security");
-    const c = (id: string) => security.candidates.find((x) => x.id === id)!;
-    expect([canPass(c("c1")), canPass(c("c2")), canPass(c("c3"))]).toEqual([true, true, false]);
+  it("people with something to check stay in Pending with a score, and are never swept up as Ready", () => {
+    const flagged = MOCK_PENDING.flatMap((p) => p.candidates).filter((c) => c.headsUp);
+    expect(flagged.length).toBeGreaterThan(5);
+    expect(flagged.every((c) => c.score != null && c.tier === "review")).toBe(true);
   });
 });
 
@@ -123,9 +122,10 @@ describe("Suggest by role", () => {
           staffId: "#3",
           nationality: "SA",
           name: "C",
-          tier: "excluded",
+          tier: "review",
           score: 82,
           reason: "",
+          headsUp: "Certificate expired",
           scoredMinutesAgo: 1,
         },
       ],
@@ -212,45 +212,20 @@ describe("Suggest by role", () => {
   });
 });
 
-describe("exclusion override (role only, no zone yet)", () => {
-  const pool: PendingRoleGroup[] = [
-    {
-      role: "Usher",
-      quota: 5,
-      filled: 0,
-      candidates: [
-        {
-          id: "x1",
-          staffId: "#1",
-          nationality: "SA",
-          name: "A",
-          tier: "excluded",
-          score: 71,
-          reason: "Permit expired",
-          scoredMinutesAgo: 1,
-        },
-      ],
-    },
-    { role: "Cleaner", quota: 5, filled: 0, candidates: [] },
-  ];
-  it("override moves an excluded candidate to Review in their applied role by default", () => {
-    const next = overridePendingExclusion(pool, "x1", "Usher");
-    const c = pendingOf(next, "Usher").candidates.find((x) => x.id === "x1")!;
-    expect(c.tier).toBe("review");
-    expect(c.overriddenFrom).toBe("Usher");
+describe("demo states", () => {
+  it("starts with joined crew who have no zone, and the AI can place all of them", () => {
+    for (const layout of ["five", "one"] as const) {
+      const d = demoData({ layout, crew: "unzoned" });
+      expect(d.joined).toHaveLength(MOCK_JOINED.length);
+      expect(d.placed).toEqual([]);
+      expect(splitIntoZones(d.groups, d.joined, now).joined).toEqual([]);
+    }
   });
-  it("override can reassign to a different role entirely", () => {
-    const next = overridePendingExclusion(pool, "x1", "Cleaner");
-    expect(pendingOf(next, "Usher").candidates.some((x) => x.id === "x1")).toBe(false);
-    expect(pendingOf(next, "Cleaner").candidates.find((x) => x.id === "x1")).toMatchObject({
-      tier: "review",
-      overriddenFrom: "Usher",
-    });
-  });
-  it("excluded candidates appear as Excluded by AI rows", () => {
-    expect(excludedPendingEntries(pool).map((e) => [e.candidate.name, e.source])).toEqual([
-      ["A", "ai"],
-    ]);
+  it("all zoned leaves nobody waiting; no zones leaves everybody waiting", () => {
+    expect(demoData({ layout: "five", crew: "zoned" })).toMatchObject({ joined: [] });
+    const none = demoData({ layout: "five", crew: "nozones" });
+    expect(none.groups).toEqual([]);
+    expect(none.joined).toHaveLength(MOCK_JOINED.length);
   });
 });
 

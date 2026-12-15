@@ -8,7 +8,6 @@ import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { cn } from "@/lib/utils";
 import {
-  canPass,
   initials,
   pendingByZone,
   pendingOpen,
@@ -17,7 +16,7 @@ import {
   type Role,
 } from "@/lib/crew-match/data";
 import { ApproveDialog, type ApproveTarget } from "./ApproveDialog";
-import { BulkBar } from "./BulkBar";
+import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
 import { RejectDialog } from "./RejectDialog";
 
 interface Props {
@@ -138,14 +137,12 @@ export function AiPendingByRole({ mode }: Props) {
   }
 
   const renderBlock = (b: Block, nested: boolean) => {
-    const matched = b.candidates.filter(match);
-    const rows = [...matched.filter(canPass), ...matched.filter((c) => !canPass(c))];
+    const rows = b.candidates.filter(match);
     if (needle && rows.length === 0) return null;
     const isOpen = nested || open.has(b.key) || !!needle;
     const pct = b.quota ? Math.min(b.filled / b.quota, 1) * 100 : 100;
     const ready = readyIds(b);
-    const selectable = rows.filter(canPass);
-    const allOn = selectable.length > 0 && selectable.every((c) => selected.has(c.id));
+    const on = rows.filter((c) => selected.has(c.id)).length;
     return (
       <section
         key={b.key}
@@ -202,22 +199,20 @@ export function AiPendingByRole({ mode }: Props) {
             <thead className="bg-muted text-xs text-neutral-muted">
               <tr className="text-left">
                 <th className="w-12 px-4 py-3">
-                  <input
-                    type="checkbox"
-                    aria-label={`Select all in ${b.role}`}
-                    checked={allOn}
-                    disabled={selectable.length === 0}
+                  <SelectAllCheckbox
+                    label={`Select all in ${b.role}`}
+                    selected={on}
+                    total={rows.length}
                     onChange={() =>
                       setSelected((s) => {
                         const n = new Set(s);
-                        for (const c of selectable) {
-                          if (allOn) n.delete(c.id);
+                        for (const c of rows) {
+                          if (on === rows.length) n.delete(c.id);
                           else n.add(c.id);
                         }
                         return n;
                       })
                     }
-                    className="h-4 w-4 accent-primary"
                   />
                 </th>
                 <th className="px-3 py-3 font-medium">ID</th>
@@ -253,7 +248,7 @@ export function AiPendingByRole({ mode }: Props) {
   };
 
   return (
-    <div className="flex flex-col gap-4 pb-20">
+    <div className="flex flex-col gap-4">
       <label className="flex h-10 w-72 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm">
         <Search className="h-4 w-4 text-neutral-subtle" />
         <input
@@ -263,6 +258,16 @@ export function AiPendingByRole({ mode }: Props) {
           className="flex-1 bg-transparent outline-none"
         />
       </label>
+
+      <BulkToolbar
+        kind="pending"
+        count={ids.length}
+        onApprove={() => askApprove(ids, "bulk")}
+        onReject={(reason) => {
+          rejectMany(ids, reason);
+          setSelected(new Set());
+        }}
+      />
 
       {mode === "role" && roleBlocks.map((b) => renderBlock(b, false))}
 
@@ -304,15 +309,6 @@ export function AiPendingByRole({ mode }: Props) {
           );
         })}
 
-      <BulkBar
-        count={ids.length}
-        onClear={() => setSelected(new Set())}
-        onAccept={() => askApprove(ids, "bulk")}
-        onReject={(reason) => {
-          rejectMany(ids, reason);
-          setSelected(new Set());
-        }}
-      />
       <RejectDialog
         open={rejecting !== null}
         onClose={() => setRejecting(null)}
@@ -364,9 +360,6 @@ function Row({
         <input
           type="checkbox"
           aria-label={`Select ${c.name}`}
-          // Excluded people are accepted one at a time, so the AI's reason is always seen first.
-          disabled={!canPass(c)}
-          title={canPass(c) ? undefined : "Excluded by AI: accept or reject one at a time"}
           checked={selected}
           onChange={onToggle}
           className="h-4 w-4 accent-primary"
@@ -384,19 +377,9 @@ function Row({
           </span>
           {c.name}
         </button>
-        {c.overriddenFrom && (
-          <p className="mt-1 pl-[42px] text-xs text-warning">
-            AI exclusion overridden
-            {c.overriddenFrom !== role ? ` · applied as ${c.overriddenFrom}` : ""}
-          </p>
-        )}
       </td>
       <td className="px-3 py-3">
-        <TierChip
-          c={c}
-          role={role}
-          onClick={c.score != null ? () => setDetailsOpen(true) : undefined}
-        />
+        <TierChip c={c} onClick={c.score != null ? () => setDetailsOpen(true) : undefined} />
         <ApplicantDetailDialog
           open={detailsOpen}
           onOpenChange={setDetailsOpen}

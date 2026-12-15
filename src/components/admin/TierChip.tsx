@@ -1,90 +1,77 @@
-import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { AlertTriangle } from "lucide-react";
+import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { Candidate } from "@/lib/crew-match/data";
 
-/** role/zoneLabel are optional: when given, the chip explains the score is specific to that slot. onClick turns the chip into a "see score details" button. */
-export function TierChip({
-  c,
-  role,
-  zoneLabel,
-  onClick,
-}: {
+interface Props {
   c: Candidate;
-  role?: string;
-  zoneLabel?: string;
+  /** Turns the chip into a "see score details" button. */
   onClick?: (() => void) | undefined;
-}) {
-  const base =
-    "inline-flex items-center gap-1.5 rounded-pill px-2.5 py-1 text-xs font-medium whitespace-nowrap";
-  const scan = <ScoringSpark className="h-3 w-3" />;
-  const title =
-    role && zoneLabel
-      ? `Scored for ${role} · ${zoneLabel} — click to see score details`
-      : "Click to see score details";
-  const clickable = onClick && c.tier !== "excluded" ? "score-chip-btn cursor-pointer" : "";
-  const wrap = (cls: string, body: React.ReactNode) =>
-    onClick ? (
-      <button
-        type="button"
-        title={title}
-        aria-label={`Score details for ${c.name}`}
-        onClick={(e) => {
-          e.stopPropagation();
-          onClick();
-        }}
-        className={cn(base, cls, "score-chip-btn cursor-pointer")}
-      >
-        {body}
-      </button>
-    ) : (
-      <span title={title} className={cn(base, cls, clickable)}>
-        {body}
-      </span>
-    );
-  if (c.tier === "ready")
-    return wrap(
-      "bg-success-subtle text-success-hover",
-      <>
-        {scan}
-        {c.score} · Ready
-      </>,
-    );
-  if (c.tier === "review")
-    return wrap(
-      "bg-warning-subtle text-warning",
-      <>
-        {scan}
-        {c.score ?? ""}
-      </>,
-    );
-  const reason = `Excluded by AI: ${c.reason}`;
+}
+
+/** The applicant's score, with an amber icon beside it when there's something to check first. */
+export function TierChip({ c, onClick }: Props) {
+  const cls = cn(
+    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-pill px-2.5 py-1 text-xs font-medium",
+    c.tier === "ready" ? "bg-success-subtle text-success-hover" : "bg-warning-subtle text-warning",
+    onClick && "score-chip-btn cursor-pointer",
+  );
+  const body = (
+    <>
+      <ScoringSpark className="h-3 w-3" />
+      {c.score ?? "–"}
+      {c.tier === "ready" && " · Ready"}
+    </>
+  );
   return (
-    <TooltipProvider delayDuration={150}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            aria-label={`${c.name}, score ${c.score ?? "not available"}. ${reason}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onClick?.();
-            }}
-            className={cn(
-              base,
-              "bg-error-0 text-error-700",
-              onClick ? "score-chip-btn cursor-pointer" : "cursor-default",
-            )}
-          >
-            <AlertTriangle className="h-3 w-3" />
-            {c.score ?? "–"}
-          </button>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-64 bg-neutral-950 px-3 py-2 leading-4 text-white">
-          {reason}
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <span className="inline-flex items-center gap-1.5">
+      {onClick ? (
+        <button
+          type="button"
+          title="See score details"
+          aria-label={`Score details for ${c.name}`}
+          onClick={onClick}
+          className={cls}
+        >
+          {body}
+        </button>
+      ) : (
+        <span className={cls}>{body}</span>
+      )}
+      {c.headsUp && (
+        <TooltipProvider delayDuration={150}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label={`Heads up: ${c.headsUp}`}
+                className="rounded p-0.5 text-warning-500"
+              >
+                <AlertTriangle className="h-4 w-4" />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-64 bg-neutral-950 px-3 py-2 leading-4 text-white">
+              Heads up: {c.headsUp}
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      )}
+    </span>
+  );
+}
+
+/** Amber note used in pop-ups for the same thing. It informs; it never blocks. */
+export function HeadsUpNote({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      role="note"
+      className="flex gap-2.5 rounded-xl border border-warning-300 bg-warning-0 px-3.5 py-3 text-sm"
+    >
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-500" />
+      <p>
+        <strong className="font-medium">Heads up:</strong> {children}
+      </p>
+    </div>
   );
 }

@@ -82,9 +82,9 @@ describe("Proposal 2 one-zone event", () => {
   it("switching the demo event resets to that layout", () => {
     const { result } = setup();
     act(() => result.current.approve(["c1"]));
-    act(() => result.current.setZoneLayout("one"));
+    act(() => result.current.setDemo({ layout: "one" }));
     expect(result.current.groups).toHaveLength(1);
-    expect(result.current.joined).toEqual([]);
+    expect(result.current.joined.some((j) => j.candidate.id === "c1")).toBe(false);
   });
 });
 
@@ -98,5 +98,26 @@ describe("Rejecting", () => {
       expect(result.current.rejected.find((m) => m.candidate.id === id)?.reason).toBe(
         "No reason given",
       );
+  });
+});
+
+describe("Edit Role on Joined", () => {
+  it("keeps the zone when it needs the new role, and clears it when it doesn't", () => {
+    const { result } = setup();
+    const z = result.current.groups.find((g) => g.roles.some((r) => r.role === "Security"))!;
+    const other = z.roles.find((r) => r.role !== "Security")!.role;
+    const missing = MOCK_PENDING.find((p) => !z.roles.some((r) => r.role === p.role))!.role;
+    act(() => result.current.approve(["c1"], { groupId: z.id }));
+    act(() => result.current.editRole(["c1"], { role: other, shift: "Night" }));
+    expect(result.current.placed.find((m) => m.candidate.id === "c1")).toMatchObject({
+      zone: z.zone,
+      role: other,
+      shift: "Night",
+    });
+    act(() => result.current.editRole(["c1"], { role: missing, shift: "Night" }));
+    expect(result.current.placed.some((m) => m.candidate.id === "c1")).toBe(false);
+    expect(result.current.joined.find((j) => j.candidate.id === "c1")?.role).toBe(missing);
+    // Back where it started: nobody extra is counted in the zone.
+    expect(result.current.groups.find((g) => g.id === z.id)).toEqual(z);
   });
 });

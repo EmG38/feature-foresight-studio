@@ -5,13 +5,17 @@ interface Props {
   open: boolean;
   /** 1 shows the single version; more adds "You are about to Reject {X} selected applicants." */
   count?: number;
+  /** remove: the same pop-up for taking people out of Joined. */
+  action?: "reject" | "remove";
   onClose: () => void;
   onReject: (reason: string) => void;
 }
 
-/** "Confirm Rejection" pop-up from Figma. The reason is optional. */
-export function RejectDialog({ open, count = 1, onClose, onReject }: Props) {
+/** "Confirm Rejection" pop-up from Figma (and its "Confirm Removal" twin). The reason is optional. */
+export function RejectDialog({ open, count = 1, action = "reject", onClose, onReject }: Props) {
   const [reason, setReason] = useState("");
+  const verb = action === "reject" ? "Reject" : "Remove";
+  const noun = action === "reject" ? "Rejection" : "Removal";
   const close = () => {
     setReason("");
     onClose();
@@ -21,21 +25,23 @@ export function RejectDialog({ open, count = 1, onClose, onReject }: Props) {
       open={open}
       onClose={close}
       tone="danger"
-      title="Confirm Rejection"
+      title={`Confirm ${noun}`}
       lead={
         count > 1 && (
-          <p className="text-center">You are about to Reject {count} selected applicants.</p>
+          <p className="text-center">
+            You are about to {verb} {count} selected applicants.
+          </p>
         )
       }
       description="This action requires your attention. Please review the details before proceeding."
-      confirmLabel="Reject"
+      confirmLabel={verb}
       onConfirm={() => {
         onReject(reason.trim());
         close();
       }}
     >
       <label className="block">
-        <span className="font-medium text-neutral-muted">Rejection Reason</span>{" "}
+        <span className="font-medium text-neutral-muted">{noun} Reason</span>{" "}
         <span className="ml-1 text-xs text-neutral-muted">(Optional)</span>
         <textarea
           value={reason}

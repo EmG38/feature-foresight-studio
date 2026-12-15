@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { AlertTriangle, ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { PopupModal, ProfileCard } from "@/components/ui/popup-modal";
+import { HeadsUpNote } from "@/components/admin/TierChip";
 import { cn } from "@/lib/utils";
 import { fireConfetti } from "@/lib/confetti";
 import { ROLES, SHIFTS, type Candidate, type Role } from "@/lib/crew-match/data";
@@ -65,6 +66,7 @@ export function ApproveDialog({
   const zones = [...new Set(shown.targets.flatMap((t) => (t.zone ? [t.zone] : [])))];
   const change = mode === "change" && role && shift ? { role, shift } : null;
   const ready = mode === "same" || change !== null;
+  const flagged = shown.targets.filter((t) => t.c.headsUp).length;
   const ai = shown.variant !== "approve";
   const place = shown.variant === "place";
   const zoneLabel = zones.length === 1 ? zones[0] : zones.length ? `${zones.length} zones` : "";
@@ -97,18 +99,7 @@ export function ApproveDialog({
               name={single.c.name}
               sub={`${place ? "Role" : "Requested Role"}: ${single.role}`}
             />
-            {single.c.tier === "excluded" && (
-              <div
-                role="alert"
-                className="flex gap-2.5 rounded-xl border border-warning-300 bg-warning-0 px-3.5 py-3"
-              >
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-500" />
-                <p>
-                  <strong className="font-medium">AI excluded this applicant:</strong>{" "}
-                  {single.c.reason}. Accepting will override the AI rule.
-                </p>
-              </div>
-            )}
+            {single.c.headsUp && <HeadsUpNote>{single.c.headsUp}</HeadsUpNote>}
           </div>
         ) : (
           !ai && <p className="text-center">You are about to approve {n} selected applicants.</p>
@@ -136,9 +127,15 @@ export function ApproveDialog({
               }
       }
     >
-      {((ai && !single) || shown.allowChange) && (
+      {((ai && !single) || shown.allowChange || flagged > 0) && (
         <div className="flex flex-col gap-4">
           {ai && !single && <Summary targets={shown.targets} />}
+          {!single && flagged > 0 && (
+            <HeadsUpNote>
+              {flagged} of them {flagged === 1 ? "has" : "have"} something to check, like an expired
+              document.
+            </HeadsUpNote>
+          )}
           {shown.allowChange && (
             <div className="flex flex-col gap-3" role="radiogroup">
               {(
@@ -163,28 +160,14 @@ export function ApproveDialog({
             </div>
           )}
           {mode === "change" && (
-            <>
-              <Select
-                label="Select Role"
-                value={role}
-                options={ROLES}
-                onChange={(v) => setRole(v as Role)}
-              />
-              <Select label="Select shift" value={shift} options={SHIFTS} onChange={setShift} />
-              {change && (
-                <div className="rounded-xl bg-primary-subtle/70 p-3">
-                  <p className="flex flex-wrap items-center gap-2 font-medium">
-                    {roles.length === 1 ? roles[0] : "Current roles"}
-                    <ChevronRight className="h-4 w-4 text-neutral-muted" /> {change.role}
-                    <span>--{change.shift} Shift--</span>
-                  </p>
-                  <p className="mt-1 text-neutral-muted">
-                    {single ? "Applicant" : "Applicants"} will be notified of the role &amp; shift
-                    changes.
-                  </p>
-                </div>
-              )}
-            </>
+            <RoleFields
+              from={roles}
+              count={n}
+              role={role}
+              shift={shift}
+              onRole={setRole}
+              onShift={setShift}
+            />
           )}
         </div>
       )}
@@ -222,6 +205,98 @@ function Summary({ targets }: { targets: ApproveTarget[] }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/** Role and shift pickers, then a summary of the change once both are chosen. */
+function RoleFields({
+  from,
+  count,
+  role,
+  shift,
+  onRole,
+  onShift,
+}: {
+  from: Role[];
+  count: number;
+  role: Role | "";
+  shift: string;
+  onRole: (r: Role) => void;
+  onShift: (s: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-4">
+      <Select
+        label="Select Role"
+        value={role}
+        options={ROLES}
+        onChange={(v) => onRole(v as Role)}
+      />
+      <Select label="Select shift" value={shift} options={SHIFTS} onChange={onShift} />
+      {role && shift && (
+        <div className="rounded-xl bg-primary-subtle/70 p-3">
+          <p className="flex flex-wrap items-center gap-2 font-medium">
+            {from.length === 1 ? from[0] : "Current roles"}
+            <ChevronRight className="h-4 w-4 text-neutral-muted" /> {role}
+            <span>--{shift} Shift--</span>
+          </p>
+          <p className="mt-1 text-neutral-muted">
+            {count === 1 ? "Applicant" : "Applicants"} will be notified of the role &amp; shift
+            changes.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Joined > Edit Role: the same role and shift fields, for people who were already accepted. */
+export function EditRoleDialog({
+  open,
+  count,
+  roles,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  count: number;
+  roles: Role[];
+  onClose: () => void;
+  onSave: (change: RoleChange) => void;
+}) {
+  const [role, setRole] = useState<Role | "">("");
+  const [shift, setShift] = useState("");
+  const reset = () => {
+    setRole("");
+    setShift("");
+  };
+  return (
+    <PopupModal
+      open={open}
+      onClose={() => {
+        reset();
+        onClose();
+      }}
+      title="Edit Role"
+      lead={<p className="text-center">You are about to change the role of {people(count)}.</p>}
+      description="If their zone doesn't need the new role, they stay in Joined without a zone."
+      confirmLabel="Save"
+      confirmDisabled={!role || !shift}
+      onConfirm={() => {
+        if (!role) return;
+        onSave({ role, shift });
+        reset();
+      }}
+    >
+      <RoleFields
+        from={[...new Set(roles)]}
+        count={count}
+        role={role}
+        shift={shift}
+        onRole={setRole}
+        onShift={setShift}
+      />
+    </PopupModal>
   );
 }
 

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { initials, type Candidate, type PendingRoleGroup, type Role } from "@/lib/crew-match/data";
 import { applicantMeta } from "./mockMeta";
 import { ApproveDialog, type ApproveTarget } from "./ApproveDialog";
-import { BulkBar } from "./BulkBar";
+import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
 
 interface Props {
   pending: PendingRoleGroup[];
@@ -28,7 +28,7 @@ export function ManualPendingTable({ pending }: Props) {
 
   const rows = useMemo(() => {
     const all: { c: Candidate; role: Role }[] = pending.flatMap((pg) =>
-      pg.candidates.filter((c) => c.tier !== "excluded").map((c) => ({ c, role: pg.role })),
+      pg.candidates.map((c) => ({ c, role: pg.role })),
     );
     const needle = q.trim().toLowerCase();
     return needle
@@ -38,7 +38,7 @@ export function ManualPendingTable({ pending }: Props) {
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const current = Math.min(page, pages - 1);
   const shown = rows.slice(current * PAGE, current * PAGE + PAGE);
-  const allShown = shown.length > 0 && shown.every((r) => selected.has(r.c.id));
+  const on = shown.filter((r) => selected.has(r.c.id)).length;
   const toggle = (id: string) =>
     setSelected((s) => {
       const n = new Set(s);
@@ -50,7 +50,7 @@ export function ManualPendingTable({ pending }: Props) {
     setSelected((s) => {
       const n = new Set(s);
       for (const r of shown) {
-        if (allShown) n.delete(r.c.id);
+        if (on === shown.length) n.delete(r.c.id);
         else n.add(r.c.id);
       }
       return n;
@@ -73,17 +73,29 @@ export function ManualPendingTable({ pending }: Props) {
           />
         </label>
       </div>
+      <BulkToolbar
+        kind="pending"
+        count={ids.length}
+        onApprove={() =>
+          setApproving(
+            rows.filter((r) => ids.includes(r.c.id)).map((r) => ({ c: r.c, role: r.role })),
+          )
+        }
+        onReject={(reason) => {
+          rejectMany(ids, reason);
+          setSelected(new Set());
+        }}
+      />
       <div className="overflow-x-auto rounded-card border border-border bg-background">
         <table className="w-full min-w-[900px] text-sm">
           <thead className="bg-muted text-xs text-neutral-muted">
             <tr className="text-left">
               <th className="w-12 px-4 py-3">
-                <input
-                  type="checkbox"
-                  aria-label="Select all on this page"
-                  checked={allShown}
+                <SelectAllCheckbox
+                  label="Select all on this page"
+                  selected={on}
+                  total={shown.length}
                   onChange={toggleAll}
-                  className="h-4 w-4 accent-primary"
                 />
               </th>
               <th className="px-3 py-3 font-medium">ID</th>
@@ -174,19 +186,6 @@ export function ManualPendingTable({ pending }: Props) {
             ))}
         </div>
       </div>
-      <BulkBar
-        count={ids.length}
-        onClear={() => setSelected(new Set())}
-        onAccept={() =>
-          setApproving(
-            rows.filter((r) => ids.includes(r.c.id)).map((r) => ({ c: r.c, role: r.role })),
-          )
-        }
-        onReject={(reason) => {
-          rejectMany(ids, reason);
-          setSelected(new Set());
-        }}
-      />
       <ApproveDialog
         targets={approving}
         onClose={() => setApproving([])}

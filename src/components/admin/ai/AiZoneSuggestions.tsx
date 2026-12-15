@@ -7,7 +7,7 @@ import { TierChip } from "@/components/admin/TierChip";
 import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { ApproveDialog } from "./ApproveDialog";
-import { BulkBar } from "./BulkBar";
+import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
 import {
   initials,
   splitIntoZones,
@@ -61,7 +61,7 @@ function Suggestions({
   onConfirm,
 }: Omit<Props, "onPlace"> & { onConfirm: (items: Suggestion[]) => void }) {
   const navigate = useNavigate();
-  const { assignZone, removeJoined } = useCrewMatch();
+  const { assignZone, removeJoined, editRole } = useCrewMatch();
   const hasZones = groups.some((g) => g.roles.some((r) => r.quota > 0));
   const preview = useMemo(() => splitIntoZones(groups, joined, new Date()), [groups, joined]);
   const byZone = useMemo(() => {
@@ -81,6 +81,7 @@ function Suggestions({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<Set<string>>(() => new Set(zones[0] ? [zones[0].id] : []));
   const picked = all.filter((s) => selected.has(s.c.id));
+  const pickedIds = picked.map((s) => s.c.id);
 
   const toggle = (id: string) =>
     setSelected((s) => {
@@ -130,29 +131,7 @@ function Suggestions({
   }
 
   return (
-    <div className="flex flex-col gap-4 pb-20">
-      <BulkBar
-        count={picked.length}
-        onClear={() => setSelected(new Set())}
-        assign={{
-          groups,
-          suggested: () => onConfirm(picked),
-          onAssign: (gid) => {
-            assignZone(
-              picked.map((s) => s.c.id),
-              gid,
-            );
-            setSelected(new Set());
-          },
-        }}
-        onReject={(reason) => {
-          removeJoined(
-            picked.map((s) => s.c.id),
-            reason,
-          );
-          setSelected(new Set());
-        }}
-      />
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <p className="mr-auto text-sm text-neutral-muted">
           The AI suggests a zone for <strong className="text-foreground">{all.length}</strong> of{" "}
@@ -179,6 +158,26 @@ function Suggestions({
           <ScoringSpark className="h-3.5 w-3.5" /> Confirm all and notify ({all.length})
         </Button>
       </div>
+
+      <BulkToolbar
+        kind="joined"
+        count={picked.length}
+        groups={groups}
+        roles={picked.map((s) => s.role)}
+        onAllocateSuggested={() => onConfirm(picked)}
+        onAllocate={(gid) => {
+          assignZone(pickedIds, gid);
+          setSelected(new Set());
+        }}
+        onEditRole={(change) => {
+          editRole(pickedIds, change);
+          setSelected(new Set());
+        }}
+        onRemove={(reason) => {
+          removeJoined(pickedIds, reason);
+          setSelected(new Set());
+        }}
+      />
 
       {zones.map((g) => {
         const items = byZone.get(g.id)!;
@@ -233,7 +232,7 @@ function Suggestions({
             {isOpen && (
               <div className="flex flex-col gap-3 p-3">
                 {roles.map(({ r, list }) => {
-                  const allOn = list.every((s) => selected.has(s.c.id));
+                  const on = list.filter((s) => selected.has(s.c.id)).length;
                   const pct = r.quota ? Math.min(r.filled / r.quota, 1) * 100 : 100;
                   const add = r.quota ? Math.min(list.length / r.quota, 1 - pct / 100) * 100 : 0;
                   return (
@@ -266,21 +265,20 @@ function Suggestions({
                         <thead className="bg-muted text-xs text-neutral-muted">
                           <tr className="text-left">
                             <th className="w-12 px-4 py-3">
-                              <input
-                                type="checkbox"
-                                aria-label={`Select all suggested ${r.role} for ${g.zone}`}
-                                checked={allOn}
+                              <SelectAllCheckbox
+                                label={`Select all suggested ${r.role} for ${g.zone}`}
+                                selected={on}
+                                total={list.length}
                                 onChange={() =>
                                   setSelected((s) => {
                                     const n = new Set(s);
                                     for (const it of list) {
-                                      if (allOn) n.delete(it.c.id);
+                                      if (on === list.length) n.delete(it.c.id);
                                       else n.add(it.c.id);
                                     }
                                     return n;
                                   })
                                 }
-                                className="h-4 w-4 accent-primary"
                               />
                             </th>
                             <th className="px-3 py-3 font-medium">ID</th>

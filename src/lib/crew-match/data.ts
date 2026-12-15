@@ -11,7 +11,8 @@ export const ROLES = [
 ] as const;
 export type Role = (typeof ROLES)[number];
 
-export type Tier = "ready" | "review" | "excluded";
+/** ready: strong match. review: worth a look. The AI scores and ranks; it never excludes anyone. */
+export type Tier = "ready" | "review";
 
 export interface Candidate {
   id: string;
@@ -24,16 +25,15 @@ export interface Candidate {
   reason: string;
   /** How long ago the matching engine scored this request, in whole minutes. */
   scoredMinutesAgo: number;
-  /** Set when an admin overrode a hard-filter exclusion; holds the role they originally applied for. */
-  overriddenFrom?: Role;
+  /** Something to check before accepting (an expired permit, for example). Never blocks or hides them. */
+  headsUp?: string;
 }
 
-/** Who took someone out of consideration: the matching engine's hard filters or a person. */
-export type RejectionSource = "ai" | "admin" | "superAdmin";
+/** Who rejected or removed someone. Always a person. */
+export type RejectionSource = "admin" | "superAdmin";
 export const SOURCE_LABEL: Record<RejectionSource, string> = {
-  ai: "Excluded by AI",
-  admin: "Rejected by Admin",
-  superAdmin: "Rejected by Super Admin",
+  admin: "Admin · Sara K.",
+  superAdmin: "Super admin · Nora A.",
 };
 /** Mock logged-in role used for every new manual rejection. */
 export const CURRENT_ROLE: RejectionSource = "superAdmin";
@@ -186,9 +186,10 @@ export const BASE_GROUPS: GenZone[] = [
             staffId: "#114171",
             nationality: "Saudi Arabia",
             name: "Khalid Al-Mutairi",
-            tier: "excluded",
+            tier: "review",
             score: 71,
-            reason: "Work permit expired before the event start date",
+            reason: "Good ratings but limited experience in this role",
+            headsUp: "Work permit expired before the event start date",
             scoredMinutesAgo: 26,
           },
         ],
@@ -403,9 +404,10 @@ export const BASE_GROUPS: GenZone[] = [
           staffId: "#114126",
           nationality: "Saudi Arabia",
           name: "Turki Al-Harbi",
-          tier: "excluded",
+          tier: "review",
           score: 82,
-          reason: "Protocol certificate expired 14 days ago",
+          reason: "Strong attendance record, prior shifts in this role",
+          headsUp: "Protocol certificate expired 14 days ago",
           scoredMinutesAgo: 9,
         },
       ]),
@@ -606,12 +608,13 @@ const REASONS: Record<Candidate["tier"], string[]> = {
     "One late arrival last month, availability ends early",
     "New applicant, solid references, needs a closer look",
   ],
-  excluded: [
-    "Residency permit (Iqama) expired before the event dates",
-    "Required certificate expired",
-    "Below minimum age for this role",
-  ],
 };
+/** Put on every seventh mock applicant: normal rows with their real score and something to check. */
+const HEADS_UP = [
+  "Residency permit (Iqama) expired before the event dates",
+  "Required certificate expired",
+  "Below minimum age for this role",
+];
 const TOTAL_QUEUE = 120;
 
 function expand(base: GenZone[]): GenZone[] {
@@ -632,13 +635,10 @@ function expand(base: GenZone[]): GenZone[] {
   let i = 0;
   while (n < TOTAL_QUEUE) {
     const r = all[i % all.length]!;
-    const t = i % 7 === 6 ? "excluded" : i % 3 === 2 ? "review" : "ready";
+    const flagged = i % 7 === 6;
+    const t = flagged || i % 3 === 2 ? "review" : "ready";
     const score =
-      t === "ready"
-        ? 80 + ((i * 7) % 18)
-        : t === "review"
-          ? 55 + ((i * 5) % 20)
-          : 40 + ((i * 3) % 40);
+      t === "ready" ? 80 + ((i * 7) % 18) : flagged ? 40 + ((i * 3) % 40) : 55 + ((i * 5) % 20);
     r.candidates = [
       ...r.candidates,
       {
@@ -649,6 +649,7 @@ function expand(base: GenZone[]): GenZone[] {
         tier: t,
         score,
         reason: REASONS[t][i % 3]!,
+        ...(flagged ? { headsUp: HEADS_UP[i % 3]! } : {}),
         scoredMinutesAgo: 1 + ((i * 11) % 240),
       },
     ];
@@ -755,46 +756,6 @@ export const MOCK_REJECTED: MovedEntry[] = [
   },
 ];
 
-/** Hard-filtered candidates still sitting in Pending, shown in Rejected as "Excluded by AI". */
-export function excludedPendingEntries(pending: PendingRoleGroup[]): MovedEntry[] {
-  return pending.flatMap((pg) =>
-    pg.candidates
-      .filter((c) => c.tier === "excluded")
-      .map((c) => ({
-        candidate: c,
-        role: pg.role,
-        date: new Date(),
-        reason: c.reason,
-        source: "ai" as const,
-      })),
-  );
-}
-
-/**
- * Override an exclusion: the candidate moves to Needs Review in the chosen role's Pending pool
- * (defaults to the role they applied for), never straight to Joined.
- */
-export function overridePendingExclusion(
-  pending: PendingRoleGroup[],
-  id: string,
-  targetRole: Role,
-): PendingRoleGroup[] {
-  const source = pending.find((pg) =>
-    pg.candidates.some((c) => c.id === id && c.tier === "excluded"),
-  );
-  const c = source?.candidates.find((x) => x.id === id);
-  if (!source || !c || !pending.some((pg) => pg.role === targetRole)) return pending;
-  const moved: Candidate = { ...c, tier: "review", overriddenFrom: source.role };
-  return pending.map((pg) => {
-    const rest = pg.role === source.role ? pg.candidates.filter((x) => x.id !== id) : pg.candidates;
-    return pg.role === targetRole
-      ? { ...pg, candidates: [...rest, moved] }
-      : pg.role === source.role
-        ? { ...pg, candidates: rest }
-        : pg;
-  });
-}
-
 export const openSlots = (r: RoleGroup) => Math.max(r.quota - r.filled, 0);
 export const zoneOpen = (g: ZoneGroup) => g.roles.reduce((n, r) => n + openSlots(r), 0);
 export const zoneQuota = (g: ZoneGroup) => g.roles.reduce((n, r) => n + r.quota, 0);
@@ -810,11 +771,6 @@ export const zoneOpenForRole = (groups: ZoneGroup[], role: Role) =>
     (n, g) => n + g.roles.filter((r) => r.role === role).reduce((m, r) => m + openSlots(r), 0),
     0,
   );
-
-/** Reject is offered on scored rows; Excluded rows never entered scoring. */
-export function canPass(c: Candidate): boolean {
-  return c.tier === "ready" || c.tier === "review";
-}
 
 /** Whether new people can still be placed into this zone's role. */
 export const canPlaceInto = (r: RoleGroup) => openSlots(r) > 0;
@@ -1012,11 +968,7 @@ export function pendingByZone(groups: ZoneGroup[], pending: PendingRoleGroup[]):
       .filter((r): r is ZonePendingRole => !!r);
     if (slots.length === 0) continue;
     const left = new Map(slots.map((r) => [r, Math.max(r.quota - r.filled, 0)]));
-    const ordered = [...pg.candidates].sort(
-      (a, b) =>
-        Number(b.tier !== "excluded") - Number(a.tier !== "excluded") ||
-        (b.score ?? 0) - (a.score ?? 0),
-    );
+    const ordered = [...pg.candidates].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
     ordered.forEach((c, i) => {
       const open = slots.filter((r) => (left.get(r) ?? 0) > 0);
       const target = open.length
@@ -1053,3 +1005,57 @@ export const ONE_ZONE_GROUPS: ZoneGroup[] = [
     })).filter((r) => r.quota > 0),
   },
 ];
+
+/** Crew who already joined but have no zone yet: where the Joined tab starts. */
+export const MOCK_JOINED: JoinedEntry[] = (
+  [
+    ["Usher", 5],
+    ["Security", 5],
+    ["Cleaner", 3],
+    ["Host", 3],
+  ] as [Role, number][]
+)
+  .flatMap(([r, n]) => Array.from({ length: n }, () => r))
+  .map((r, i) => ({
+    role: r,
+    date: new Date(Date.UTC(2026, 10, 10 + (i % 6), 9)),
+    candidate: {
+      id: `j${i}`,
+      staffId: `#${113200 + i * 13}`,
+      nationality: NAT[(i * 2) % NAT.length]!,
+      name: `${FIRST[(i * 5 + 2) % FIRST.length]} ${LAST[(i * 7 + 4) % LAST.length]}`,
+      tier: i % 4 === 3 ? "review" : "ready",
+      score: i % 4 === 3 ? 66 + i : 97 - i,
+      reason: REASONS[i % 4 === 3 ? "review" : "ready"][i % 3]!,
+      scoredMinutesAgo: 1440 + i * 35,
+    },
+  }));
+
+/**
+ * Which mock event the prototype shows. layout: five zones, or one zone holding every role.
+ * crew: joined people without a zone, all of them zoned, or an event with no zones created yet.
+ */
+export interface Demo {
+  layout: "five" | "one";
+  crew: "unzoned" | "zoned" | "nozones";
+}
+export const DEFAULT_DEMO: Demo = { layout: "five", crew: "unzoned" };
+
+/** The starting data for one demo state. */
+export function demoData({ layout, crew }: Demo) {
+  const base = layout === "one" ? ONE_ZONE_GROUPS : MOCK_GROUPS;
+  const split =
+    crew === "zoned"
+      ? splitIntoZones(base, MOCK_JOINED, new Date())
+      : { groups: crew === "nozones" ? [] : base, joined: MOCK_JOINED, placed: [] };
+  return {
+    groups: split.groups,
+    joined: split.joined,
+    placed: split.placed,
+    // People who joined take up part of their role's event-wide need.
+    pending: MOCK_PENDING.map((pg) => ({
+      ...pg,
+      filled: pg.filled + MOCK_JOINED.filter((j) => j.role === pg.role).length,
+    })),
+  };
+}

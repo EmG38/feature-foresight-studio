@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
 import { ZONES } from "@/lib/crew-match/zones";
-import { excludedPendingEntries } from "@/lib/crew-match/data";
 import { AiTriggerButton } from "@/components/admin/ai/AiTriggerButton";
 import { AiModeFrame } from "@/components/admin/ai/AiModeFrame";
 import { ManualPendingTable } from "@/components/admin/ai/ManualPendingTable";
@@ -19,7 +18,8 @@ import { AiPendingByRole } from "@/components/admin/ai/AiPendingByRole";
 import { AiZoneSuggestions } from "@/components/admin/ai/AiZoneSuggestions";
 import { ManualJoinedTable } from "@/components/admin/ai/ManualJoinedTable";
 import { SuggestSetupDialog, type SuggestMode } from "@/components/admin/ai/SuggestSetupDialog";
-import { OneZoneBanner, ProposalSwitch } from "@/components/admin/ai/ProposalSwitch";
+import { OneZoneBanner } from "@/components/admin/ai/OneZoneBanner";
+import { PrototypeBar } from "@/components/admin/ai/PrototypeBar";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -78,22 +78,12 @@ function CrewMatchPage() {
     setAiRaw(next);
     setAiRun((n) => n + 1);
   };
-  const {
-    groups,
-    pending,
-    joined,
-    placed,
-    rejected,
-    removed,
-    override,
-    placeInZones,
-    zoneLayout,
-    setZoneLayout,
-  } = useCrewMatch();
+  const { groups, pending, joined, placed, rejected, removed, placeInZones, demo, setDemo } =
+    useCrewMatch();
   const switchProposal = (next: 1 | 2) => {
     setAi(null);
     // Proposal 1 always shows the five-zone event, exactly as built.
-    if (next === 1) setZoneLayout("five");
+    if (next === 1) setDemo({ layout: "five" });
     navigate({ search: (s) => ({ ...s, p: next === 2 ? 2 : undefined }) });
   };
   const oneZone = proposal === 2 && groups.length === 1;
@@ -101,15 +91,13 @@ function CrewMatchPage() {
     setTabRaw(t);
     setAi(null);
   };
-  const rejectedRows = [...rejected, ...excludedPendingEntries(pending)];
-  const pendingCount = pending.reduce(
-    (n, pg) => n + pg.candidates.filter((c) => c.tier !== "excluded").length,
-    0,
-  );
+  // A new demo state is a new event: start its tables with nothing selected.
+  const demoKey = `${demo.layout}-${demo.crew}`;
+  const pendingCount = pending.reduce((n, pg) => n + pg.candidates.length, 0);
   const counts: Record<Tab, number> = {
     Pending: pendingCount,
     Joined: placed.length + joined.length,
-    Rejected: rejectedRows.length,
+    Rejected: rejected.length,
     Removed: removed.length,
   };
   const zonesReady = groups.some((g) => g.roles.some((r) => r.quota > 0));
@@ -173,13 +161,16 @@ function CrewMatchPage() {
         })}
       </nav>
       <section className="px-8 py-6">
-        <ProposalSwitch
+        <PrototypeBar
           proposal={proposal}
-          onChange={switchProposal}
-          layout={zoneLayout}
-          onLayout={(l) => {
-            setAi(null);
-            setZoneLayout(l);
+          onProposal={switchProposal}
+          demo={demo}
+          showCrew={tab === "Joined"}
+          onDemo={(change) => {
+            setDemo(change);
+            // The two empty states live in the AI view, so open it on them.
+            if (change.crew && change.crew !== "unzoned") setAi({ tab: "Joined" });
+            else if (ai?.tab !== "Joined") setAi(null);
           }}
         />
         <div className="flex flex-wrap items-center gap-3">
@@ -205,7 +196,9 @@ function CrewMatchPage() {
             {tab === "Pending" && !aiOn && (
               <AiTriggerButton
                 onClick={() =>
-                  proposal === 2 ? setAi({ tab: "Pending", mode: "zones" }) : setSetupOpen(true)
+                  proposal === 2
+                    ? setAi({ tab: "Pending", mode: zonesReady ? "zones" : "role" })
+                    : setSetupOpen(true)
                 }
                 disabled={pendingCount === 0}
               >
@@ -223,7 +216,7 @@ function CrewMatchPage() {
           </div>
         </div>
         <div className="mt-6">
-          {tab === "Pending" && !aiOn && <ManualPendingTable pending={pending} />}
+          {tab === "Pending" && !aiOn && <ManualPendingTable key={demoKey} pending={pending} />}
           {tab === "Pending" && ai?.tab === "Pending" && (
             <AiModeFrame
               title={
@@ -249,7 +242,9 @@ function CrewMatchPage() {
                     size="ds-sm"
                     type="button"
                     onClick={() =>
-                      proposal === 2 ? setAi({ tab: "Pending", mode: "zones" }) : setSetupOpen(true)
+                      proposal === 2
+                        ? setAi({ tab: "Pending", mode: zonesReady ? "zones" : "role" })
+                        : setSetupOpen(true)
                     }
                     className="border-white/60 bg-white/10 text-white hover:border-white hover:text-white"
                   >
@@ -259,7 +254,7 @@ function CrewMatchPage() {
               }
             >
               {oneZone && <OneZoneBanner />}
-              <AiPendingByRole key={`${aiRun}-${ai.mode}-${zoneLayout}`} mode={ai.mode} />
+              <AiPendingByRole key={`${aiRun}-${ai.mode}-${demoKey}`} mode={ai.mode} />
             </AiModeFrame>
           )}
           {tab === "Joined" && !aiOn && (
@@ -288,7 +283,7 @@ function CrewMatchPage() {
                   </Button>
                 </div>
               )}
-              <ManualJoinedTable joined={joined} placed={placedRows} />
+              <ManualJoinedTable key={demoKey} joined={joined} placed={placedRows} />
             </>
           )}
           {tab === "Joined" && ai?.tab === "Joined" && (
@@ -316,17 +311,17 @@ function CrewMatchPage() {
                   </Button>
                 </div>
               )}
-              {oneZone && <OneZoneBanner />}
-              <AiZoneSuggestions groups={groups} joined={joined} onPlace={placeInZones} />
+              {oneZone && joined.length > 0 && <OneZoneBanner />}
+              <AiZoneSuggestions
+                key={demoKey}
+                groups={groups}
+                joined={joined}
+                onPlace={placeInZones}
+              />
             </AiModeFrame>
           )}
           {tab === "Rejected" && (
-            <MovedTable
-              entries={rejectedRows}
-              kind="rejected"
-              empty="No one rejected yet"
-              onOverride={override}
-            />
+            <MovedTable entries={rejected} kind="rejected" empty="No one rejected yet" />
           )}
           {tab === "Removed" && (
             <MovedTable entries={removed} kind="removed" empty="No one removed yet" />

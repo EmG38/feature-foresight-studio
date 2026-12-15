@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { JoinedEntry, MovedEntry, PendingRoleGroup, Role, ZoneGroup } from "./data";
+import type { Demo, JoinedEntry, MovedEntry, PendingRoleGroup, Role, ZoneGroup } from "./data";
 
 export interface CrewMatchState {
   groups: ZoneGroup[];
@@ -16,7 +16,6 @@ export interface CrewMatchState {
   acceptAndPlace: (ids: string[]) => void;
   reject: (id: string, reason: string) => void;
   remove: (id: string, reason: string) => void;
-  override: (id: string, targetRole: Role) => void;
   /** Split into zones: place everyone currently Joined with no zone (optionally scoped to one role). */
   splitIntoZones: (role?: Role) => void;
   /** AI Joined: place these joined people into the zones the admin confirmed (person id → zone group id). */
@@ -38,9 +37,11 @@ export interface CrewMatchState {
   assignZone: (ids: string[], groupId: string) => void;
   /** Joined: take these people out of their zone; they stay joined with "No zone". */
   unassignZone: (ids: string[]) => void;
-  /** Demo only: which mock event is loaded (5 zones, or 1 zone holding every role). Switching resets the demo. */
-  zoneLayout: "five" | "one";
-  setZoneLayout: (layout: "five" | "one") => void;
+  /** Joined: move these people to another role and shift. Anyone whose zone lacks the role loses the zone. */
+  editRole: (ids: string[], change: { role: Role; shift: string }) => void;
+  /** Prototype only: which mock event is loaded. Changing it resets the data. */
+  demo: Demo;
+  setDemo: (change: Partial<Demo>) => void;
 }
 
 // Keep context identity outside the refreshable provider component module.

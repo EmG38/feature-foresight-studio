@@ -1,17 +1,17 @@
+import { toast } from "sonner";
 import { useState, type ReactNode } from "react";
 import { dsToast } from "@/components/ui/ds-toast";
 import { SUCCESS_MS } from "@/components/ui/popup-modal";
 import {
-  MOCK_GROUPS,
-  ONE_ZONE_GROUPS,
-  MOCK_PENDING,
   MOCK_REJECTED,
   acceptByRole as acceptByRoleFn,
-  overridePendingExclusion,
   rejectPendingCandidate,
   removePlaced,
   CURRENT_ROLE,
+  DEFAULT_DEMO,
+  demoData,
   splitIntoZones as splitIntoZonesFn,
+  type Demo,
   type JoinedEntry,
   type MovedEntry,
   type PendingRoleGroup,
@@ -31,22 +31,21 @@ interface Snapshot {
 
 /** Single in-memory source of truth shared by Crew Match and Zones (resets on reload). */
 export function CrewMatchProvider({ children }: { children: ReactNode }) {
-  const [groups, setGroups] = useState<ZoneGroup[]>(MOCK_GROUPS);
-  const [pending, setPending] = useState<PendingRoleGroup[]>(MOCK_PENDING);
-  const [joined, setJoined] = useState<JoinedEntry[]>([]);
-  const [placed, setPlaced] = useState<MovedEntry[]>([]);
+  const [demo, setDemoState] = useState<Demo>(DEFAULT_DEMO);
+  const [start] = useState(() => demoData(DEFAULT_DEMO));
+  const [groups, setGroups] = useState<ZoneGroup[]>(start.groups);
+  const [pending, setPending] = useState<PendingRoleGroup[]>(start.pending);
+  const [joined, setJoined] = useState<JoinedEntry[]>(start.joined);
+  const [placed, setPlaced] = useState<MovedEntry[]>(start.placed);
   const [rejected, setRejected] = useState<MovedEntry[]>(MOCK_REJECTED);
   const [removed, setRemoved] = useState<MovedEntry[]>([]);
-  const [zoneLayout, setLayout] = useState<"five" | "one">("five");
-  const setZoneLayout = (layout: "five" | "one") => {
-    if (layout === zoneLayout) return;
-    setLayout(layout);
-    setGroups(layout === "one" ? ONE_ZONE_GROUPS : MOCK_GROUPS);
-    setPending(MOCK_PENDING);
-    setJoined([]);
-    setPlaced([]);
-    setRejected(MOCK_REJECTED);
-    setRemoved([]);
+  const setDemo = (change: Partial<Demo>) => {
+    const next = { ...demo, ...change };
+    if (next.layout === demo.layout && next.crew === demo.crew) return;
+    // An Undo left over from the previous event would bring its data back.
+    toast.dismiss();
+    setDemoState(next);
+    restore({ ...demoData(next), rejected: MOCK_REJECTED, removed: [] });
   };
 
   const snapshot = (): Snapshot => ({ groups, pending, joined, placed, rejected, removed });
@@ -162,12 +161,6 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     if (who) notify(`Removed ${who.candidate.name}`, prev);
   };
 
-  const override = (id: string, targetRole: Role) => {
-    const prev = snapshot();
-    setPending((p) => overridePendingExclusion(p, id, targetRole));
-    notify("Exclusion overridden", prev, "Moved to Needs Review");
-  };
-
   /** Split into zones: additive only, never touches anyone already zone-placed — safe to re-run anytime. */
   const splitIntoZones = (role?: Role) => {
     const prev = snapshot();
@@ -255,8 +248,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
       const taken = pg.candidates.filter((c) => want.has(c.id));
       for (const c of taken)
         newJoined.push({
-          // Accepting someone the AI excluded is the override: keep a note of it on the person.
-          candidate: c.tier === "excluded" ? { ...c, tier: "review", overriddenFrom: pg.role } : c,
+          candidate: c,
           role: opts.role ?? pg.role,
           date: now,
           shift: opts.shift,
@@ -351,7 +343,12 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
       ),
     );
     setRemoved((x) => [...out, ...x]);
-    notify(rejectedMessage(out.length), prev, "Moved to the Removed list");
+    notify(
+      out.length === 1
+        ? "Applicant removed successfully."
+        : `${out.length} applicants removed successfully.`,
+      prev,
+    );
   };
 
   const assignZone = (ids: string[], groupId: string) => {
@@ -427,6 +424,53 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     );
   };
 
+  const editRole = (ids: string[], change: { role: Role; shift: string }) => {
+    const prev = snapshot();
+    const now = new Date();
+    const want = new Set(ids);
+    const delta = new Map<string, number>();
+    const moveCount = (from: string) => {
+      delta.set(from, (delta.get(from) ?? 0) - 1);
+      delta.set(change.role, (delta.get(change.role) ?? 0) + 1);
+    };
+    let gs = groups;
+    let n = 0;
+    const unzoned: JoinedEntry[] = [];
+    const nextPlaced = placed.flatMap((m) => {
+      if (!want.has(m.candidate.id)) return [m];
+      n++;
+      moveCount(m.role);
+      gs = bump(gs, m.zone, m.role, -1);
+      const fits = groups.find((g) => g.zone === m.zone)?.roles.some((r) => r.role === change.role);
+      if (fits) {
+        gs = bump(gs, m.zone, change.role, 1);
+        return [{ ...m, ...change }];
+      }
+      unzoned.push({ candidate: m.candidate, date: now, ...change });
+      return [];
+    });
+    const nextJoined = joined.map((j) => {
+      if (!want.has(j.candidate.id)) return j;
+      n++;
+      moveCount(j.role);
+      return { ...j, ...change };
+    });
+    if (n === 0) return;
+    setGroups(gs);
+    setPlaced(nextPlaced);
+    setJoined([...unzoned, ...nextJoined]);
+    setPending((p) =>
+      p.map((pg) => ({ ...pg, filled: Math.max(pg.filled + (delta.get(pg.role) ?? 0), 0) })),
+    );
+    notify(
+      n === 1 ? "Role updated. Applicant notified." : `Role updated for ${n} applicants.`,
+      prev,
+      unzoned.length
+        ? `${unzoned.length} now without a zone: their zone doesn't need a ${change.role}`
+        : undefined,
+    );
+  };
+
   return (
     <CrewMatchContext.Provider
       value={{
@@ -441,7 +485,6 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         acceptAndPlace,
         reject,
         remove,
-        override,
         splitIntoZones,
         placeInZones,
         approve,
@@ -449,8 +492,9 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         removeJoined,
         assignZone,
         unassignZone,
-        zoneLayout,
-        setZoneLayout,
+        editRole,
+        demo,
+        setDemo,
       }}
     >
       {children}

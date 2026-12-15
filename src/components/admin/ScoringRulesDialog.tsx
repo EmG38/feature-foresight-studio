@@ -26,8 +26,8 @@ export function ScoringRulesDialog({
           are assigned afterward, in a separate step.
         </li>
         <li>
-          • Hard exclusions (expired certificates or permits, age limits, etc.) are filtered out
-          before scoring — Excluded candidates never enter the Ready/Review ranking.
+          • The AI never excludes anyone. An expired certificate, permit or an age limit shows as a
+          heads up next to the score, and you decide.
         </li>
         <li>• Gender, age, nationality, and marital status are not used in scoring.</li>
       </ul>
