@@ -81,7 +81,7 @@ export function PrototypeBar({ proposal, onProposal, demo, onDemo, showCrew }: P
                 options={[
                   { value: "unzoned", label: "Unzoned crew" },
                   { value: "zoned", label: "All zoned" },
-                  { value: "nozones", label: "No zones yet" },
+                  { value: "over", label: "Over capacity" },
                 ]}
               />
             )}

@@ -3,13 +3,14 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { X } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronRight, Pencil } from "lucide-react";
 import { ScoringRulesDialog } from "@/components/admin/ScoringRulesDialog";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
+import { overCapacity } from "@/lib/crew-match/data";
 import { ZONES } from "@/lib/crew-match/zones";
 import { AiTriggerButton } from "@/components/admin/ai/AiTriggerButton";
 import { AiModeFrame } from "@/components/admin/ai/AiModeFrame";
@@ -19,6 +20,7 @@ import { AiZoneSuggestions } from "@/components/admin/ai/AiZoneSuggestions";
 import { ManualJoinedTable } from "@/components/admin/ai/ManualJoinedTable";
 import { SuggestSetupDialog, type SuggestMode } from "@/components/admin/ai/SuggestSetupDialog";
 import { OneZoneBanner } from "@/components/admin/ai/OneZoneBanner";
+import { OverCapacityBanner } from "@/components/admin/ai/OverCapacityBanner";
 import { PrototypeBar } from "@/components/admin/ai/PrototypeBar";
 
 export const Route = createFileRoute("/")({
@@ -89,6 +91,7 @@ function CrewMatchPage() {
   const oneZone = proposal === 2 && groups.length === 1;
   const setTab = (t: Tab) => {
     setTabRaw(t);
+    setOnlyOver(false);
     setAi(null);
   };
   // A new demo state is a new event: start its tables with nothing selected.
@@ -100,7 +103,27 @@ function CrewMatchPage() {
     Rejected: rejected.length,
     Removed: removed.length,
   };
-  const zonesReady = groups.some((g) => g.roles.some((r) => r.quota > 0));
+  const over = useMemo(() => overCapacity(groups, joined, placed), [groups, joined, placed]);
+  const [onlyOver, setOnlyOver] = useState(false);
+  // Dismissing hides the banner for this exact list: any change to it brings the banner back.
+  const [overDismissed, setOverDismissed] = useState<typeof over | null>(null);
+  const showOver = onlyOver && over.total > 0;
+  const overBanner = over.total > 0 && overDismissed !== over && (
+    <OverCapacityBanner
+      over={over}
+      showing={showOver}
+      onToggleShow={() => {
+        // The AI view lists people without a zone; extras already in a zone are in the table.
+        if (!onlyOver && !joined.some((j) => over.ids.has(j.candidate.id))) setAi(null);
+        setOnlyOver(!onlyOver);
+      }}
+      onDismiss={() => {
+        setOverDismissed(over);
+        setOnlyOver(false);
+      }}
+    />
+  );
+  const unzoned = joined.filter((j) => !j.keptWithoutZone).length;
   const filterGroup = zone ? groups.find((g) => g.id === zone) : undefined;
   const filterZone = zone ? ZONES.find((item) => item.id === zone) : undefined;
   const placedRows = zone ? placed.filter((e) => e.zone === filterGroup?.zone) : placed;
@@ -168,8 +191,9 @@ function CrewMatchPage() {
           showCrew={tab === "Joined"}
           onDemo={(change) => {
             setDemo(change);
-            // The two empty states live in the AI view, so open it on them.
-            if (change.crew && change.crew !== "unzoned") setAi({ tab: "Joined" });
+            setOnlyOver(false);
+            // "Everyone already has a zone" lives in the AI view, so open it there.
+            if (change.crew === "zoned") setAi({ tab: "Joined" });
             else if (ai?.tab !== "Joined") setAi(null);
           }}
         />
@@ -196,9 +220,7 @@ function CrewMatchPage() {
             {tab === "Pending" && !aiOn && (
               <AiTriggerButton
                 onClick={() =>
-                  proposal === 2
-                    ? setAi({ tab: "Pending", mode: zonesReady ? "zones" : "role" })
-                    : setSetupOpen(true)
+                  proposal === 2 ? setAi({ tab: "Pending", mode: "zones" }) : setSetupOpen(true)
                 }
                 disabled={pendingCount === 0}
               >
@@ -242,9 +264,7 @@ function CrewMatchPage() {
                     size="ds-sm"
                     type="button"
                     onClick={() =>
-                      proposal === 2
-                        ? setAi({ tab: "Pending", mode: zonesReady ? "zones" : "role" })
-                        : setSetupOpen(true)
+                      proposal === 2 ? setAi({ tab: "Pending", mode: "zones" }) : setSetupOpen(true)
                     }
                     className="border-white/60 bg-white/10 text-white hover:border-white hover:text-white"
                   >
@@ -259,17 +279,16 @@ function CrewMatchPage() {
           )}
           {tab === "Joined" && !aiOn && (
             <>
-              {joined.length > 0 && (
+              {overBanner}
+              {unzoned > 0 && over.total === 0 && (
                 <div className="mb-4 flex flex-wrap items-center gap-3 rounded-card border border-warning-300 bg-warning-0 px-5 py-3.5 text-sm">
                   <span className="flex-1">
                     {proposal === 2 ? (
-                      <strong>
-                        {joined.length} crew have no zone. Split them into zones with AI
-                      </strong>
+                      <strong>{unzoned} crew have no zone. Split them into zones with AI</strong>
                     ) : (
                       <>
-                        <strong>{joined.length} joined applicants have no zone.</strong> Staff can't
-                        check in on the event day without a zone and a zone supervisor.
+                        <strong>{unzoned} joined applicants have no zone.</strong> Staff can't check
+                        in on the event day without a zone and a zone supervisor.
                       </>
                     )}
                   </span>
@@ -283,7 +302,12 @@ function CrewMatchPage() {
                   </Button>
                 </div>
               )}
-              <ManualJoinedTable key={demoKey} joined={joined} placed={placedRows} />
+              <ManualJoinedTable
+                key={demoKey}
+                joined={joined}
+                placed={placedRows}
+                only={showOver ? over.ids : undefined}
+              />
             </>
           )}
           {tab === "Joined" && ai?.tab === "Joined" && (
@@ -311,12 +335,14 @@ function CrewMatchPage() {
                   </Button>
                 </div>
               )}
+              {overBanner}
               {oneZone && joined.length > 0 && <OneZoneBanner />}
               <AiZoneSuggestions
                 key={demoKey}
                 groups={groups}
                 joined={joined}
                 onPlace={placeInZones}
+                onlyOver={showOver}
               />
             </AiModeFrame>
           )}
@@ -331,7 +357,6 @@ function CrewMatchPage() {
       <SuggestSetupDialog
         open={setupOpen}
         onOpenChange={setSetupOpen}
-        zonesReady={zonesReady}
         onSuggest={(mode) => {
           setSetupOpen(false);
           setAi({ tab: "Pending", mode });

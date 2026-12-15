@@ -10,10 +10,12 @@ import { applicantMeta } from "./mockMeta";
 interface Props {
   joined: JoinedEntry[];
   placed: MovedEntry[];
+  /** Show only these people (the over-capacity banner's "Show them"). */
+  only?: Set<string> | undefined;
 }
 
 /** Manual Joined table: everyone accepted, with their zone or a "No zone" chip (RS 9.4). */
-export function ManualJoinedTable({ joined, placed }: Props) {
+export function ManualJoinedTable({ joined, placed, only }: Props) {
   const navigate = useNavigate();
   const { groups, assignZone, unassignZone, removeJoined, editRole } = useCrewMatch();
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -23,6 +25,7 @@ export function ManualJoinedTable({ joined, placed }: Props) {
       c: j.candidate,
       role: j.role as string,
       zone: undefined as string | undefined,
+      kept: !!j.keptWithoutZone,
       shift: j.shift,
       date: j.date,
     })),
@@ -30,14 +33,16 @@ export function ManualJoinedTable({ joined, placed }: Props) {
       c: p.candidate,
       role: p.role,
       zone: p.zone,
+      kept: false,
       shift: p.shift,
       date: p.date,
     })),
   ];
   const needle = q.trim().toLowerCase();
+  const listed = only ? all.filter((r) => only.has(r.c.id)) : all;
   const rows = needle
-    ? all.filter(({ c }) => c.name.toLowerCase().includes(needle) || c.staffId.includes(needle))
-    : all;
+    ? listed.filter(({ c }) => c.name.toLowerCase().includes(needle) || c.staffId.includes(needle))
+    : listed;
   const picked = rows.filter((r) => selected.has(r.c.id));
   const ids = picked.map((r) => r.c.id);
   const done = () => setSelected(new Set());
@@ -111,7 +116,7 @@ export function ManualJoinedTable({ joined, placed }: Props) {
                 </td>
               </tr>
             )}
-            {rows.map(({ c, role, zone, shift, date }) => (
+            {rows.map(({ c, role, zone, kept, shift, date }) => (
               <tr
                 key={c.id}
                 className={cn("hover:bg-muted/60", selected.has(c.id) && "bg-primary-subtle")}
@@ -151,6 +156,10 @@ export function ManualJoinedTable({ joined, placed }: Props) {
                 <td className="px-3 py-3">
                   {zone ? (
                     zone
+                  ) : kept ? (
+                    <span className="rounded-pill bg-muted px-2.5 py-0.5 text-xs font-medium text-neutral-muted">
+                      Kept without zone
+                    </span>
                   ) : (
                     <span className="rounded-pill bg-warning-100 px-2.5 py-0.5 text-xs font-medium text-warning-700">
                       No zone

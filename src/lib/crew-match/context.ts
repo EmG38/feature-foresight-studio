@@ -39,6 +39,8 @@ export interface CrewMatchState {
   unassignZone: (ids: string[]) => void;
   /** Joined: move these people to another role and shift. Anyone whose zone lacks the role loses the zone. */
   editRole: (ids: string[], change: { role: Role; shift: string }) => void;
+  /** Joined: leave these people without a zone on purpose. They stop counting as over capacity. */
+  keepWithoutZone: (ids: string[]) => void;
   /** Prototype only: which mock event is loaded. Changing it resets the data. */
   demo: Demo;
   setDemo: (change: Partial<Demo>) => void;

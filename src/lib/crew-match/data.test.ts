@@ -10,6 +10,7 @@ import {
   formatScoredAgo,
   isZoneFull,
   openSlots,
+  overCapacity,
   pendingOpen,
   pendingReadyIds,
   rejectPendingCandidate,
@@ -221,11 +222,59 @@ describe("demo states", () => {
       expect(splitIntoZones(d.groups, d.joined, now).joined).toEqual([]);
     }
   });
-  it("all zoned leaves nobody waiting; no zones leaves everybody waiting", () => {
+  it("all zoned leaves nobody waiting, and every state has a zone", () => {
     expect(demoData({ layout: "five", crew: "zoned" })).toMatchObject({ joined: [] });
-    const none = demoData({ layout: "five", crew: "nozones" });
-    expect(none.groups).toEqual([]);
-    expect(none.joined).toHaveLength(MOCK_JOINED.length);
+    for (const layout of ["five", "one"] as const)
+      for (const crew of ["unzoned", "zoned", "over"] as const)
+        expect(demoData({ layout, crew }).groups.length).toBeGreaterThan(0);
+  });
+});
+
+describe("over capacity", () => {
+  const over = (d: ReturnType<typeof demoData>) => overCapacity(d.groups, d.joined, d.placed);
+  it("counts the extra people per role and names the ones the AI can't place", () => {
+    for (const layout of ["five", "one"] as const) {
+      const d = demoData({ layout, crew: "over" });
+      const o = over(d);
+      expect(o.roles).toEqual([
+        { role: "Security", over: 6 },
+        { role: "Usher", over: 2 },
+      ]);
+      expect(o.total).toBe(8);
+      const left = splitIntoZones(d.groups, d.joined, now).joined.map((j) => j.candidate.id);
+      expect([...o.ids].sort()).toEqual(left.sort());
+      expect(over(demoData({ layout, crew: "unzoned" })).total).toBe(0);
+      expect(over(demoData({ layout, crew: "zoned" })).total).toBe(0);
+    }
+  });
+  it("placing people doesn't hide the problem; keeping them without a zone settles it", () => {
+    const d = demoData({ layout: "five", crew: "over" });
+    const s = splitIntoZones(d.groups, d.joined, now);
+    expect(overCapacity(s.groups, s.joined, s.placed).total).toBe(8);
+    const kept = s.joined.map((j) => ({ ...j, keptWithoutZone: true }));
+    expect(overCapacity(s.groups, kept, s.placed).total).toBe(0);
+    expect(splitIntoZones(d.groups, kept, now).placed).toEqual([]);
+  });
+  it("still names the extras when they were pushed into a full zone", () => {
+    const d = demoData({ layout: "one", crew: "over" });
+    const z = d.groups[0]!;
+    const groups = [
+      {
+        ...z,
+        roles: z.roles.map((r) => (r.role === "Security" ? { ...r, filled: r.filled + 14 } : r)),
+      },
+    ];
+    const isSec = (j: { role: string }) => j.role === "Security";
+    const placed = d.joined
+      .filter(isSec)
+      .map((j) => ({ candidate: j.candidate, role: j.role, date: j.date, zone: z.zone }));
+    const o = overCapacity(
+      groups,
+      d.joined.filter((j) => !isSec(j)),
+      placed,
+    );
+    expect(o.roles[0]).toEqual({ role: "Security", over: 6 });
+    expect(o.ids.size).toBe(8);
   });
 });
 

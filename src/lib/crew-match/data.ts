@@ -90,6 +90,8 @@ export interface JoinedEntry {
   date: Date;
   /** Set when the admin picked a shift while approving (Approve > Change role). */
   shift?: string | undefined;
+  /** The admin chose to keep them in Joined without a zone: no more suggestions or warnings. */
+  keptWithoutZone?: boolean | undefined;
 }
 
 const role = (
@@ -857,7 +859,7 @@ export function splitIntoZones(
   const placed: MovedEntry[] = [];
   const byRole = new Map<Role, JoinedEntry[]>();
   for (const entry of joined) {
-    if (onlyRole && entry.role !== onlyRole) {
+    if (entry.keptWithoutZone || (onlyRole && entry.role !== onlyRole)) {
       remaining.push(entry);
       continue;
     }
@@ -1006,56 +1008,126 @@ export const ONE_ZONE_GROUPS: ZoneGroup[] = [
   },
 ];
 
+export interface OverCapacity {
+  total: number;
+  /** Roles with more joined people than places across all zones, biggest problem first. */
+  roles: { role: string; over: number }[];
+  /** Who the extra people are: those left without a place, then whoever overfills a zone. */
+  ids: Set<string>;
+}
+
+/** Joined people the zones can't hold, per role, across the whole event. */
+export function overCapacity(
+  groups: ZoneGroup[],
+  joined: JoinedEntry[],
+  placed: MovedEntry[],
+): OverCapacity {
+  const waiting = joined.filter((j) => !j.keptWithoutZone);
+  const left = splitIntoZones(groups, waiting, new Date()).joined;
+  const ids = new Set<string>();
+  const roles: OverCapacity["roles"] = [];
+  for (const r of new Set([...waiting, ...placed].map((x) => x.role))) {
+    const slots = groups.flatMap((g) => g.roles.filter((x) => x.role === r));
+    const over =
+      waiting.filter((j) => j.role === r).length +
+      slots.reduce((n, x) => n + x.filled - x.quota, 0);
+    if (over <= 0) continue;
+    roles.push({ role: r, over });
+    const overfills = (m: MovedEntry) =>
+      groups.some(
+        (g) => g.zone === m.zone && g.roles.some((x) => x.role === r && x.filled > x.quota),
+      );
+    [...left.filter((j) => j.role === r), ...placed.filter((m) => m.role === r && overfills(m))]
+      .slice(0, over)
+      .forEach((x) => ids.add(x.candidate.id));
+  }
+  roles.sort((a, b) => b.over - a.over);
+  return { total: roles.reduce((n, r) => n + r.over, 0), roles, ids };
+}
+
+const joinedCrew = (counts: [Role, number][]): JoinedEntry[] =>
+  counts
+    .flatMap(([r, n]) => Array.from({ length: n }, () => r))
+    .map((r, i) => ({
+      role: r,
+      date: new Date(Date.UTC(2026, 10, 10 + (i % 6), 9)),
+      candidate: {
+        id: `j${i}`,
+        staffId: `#${113200 + i * 13}`,
+        nationality: NAT[(i * 2) % NAT.length]!,
+        name: `${FIRST[(i * 5 + 2) % FIRST.length]} ${LAST[(i * 7 + 4) % LAST.length]}`,
+        tier: i % 4 === 3 ? "review" : "ready",
+        score: i % 4 === 3 ? 66 + (i % 16) : 97 - (i % 16),
+        reason: REASONS[i % 4 === 3 ? "review" : "ready"][i % 3]!,
+        scoredMinutesAgo: 1440 + i * 35,
+      },
+    }));
+
 /** Crew who already joined but have no zone yet: where the Joined tab starts. */
-export const MOCK_JOINED: JoinedEntry[] = (
-  [
-    ["Usher", 5],
-    ["Security", 5],
-    ["Cleaner", 3],
-    ["Host", 3],
-  ] as [Role, number][]
-)
-  .flatMap(([r, n]) => Array.from({ length: n }, () => r))
-  .map((r, i) => ({
-    role: r,
-    date: new Date(Date.UTC(2026, 10, 10 + (i % 6), 9)),
-    candidate: {
-      id: `j${i}`,
-      staffId: `#${113200 + i * 13}`,
-      nationality: NAT[(i * 2) % NAT.length]!,
-      name: `${FIRST[(i * 5 + 2) % FIRST.length]} ${LAST[(i * 7 + 4) % LAST.length]}`,
-      tier: i % 4 === 3 ? "review" : "ready",
-      score: i % 4 === 3 ? 66 + i : 97 - i,
-      reason: REASONS[i % 4 === 3 ? "review" : "ready"][i % 3]!,
-      scoredMinutesAgo: 1440 + i * 35,
-    },
+export const MOCK_JOINED = joinedCrew([
+  ["Usher", 5],
+  ["Security", 5],
+  ["Cleaner", 3],
+  ["Host", 3],
+]);
+
+/** Over-capacity event: 14 Security for 8 places left and 7 Ushers for 5. */
+const OVER_JOINED = joinedCrew([
+  ["Security", 14],
+  ["Usher", 7],
+  ["Cleaner", 3],
+  ["Host", 3],
+]);
+const OVER_PLACES: [Role, number][] = [
+  ["Security", 8],
+  ["Usher", 5],
+];
+
+/** Fill a role's places, zone by zone, until only `open` are left across the event. */
+function leaveOpen(groups: ZoneGroup[], r: Role, open: number): ZoneGroup[] {
+  let extra = zoneOpenForRole(groups, r) - open;
+  return groups.map((g) => ({
+    ...g,
+    roles: g.roles.map((x) => {
+      if (x.role !== r || extra <= 0) return x;
+      const add = Math.min(openSlots(x), extra);
+      extra -= add;
+      return { ...x, filled: x.filled + add };
+    }),
   }));
+}
 
 /**
- * Which mock event the prototype shows. layout: five zones, or one zone holding every role.
- * crew: joined people without a zone, all of them zoned, or an event with no zones created yet.
+ * Which mock event the prototype shows. layout: five zones, or one zone holding every role (an
+ * event always has at least one). crew: joined people without a zone, all of them zoned, or more
+ * people than the zones have places for.
  */
 export interface Demo {
   layout: "five" | "one";
-  crew: "unzoned" | "zoned" | "nozones";
+  crew: "unzoned" | "zoned" | "over";
 }
 export const DEFAULT_DEMO: Demo = { layout: "five", crew: "unzoned" };
 
 /** The starting data for one demo state. */
 export function demoData({ layout, crew }: Demo) {
   const base = layout === "one" ? ONE_ZONE_GROUPS : MOCK_GROUPS;
+  const people = crew === "over" ? OVER_JOINED : MOCK_JOINED;
+  const start =
+    crew === "over" ? OVER_PLACES.reduce((gs, [r, open]) => leaveOpen(gs, r, open), base) : base;
   const split =
     crew === "zoned"
-      ? splitIntoZones(base, MOCK_JOINED, new Date())
-      : { groups: crew === "nozones" ? [] : base, joined: MOCK_JOINED, placed: [] };
+      ? splitIntoZones(start, people, new Date())
+      : { groups: start, joined: people, placed: [] };
   return {
     groups: split.groups,
     joined: split.joined,
     placed: split.placed,
-    // People who joined take up part of their role's event-wide need.
+    // Event-wide need already used up: places filled in the zones, plus everyone who joined.
     pending: MOCK_PENDING.map((pg) => ({
       ...pg,
-      filled: pg.filled + MOCK_JOINED.filter((j) => j.role === pg.role).length,
+      filled:
+        start.flatMap((g) => g.roles).reduce((n, r) => n + (r.role === pg.role ? r.filled : 0), 0) +
+        people.filter((j) => j.role === pg.role).length,
     })),
   };
 }

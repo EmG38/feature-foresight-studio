@@ -8,8 +8,6 @@ export type SuggestMode = "role" | "zones";
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** True when at least one zone has staffing needs: zones mode is the default and is enabled. */
-  zonesReady: boolean;
   onSuggest: (mode: SuggestMode) => void;
 }
 
@@ -22,22 +20,20 @@ const RULES = [
 ];
 
 /** RS 4.1 setup dialog: what should the AI do? */
-export function SuggestSetupDialog({ open, onOpenChange, zonesReady, onSuggest }: Props) {
-  const [mode, setMode] = useState<SuggestMode>(zonesReady ? "zones" : "role");
-  const options: { id: SuggestMode; title: string; help: string; disabled?: string | undefined }[] =
-    [
-      {
-        id: "role",
-        title: "Pick the best applicants per role",
-        help: "They join without a zone. You can split them into zones later from the Joined tab.",
-      },
-      {
-        id: "zones",
-        title: "Pick and place them in zones",
-        help: "Uses each zone's staffing needs and suggests a supervisor for each zone without one. One notification per applicant.",
-        disabled: zonesReady ? undefined : "Set staffing needs in Zones first",
-      },
-    ];
+export function SuggestSetupDialog({ open, onOpenChange, onSuggest }: Props) {
+  const [mode, setMode] = useState<SuggestMode>("zones");
+  const options: { id: SuggestMode; title: string; help: string }[] = [
+    {
+      id: "role",
+      title: "Pick the best applicants per role",
+      help: "They join without a zone. You can split them into zones later from the Joined tab.",
+    },
+    {
+      id: "zones",
+      title: "Pick and place them in zones",
+      help: "Uses each zone's staffing needs and suggests a supervisor for each zone without one. One notification per applicant.",
+    },
+  ];
   return (
     <PopupModal
       open={open}
@@ -57,14 +53,12 @@ export function SuggestSetupDialog({ open, onOpenChange, zonesReady, onSuggest }
               type="button"
               role="radio"
               aria-checked={selected}
-              disabled={!!o.disabled}
               onClick={() => setMode(o.id)}
               className={cn(
                 "flex gap-3 rounded-card border p-3.5 text-left transition-colors",
                 selected
                   ? "border-primary bg-primary-subtle"
                   : "border-border hover:border-primary-soft",
-                o.disabled && "cursor-not-allowed opacity-50",
               )}
             >
               <span
@@ -77,9 +71,7 @@ export function SuggestSetupDialog({ open, onOpenChange, zonesReady, onSuggest }
               </span>
               <span>
                 <span className="block text-sm font-medium">{o.title}</span>
-                <span className="mt-0.5 block text-xs text-neutral-muted">
-                  {o.disabled ?? o.help}
-                </span>
+                <span className="mt-0.5 block text-xs text-neutral-muted">{o.help}</span>
               </span>
             </button>
           );

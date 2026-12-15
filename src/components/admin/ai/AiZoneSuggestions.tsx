@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronDown, MapPin } from "lucide-react";
+import { AlertTriangle, ChevronDown, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { TierChip } from "@/components/admin/TierChip";
@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { ApproveDialog } from "./ApproveDialog";
 import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
+import { RejectDialog } from "./RejectDialog";
 import {
   initials,
   splitIntoZones,
@@ -23,6 +24,8 @@ interface Props {
   groups: ZoneGroup[];
   joined: JoinedEntry[];
   onPlace: (placements: { id: string; groupId: string }[]) => void;
+  /** Show only the over-capacity group (the banner's "Show them"). */
+  onlyOver: boolean;
 }
 
 interface Suggestion {
@@ -33,13 +36,13 @@ interface Suggestion {
 
 /**
  * AI mode on Joined: one section per zone, listing the people (joined, no zone yet) the AI
- * suggests for it. Nothing moves until the admin confirms. Empty states point to Zones.
+ * suggests for it. Nothing moves until the admin confirms. People no zone has a place for are listed last.
  */
-export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
+export function AiZoneSuggestions({ groups, joined, onPlace, onlyOver }: Props) {
   const [placing, setPlacing] = useState<Suggestion[]>([]);
   return (
     <>
-      <Suggestions groups={groups} joined={joined} onConfirm={setPlacing} />
+      <Suggestions groups={groups} joined={joined} onlyOver={onlyOver} onConfirm={setPlacing} />
       {/* Kept out here so the success state survives the last suggestion leaving the list. */}
       <ApproveDialog
         variant="place"
@@ -58,12 +61,13 @@ export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
 function Suggestions({
   groups,
   joined,
+  onlyOver,
   onConfirm,
 }: Omit<Props, "onPlace"> & { onConfirm: (items: Suggestion[]) => void }) {
   const navigate = useNavigate();
-  const { assignZone, removeJoined, editRole } = useCrewMatch();
-  const hasZones = groups.some((g) => g.roles.some((r) => r.quota > 0));
-  const preview = useMemo(() => splitIntoZones(groups, joined, new Date()), [groups, joined]);
+  const { assignZone, removeJoined, editRole, keepWithoutZone } = useCrewMatch();
+  const waiting = useMemo(() => joined.filter((j) => !j.keptWithoutZone), [joined]);
+  const preview = useMemo(() => splitIntoZones(groups, waiting, new Date()), [groups, waiting]);
   const byZone = useMemo(() => {
     const m = new Map<string, Suggestion[]>();
     for (const p of preview.placed) {
@@ -91,52 +95,31 @@ function Suggestions({
       return n;
     });
 
-  if (!hasZones) {
-    return (
+  if (waiting.length === 0) {
+    return joined.length > 0 ? (
       <EmptyState
-        title="No zones yet"
-        body="Create your zones and set how many people each role needs. Then the AI can split your joined applicants into them for you."
-        action={
-          <Button variant="brand" size="ds-sm" asChild>
-            <Link to="/zones">
-              <MapPin className="h-3.5 w-3.5" /> Go to Zones
-            </Link>
-          </Button>
-        }
+        title="No one is waiting for a zone"
+        body={`${joined.length} joined ${joined.length === 1 ? "person is" : "people are"} kept without a zone. You can allocate them from the Joined table anytime.`}
       />
-    );
-  }
-  if (joined.length === 0) {
-    return (
+    ) : (
       <EmptyState
         title="Everyone already has a zone"
         body="Accept more people from Pending, then come back and the AI will suggest zones for them."
       />
     );
   }
-  if (zones.length === 0) {
-    return (
-      <EmptyState
-        title="No open places in your zones"
-        body={`${joined.length} joined ${joined.length === 1 ? "person has" : "people have"} no zone, but every zone is already full for their roles. Add a zone or raise a role's need, and the AI will fill it.`}
-        action={
-          <Button variant="brand" size="ds-sm" asChild>
-            <Link to="/zones">
-              <MapPin className="h-3.5 w-3.5" /> Go to Zones
-            </Link>
-          </Button>
-        }
-      />
-    );
-  }
+  const overGroup = preview.joined.length > 0 && (
+    <OverCapacityGroup people={preview.joined} onKeep={keepWithoutZone} onRemove={removeJoined} />
+  );
+  if (onlyOver && overGroup) return overGroup;
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <p className="mr-auto text-sm text-neutral-muted">
           The AI suggests a zone for <strong className="text-foreground">{all.length}</strong> of{" "}
-          <strong className="text-foreground">{joined.length}</strong> joined people without a zone.
-          Nothing changes until you confirm.
+          <strong className="text-foreground">{waiting.length}</strong> joined people without a
+          zone. Nothing changes until you confirm.
         </p>
         {picked.length > 0 && (
           <Button
@@ -152,6 +135,7 @@ function Suggestions({
           variant="brand"
           size="ds-sm"
           type="button"
+          disabled={all.length === 0}
           onClick={() => onConfirm(all)}
           className="ai-accept-btn"
         >
@@ -340,44 +324,110 @@ function Suggestions({
         );
       })}
 
-      {preview.joined.length > 0 && (
-        <section className="overflow-hidden rounded-card border border-border bg-background">
-          <div className="flex flex-wrap items-center gap-3 bg-muted px-5 py-3">
-            <span className="mr-auto text-base font-medium">No open zone place</span>
-            <span className="text-sm text-neutral-muted">
-              {preview.joined.length} {preview.joined.length === 1 ? "person" : "people"}: their
-              role is full in every zone.{" "}
-              <Link to="/zones" className="font-medium text-primary hover:underline">
-                Add a zone or raise a need
-              </Link>
-            </span>
-          </div>
-          <table className="w-full text-sm">
-            <tbody className="divide-y divide-border">
-              {preview.joined.map((j) => (
-                <tr key={j.candidate.id}>
-                  <td className="w-12 px-4 py-3" />
-                  <td className="px-3 py-3 text-neutral-muted">{j.candidate.staffId}</td>
-                  <td className="px-3 py-3">
-                    <Applicant
-                      c={j.candidate}
-                      onOpen={() =>
-                        navigate({ to: "/applicants/$id", params: { id: j.candidate.id } })
-                      }
-                    />
-                  </td>
-                  <td className="px-3 py-3">{j.role}</td>
-                  <td className="px-3 py-3">
-                    <TierChip c={j.candidate} />
-                  </td>
-                  <td />
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
+      {overGroup}
     </div>
+  );
+}
+
+/** Joined people whose role is full in every zone, each with a way to solve it. */
+function OverCapacityGroup({
+  people,
+  onKeep,
+  onRemove,
+}: {
+  people: JoinedEntry[];
+  onKeep: (ids: string[]) => void;
+  onRemove: (ids: string[], reason: string) => void;
+}) {
+  const navigate = useNavigate();
+  const [removing, setRemoving] = useState<string[]>([]);
+  const everyone = people.map((j) => j.candidate.id);
+  return (
+    <section className="overflow-hidden rounded-card border border-warning-300 bg-background">
+      <div className="flex flex-wrap items-center gap-3 border-b border-warning-300 bg-warning-0 px-5 py-3">
+        <AlertTriangle className="h-4 w-4 shrink-0 text-warning-500" />
+        <div className="mr-auto">
+          <p className="text-base font-medium">Over capacity: no zone place</p>
+          <p className="text-sm text-neutral-muted">
+            {people.length} {people.length === 1 ? "person" : "people"}: their role is full in every
+            zone.{" "}
+            <Link to="/zones" className="font-medium text-primary hover:underline">
+              Adjust zones
+            </Link>
+          </p>
+        </div>
+        {people.length > 1 && (
+          <>
+            <Button variant="neutral" size="ds-sm" type="button" onClick={() => onKeep(everyone)}>
+              Keep all without zone
+            </Button>
+            <Button
+              variant="danger-outline"
+              size="ds-sm"
+              type="button"
+              onClick={() => setRemoving(everyone)}
+            >
+              Remove all
+            </Button>
+          </>
+        )}
+      </div>
+      <table className="w-full text-sm">
+        <thead className="bg-muted text-xs text-neutral-muted">
+          <tr className="text-left">
+            <th className="px-5 py-3 font-medium">ID</th>
+            <th className="px-3 py-3 font-medium">Applicant</th>
+            <th className="px-3 py-3 font-medium">Role</th>
+            <th className="px-3 py-3 font-medium">Score</th>
+            <th className="w-72 px-3 py-3 font-medium">Actions</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {people.map(({ candidate: c, role }) => (
+            <tr key={c.id} className="hover:bg-muted/60">
+              <td className="px-5 py-3 text-neutral-muted">{c.staffId}</td>
+              <td className="px-3 py-3">
+                <Applicant
+                  c={c}
+                  onOpen={() => navigate({ to: "/applicants/$id", params: { id: c.id } })}
+                />
+              </td>
+              <td className="px-3 py-3">{role}</td>
+              <td className="px-3 py-3">
+                <TierChip c={c} />
+              </td>
+              <td className="px-3 py-3">
+                <div className="flex gap-2">
+                  <Button
+                    variant="neutral"
+                    size="ds-sm"
+                    type="button"
+                    onClick={() => onKeep([c.id])}
+                  >
+                    Keep without zone
+                  </Button>
+                  <Button
+                    variant="danger-outline"
+                    size="ds-sm"
+                    type="button"
+                    onClick={() => setRemoving([c.id])}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <RejectDialog
+        open={removing.length > 0}
+        count={removing.length}
+        action="remove"
+        onClose={() => setRemoving([])}
+        onReject={(reason) => onRemove(removing, reason)}
+      />
+    </section>
   );
 }
 
@@ -396,15 +446,7 @@ function Applicant({ c, onOpen }: { c: Candidate; onOpen: () => void }) {
   );
 }
 
-function EmptyState({
-  title,
-  body,
-  action,
-}: {
-  title: string;
-  body: string;
-  action?: React.ReactNode;
-}) {
+function EmptyState({ title, body }: { title: string; body: string }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-card border border-dashed border-primary-soft bg-background/80 px-6 py-12 text-center">
       <span className="flex h-11 w-11 items-center justify-center rounded-pill bg-primary-subtle text-primary">
@@ -412,7 +454,6 @@ function EmptyState({
       </span>
       <p className="text-base font-semibold">{title}</p>
       <p className="max-w-md text-sm text-neutral-muted">{body}</p>
-      {action}
     </div>
   );
 }

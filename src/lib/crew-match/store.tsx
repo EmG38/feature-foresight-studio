@@ -424,6 +424,21 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     );
   };
 
+  const keepWithoutZone = (ids: string[]) => {
+    const prev = snapshot();
+    const want = new Set(ids);
+    setJoined((x) =>
+      x.map((j) => (want.has(j.candidate.id) ? { ...j, keptWithoutZone: true } : j)),
+    );
+    notify(
+      ids.length === 1
+        ? "Applicant kept without a zone."
+        : `${ids.length} applicants kept without a zone.`,
+      prev,
+      "They stay in Joined. You can allocate them to a zone anytime.",
+    );
+  };
+
   const editRole = (ids: string[], change: { role: Role; shift: string }) => {
     const prev = snapshot();
     const now = new Date();
@@ -453,7 +468,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
       if (!want.has(j.candidate.id)) return j;
       n++;
       moveCount(j.role);
-      return { ...j, ...change };
+      return { ...j, ...change, keptWithoutZone: false };
     });
     if (n === 0) return;
     setGroups(gs);
@@ -493,6 +508,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         assignZone,
         unassignZone,
         editRole,
+        keepWithoutZone,
         demo,
         setDemo,
       }}
