@@ -1,0 +1,72 @@
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { CrewMatchProvider } from "./store";
+import { useCrewMatch } from "./context";
+import { MOCK_GROUPS, MOCK_PENDING, pendingByZone } from "./data";
+
+afterEach(cleanup);
+const setup = () => renderHook(() => useCrewMatch(), { wrapper: CrewMatchProvider });
+
+describe("Approve Request (manual accept)", () => {
+  it("approves with the current role", () => {
+    const { result } = setup();
+    act(() => result.current.approve(["c1"]));
+    const j = result.current.joined.find((x) => x.candidate.id === "c1");
+    expect(j?.role).toBe("Security");
+  });
+
+  it("changes role and shift before approving, counted against the new role", () => {
+    const { result } = setup();
+    const usherFilled = result.current.pending.find((p) => p.role === "Usher")!.filled;
+    act(() => result.current.approve(["c1"], { role: "Usher", shift: "Evening" }));
+    const j = result.current.joined.find((x) => x.candidate.id === "c1");
+    expect(j).toMatchObject({ role: "Usher", shift: "Evening" });
+    expect(result.current.pending.find((p) => p.role === "Usher")!.filled).toBe(usherFilled + 1);
+  });
+
+  it("places straight into the chosen zone when one is given", () => {
+    const { result } = setup();
+    const g = result.current.groups.find((x) => x.roles.some((r) => r.role === "Security"))!;
+    act(() => result.current.approve(["c1"], { groupId: g.id }));
+    expect(result.current.placed.find((m) => m.candidate.id === "c1")?.zone).toBe(g.zone);
+  });
+});
+
+describe("Joined bulk actions", () => {
+  it("assigns, moves and unassigns zones, keeping filled counts right", () => {
+    const { result } = setup();
+    act(() => result.current.approve(["c1"]));
+    const [a, b] = result.current.groups.filter((x) => x.roles.some((r) => r.role === "Security"));
+    const filled = (zone: string) =>
+      result.current.groups.find((x) => x.zone === zone)!.roles.find((r) => r.role === "Security")!
+        .filled;
+    const a0 = filled(a!.zone),
+      b0 = filled(b!.zone);
+    act(() => result.current.assignZone(["c1"], a!.id));
+    expect(filled(a!.zone)).toBe(a0 + 1);
+    act(() => result.current.assignZone(["c1"], b!.id));
+    expect([filled(a!.zone), filled(b!.zone)]).toEqual([a0, b0 + 1]);
+    act(() => result.current.unassignZone(["c1"]));
+    expect(filled(b!.zone)).toBe(b0);
+    expect(result.current.joined.some((j) => j.candidate.id === "c1")).toBe(true);
+  });
+
+  it("bulk reject moves several Pending people to Rejected with one reason", () => {
+    const { result } = setup();
+    act(() => result.current.rejectMany(["c1", "c2"], "No show last event"));
+    const r = result.current.rejected.filter((m) => ["c1", "c2"].includes(m.candidate.id));
+    expect(r.map((m) => m.reason)).toEqual(["No show last event", "No show last event"]);
+  });
+});
+
+describe("Pending by zone preview", () => {
+  it("puts every Pending applicant under exactly one zone that needs their role", () => {
+    const zones = pendingByZone(MOCK_GROUPS, MOCK_PENDING);
+    for (const pg of MOCK_PENDING) {
+      const seen = zones.flatMap((z) =>
+        z.roles.filter((r) => r.role === pg.role).flatMap((r) => r.candidates.map((c) => c.id)),
+      );
+      expect(seen.sort()).toEqual(pg.candidates.map((c) => c.id).sort());
+    }
+  });
+});

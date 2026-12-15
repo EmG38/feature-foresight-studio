@@ -88,6 +88,8 @@ export interface JoinedEntry {
   candidate: Candidate;
   role: Role;
   date: Date;
+  /** Set when the admin picked a shift while approving (Approve > Change role). */
+  shift?: string | undefined;
 }
 
 const role = (
@@ -550,13 +552,13 @@ export const BASE_GROUPS: GenZone[] = [
   },
 ];
 
-/** Extra roles per zone so every zone has 5+ roles. */
+/** Extra roles per zone so every zone has 4 roles. */
 const EXTRA_ROLES: Record<string, Role[]> = {
-  "z1-main": ["Security", "Host"],
-  "z2-logistics": ["Cleaner", "Security", "Usher"],
-  "z3-vip": ["Usher", "Guard", "Photographer"],
-  "z4-media": ["Host", "Security", "Usher"],
-  "z5-food": ["Security", "Traffic"],
+  "z1-main": ["Security"],
+  "z2-logistics": ["Cleaner", "Security"],
+  "z3-vip": ["Usher", "Guard"],
+  "z4-media": ["Host", "Security"],
+  "z5-food": ["Security"],
 };
 const FIRST = [
   "Abdullah",
@@ -977,4 +979,52 @@ export function formatScoredAgo(minutes: number): string {
   if (hours < 24) return `Scored ${hours} hr ago`;
   const days = Math.floor(hours / 24);
   return `Scored ${days} ${days === 1 ? "day" : "days"} ago`;
+}
+
+/** Shifts offered when the admin changes an applicant's role before approving. */
+export const SHIFTS = ["Full Time", "Morning", "Evening", "Night"] as const;
+
+export interface ZonePendingRole {
+  role: Role;
+  /** This zone's need for the role, and how many it already has. */
+  quota: number;
+  filled: number;
+  candidates: Candidate[];
+}
+export interface ZonePending {
+  group: ZoneGroup;
+  roles: ZonePendingRole[];
+}
+
+/**
+ * AI "Pick and place them in zones" preview: spread each role's Pending applicants over the zones
+ * that need that role. Best score first, each goes to the zone with the most open places left
+ * for the role; once every zone is full, the rest are shared out evenly so nobody is hidden.
+ */
+export function pendingByZone(groups: ZoneGroup[], pending: PendingRoleGroup[]): ZonePending[] {
+  const out: ZonePending[] = groups.map((g) => ({
+    group: g,
+    roles: g.roles.map((r) => ({ role: r.role, quota: r.quota, filled: r.filled, candidates: [] })),
+  }));
+  for (const pg of pending) {
+    const slots = out
+      .map((z) => z.roles.find((r) => r.role === pg.role))
+      .filter((r): r is ZonePendingRole => !!r);
+    if (slots.length === 0) continue;
+    const left = new Map(slots.map((r) => [r, Math.max(r.quota - r.filled, 0)]));
+    const ordered = [...pg.candidates].sort(
+      (a, b) =>
+        Number(b.tier !== "excluded") - Number(a.tier !== "excluded") ||
+        (b.score ?? 0) - (a.score ?? 0),
+    );
+    ordered.forEach((c, i) => {
+      const open = slots.filter((r) => (left.get(r) ?? 0) > 0);
+      const target = open.length
+        ? open.sort((a, b) => (left.get(b) ?? 0) - (left.get(a) ?? 0))[0]!
+        : slots[i % slots.length]!;
+      if (open.length) left.set(target, (left.get(target) ?? 0) - 1);
+      target.candidates.push(c);
+    });
+  }
+  return out;
 }

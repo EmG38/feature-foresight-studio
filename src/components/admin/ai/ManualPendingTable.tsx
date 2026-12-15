@@ -1,27 +1,30 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Search, Star } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
+import { useCrewMatch } from "@/lib/crew-match/context";
 import { cn } from "@/lib/utils";
 import { initials, type Candidate, type PendingRoleGroup, type Role } from "@/lib/crew-match/data";
 import { applicantMeta } from "./mockMeta";
+import { ApproveDialog, type ApproveTarget } from "./ApproveDialog";
+import { BulkBar } from "./BulkBar";
 
 interface Props {
   pending: PendingRoleGroup[];
-  onAccept: (ids: string[]) => void;
-  onReject: (id: string, reason: string) => void;
 }
 
 const PAGE = 10;
 
-/** The original manual Pending table, as in Figma: select rows, then accept or reject by hand. */
-export function ManualPendingTable({ pending, onAccept, onReject }: Props) {
+/**
+ * The original manual Pending table, as in Figma: select rows, then use the bulk bar to accept
+ * (Approve Request pop-up, with an optional role and shift change) or reject.
+ */
+export function ManualPendingTable({ pending }: Props) {
+  const { approve, rejectMany } = useCrewMatch();
+  const [approving, setApproving] = useState<ApproveTarget[]>([]);
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [rejecting, setRejecting] = useState(false);
 
   const rows = useMemo(() => {
     const all: { c: Candidate; role: Role }[] = pending.flatMap((pg) =>
@@ -69,38 +72,6 @@ export function ManualPendingTable({ pending, onAccept, onReject }: Props) {
             className="flex-1 bg-transparent outline-none"
           />
         </label>
-        {ids.length > 0 && !rejecting && (
-          <div className="ml-auto flex items-center gap-2">
-            <span className="text-sm text-neutral-muted">{ids.length} selected</span>
-            <Button
-              variant="brand"
-              size="ds-sm"
-              type="button"
-              onClick={() => {
-                onAccept(ids);
-                setSelected(new Set());
-              }}
-            >
-              Accept
-            </Button>
-            <Button variant="neutral" size="ds-sm" type="button" onClick={() => setRejecting(true)}>
-              Reject
-            </Button>
-          </div>
-        )}
-        {rejecting && (
-          <ReasonPrompt
-            className="ml-auto w-[420px]"
-            placeholder={`Why reject ${ids.length} applicant${ids.length === 1 ? "" : "s"}?`}
-            confirmLabel="Reject"
-            onCancel={() => setRejecting(false)}
-            onConfirm={(reason) => {
-              for (const id of ids) onReject(id, reason);
-              setSelected(new Set());
-              setRejecting(false);
-            }}
-          />
-        )}
       </div>
       <div className="overflow-x-auto rounded-card border border-border bg-background">
         <table className="w-full min-w-[900px] text-sm">
@@ -203,6 +174,31 @@ export function ManualPendingTable({ pending, onAccept, onReject }: Props) {
             ))}
         </div>
       </div>
+      <BulkBar
+        count={ids.length}
+        onClear={() => setSelected(new Set())}
+        onAccept={() =>
+          setApproving(
+            rows.filter((r) => ids.includes(r.c.id)).map((r) => ({ c: r.c, role: r.role })),
+          )
+        }
+        onReject={(reason) => {
+          rejectMany(ids, reason);
+          setSelected(new Set());
+        }}
+      />
+      <ApproveDialog
+        targets={approving}
+        onCancel={() => setApproving([])}
+        onApprove={(change) => {
+          approve(
+            approving.map((t) => t.c.id),
+            change ?? {},
+          );
+          setSelected(new Set());
+          setApproving([]);
+        }}
+      />
     </div>
   );
 }

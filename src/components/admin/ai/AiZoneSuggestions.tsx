@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { TierChip } from "@/components/admin/TierChip";
 import { cn } from "@/lib/utils";
+import { useCrewMatch } from "@/lib/crew-match/context";
+import { BulkBar } from "./BulkBar";
 import {
   initials,
   splitIntoZones,
@@ -33,6 +35,7 @@ interface Suggestion {
  */
 export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
   const navigate = useNavigate();
+  const { assignZone, removeJoined } = useCrewMatch();
   const hasZones = groups.some((g) => g.roles.some((r) => r.quota > 0));
   const preview = useMemo(() => splitIntoZones(groups, joined, new Date()), [groups, joined]);
   const byZone = useMemo(() => {
@@ -106,19 +109,35 @@ export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 pb-20">
+      <BulkBar
+        count={picked.length}
+        onClear={() => setSelected(new Set())}
+        assign={{
+          groups,
+          suggested: () => place(picked),
+          onAssign: (gid) => {
+            assignZone(
+              picked.map((s) => s.c.id),
+              gid,
+            );
+            setSelected(new Set());
+          },
+        }}
+        onReject={(reason) => {
+          removeJoined(
+            picked.map((s) => s.c.id),
+            reason,
+          );
+          setSelected(new Set());
+        }}
+      />
       <div className="flex flex-wrap items-center gap-3">
         <p className="mr-auto text-sm text-neutral-muted">
-          The AI suggests a zone for{" "}
-          <strong className="text-foreground">{all.length}</strong> of{" "}
-          <strong className="text-foreground">{joined.length}</strong> joined people without a
-          zone. Nothing changes until you confirm.
+          The AI suggests a zone for <strong className="text-foreground">{all.length}</strong> of{" "}
+          <strong className="text-foreground">{joined.length}</strong> joined people without a zone.
+          Nothing changes until you confirm.
         </p>
-        {picked.length > 0 && (
-          <Button variant="brand-outline" size="ds-sm" type="button" onClick={() => place(picked)}>
-            Confirm selected ({picked.length})
-          </Button>
-        )}
         <Button
           variant="brand"
           size="ds-sm"
@@ -155,7 +174,9 @@ export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
                 }
                 className="mr-auto flex items-center gap-2 text-left"
               >
-                <ChevronDown className={cn("h-4 w-4 transition-transform", !isOpen && "-rotate-90")} />
+                <ChevronDown
+                  className={cn("h-4 w-4 transition-transform", !isOpen && "-rotate-90")}
+                />
                 <span className="text-base font-medium">{g.zone}</span>
                 <span className="text-sm font-normal text-primary-hover/70">
                   {g.area} · {g.shift}
@@ -216,7 +237,10 @@ export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
                   {items.map((s) => (
                     <tr
                       key={s.c.id}
-                      className={cn("hover:bg-muted/60", selected.has(s.c.id) && "bg-primary-subtle")}
+                      className={cn(
+                        "hover:bg-muted/60",
+                        selected.has(s.c.id) && "bg-primary-subtle",
+                      )}
                     >
                       <td className="px-4 py-3">
                         <input
@@ -229,7 +253,10 @@ export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
                       </td>
                       <td className="px-3 py-3 text-neutral-muted">{s.c.staffId}</td>
                       <td className="px-3 py-3">
-                        <Applicant c={s.c} onOpen={() => navigate({ to: "/applicants/$id", params: { id: s.c.id } })} />
+                        <Applicant
+                          c={s.c}
+                          onOpen={() => navigate({ to: "/applicants/$id", params: { id: s.c.id } })}
+                        />
                       </td>
                       <td className="px-3 py-3">{s.role}</td>
                       <td className="px-3 py-3">

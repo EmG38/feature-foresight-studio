@@ -402,9 +402,11 @@ describe("expanded mock data", () => {
   it("has 120+ applicants across the event, merged by role", () => {
     expect(MOCK_PENDING.reduce((n, pg) => n + pg.candidates.length, 0)).toBeGreaterThanOrEqual(120);
   });
-  it("every zone has 5+ roles with 5-8 slots each", () => {
+  it("has 5 zones, each with 3-4 roles of 5-8 slots", () => {
+    expect(MOCK_GROUPS).toHaveLength(5);
     for (const g of MOCK_GROUPS) {
-      expect(g.roles.length).toBeGreaterThanOrEqual(5);
+      expect(g.roles.length).toBeGreaterThanOrEqual(3);
+      expect(g.roles.length).toBeLessThanOrEqual(4);
       for (const r of g.roles) {
         expect(r.quota).toBeGreaterThanOrEqual(5);
         expect(r.quota).toBeLessThanOrEqual(8);

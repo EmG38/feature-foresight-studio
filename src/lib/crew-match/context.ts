@@ -21,6 +21,23 @@ export interface CrewMatchState {
   splitIntoZones: (role?: Role) => void;
   /** AI Joined: place these joined people into the zones the admin confirmed (person id → zone group id). */
   placeInZones: (placements: { id: string; groupId: string }[]) => void;
+  /**
+   * Manual Approve (the Approve Request pop-up): accept these Pending ids, optionally into another
+   * role and shift, and optionally straight into one zone. A manual approve is an admin override,
+   * so it isn't capped by the AI's open-place limits.
+   */
+  approve: (
+    ids: string[],
+    opts?: { role?: Role; shift?: string; groupId?: string; zoneOf?: Record<string, string> },
+  ) => void;
+  /** Reject several Pending ids with one reason (bulk bar). */
+  rejectMany: (ids: string[], reason: string) => void;
+  /** Joined: take people off the event (zoned or not) with a reason; their place reopens. */
+  removeJoined: (ids: string[], reason: string) => void;
+  /** Joined: put these people in this zone (moves them if they already have one). */
+  assignZone: (ids: string[], groupId: string) => void;
+  /** Joined: take these people out of their zone; they stay joined with "No zone". */
+  unassignZone: (ids: string[]) => void;
 }
 
 // Keep context identity outside the refreshable provider component module.

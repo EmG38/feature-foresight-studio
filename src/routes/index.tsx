@@ -77,10 +77,6 @@ function CrewMatchPage() {
     placed,
     rejected,
     removed,
-    acceptByRole,
-    acceptAndPlace,
-    reject,
-    remove,
     override,
     placeInZones,
   } = useCrewMatch();
@@ -196,9 +192,7 @@ function CrewMatchPage() {
           </div>
         </div>
         <div className="mt-6">
-          {tab === "Pending" && !aiOn && (
-            <ManualPendingTable pending={pending} onAccept={acceptByRole} onReject={reject} />
-          )}
+          {tab === "Pending" && !aiOn && <ManualPendingTable pending={pending} />}
           {tab === "Pending" && ai?.tab === "Pending" && (
             <AiModeFrame
               title={
@@ -231,13 +225,7 @@ function CrewMatchPage() {
                 </>
               }
             >
-              <AiPendingByRole
-                key={aiRun}
-                pending={pending}
-                onAccept={ai.mode === "zones" ? acceptAndPlace : acceptByRole}
-                onReject={reject}
-                onOverride={override}
-              />
+              <AiPendingByRole key={`${aiRun}-${ai.mode}`} mode={ai.mode} />
             </AiModeFrame>
           )}
           {tab === "Joined" && !aiOn && (

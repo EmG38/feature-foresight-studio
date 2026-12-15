@@ -8,6 +8,7 @@ import {
   overridePendingExclusion,
   rejectPendingCandidate,
   removePlaced,
+  CURRENT_ROLE,
   splitIntoZones as splitIntoZonesFn,
   type JoinedEntry,
   type MovedEntry,
@@ -189,7 +190,13 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         continue;
       }
       r.filled += 1;
-      moved.push({ candidate: entry.candidate, zone: g.zone, role: entry.role, shift: g.shift, date: now });
+      moved.push({
+        candidate: entry.candidate,
+        zone: g.zone,
+        role: entry.role,
+        shift: g.shift,
+        date: now,
+      });
     }
     if (moved.length === 0) return;
     setGroups(nextGroups);
@@ -201,6 +208,199 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         : `Placed ${moved.length} people into zones`,
       prev,
       "They've been notified of their zone",
+    );
+  };
+
+  /** +1 / -1 a zone role's filled count (manual moves may go over quota on purpose). */
+  const bump = (gs: ZoneGroup[], zoneName: string | undefined, r: string, by: number) =>
+    gs.map((g) =>
+      g.zone !== zoneName
+        ? g
+        : {
+            ...g,
+            roles: g.roles.map((x) =>
+              x.role === r ? { ...x, filled: Math.max(x.filled + by, 0) } : x,
+            ),
+          },
+    );
+
+  const approve = (
+    ids: string[],
+    opts: { role?: Role; shift?: string; groupId?: string; zoneOf?: Record<string, string> } = {},
+  ) => {
+    const prev = snapshot();
+    const now = new Date();
+    const want = new Set(ids);
+    const newJoined: JoinedEntry[] = [];
+    let next = pending.map((pg) => {
+      const taken = pg.candidates.filter((c) => want.has(c.id) && c.tier !== "excluded");
+      for (const c of taken)
+        newJoined.push({ candidate: c, role: opts.role ?? pg.role, date: now, shift: opts.shift });
+      return taken.length
+        ? { ...pg, candidates: pg.candidates.filter((c) => !taken.includes(c)) }
+        : pg;
+    });
+    if (newJoined.length === 0) return;
+    // Count each person against the role they join (the new one when the admin changed it).
+    next = next.map((pg) => {
+      const n = newJoined.filter((j) => j.role === pg.role).length;
+      return n ? { ...pg, filled: pg.filled + n } : pg;
+    });
+    let nextGroups = groups;
+    const zoned: MovedEntry[] = [];
+    const stay: JoinedEntry[] = [];
+    let missed: { zone: string; role: string } | undefined;
+    for (const j of newJoined) {
+      const gid = opts.zoneOf?.[j.candidate.id] ?? opts.groupId;
+      const g = gid ? groups.find((x) => x.id === gid) : undefined;
+      if (g && !g.roles.some((r) => r.role === j.role)) missed ??= { zone: g.zone, role: j.role };
+      if (g && g.roles.some((r) => r.role === j.role)) {
+        nextGroups = bump(nextGroups, g.zone, j.role, 1);
+        zoned.push({
+          candidate: j.candidate,
+          zone: g.zone,
+          role: j.role,
+          shift: j.shift ?? g.shift,
+          date: now,
+        });
+      } else stay.push(j);
+    }
+    setPending(next);
+    setGroups(nextGroups);
+    setJoined((x) => [...stay, ...x]);
+    setPlaced((x) => [...zoned, ...x]);
+    notify(
+      newJoined.length === 1
+        ? "Request approved. Contract sent to applicant."
+        : "Request approved. Contracts sent to selected applicants.",
+      prev,
+      missed ? `Joined without a zone: ${missed.zone} doesn't need a ${missed.role}` : undefined,
+    );
+  };
+
+  const rejectMany = (ids: string[], reason: string) => {
+    const prev = snapshot();
+    let p = pending;
+    const moved: MovedEntry[] = [];
+    for (const id of ids) {
+      const r = rejectPendingCandidate(p, id, reason, new Date());
+      p = r.pending;
+      moved.push(...r.moved);
+    }
+    if (moved.length === 0) return;
+    setPending(p);
+    setRejected((x) => [...moved, ...x]);
+    notify(
+      moved.length === 1
+        ? `Rejected ${moved[0]!.candidate.name}`
+        : `Rejected ${moved.length} applicants`,
+      prev,
+    );
+  };
+
+  const removeJoined = (ids: string[], reason: string) => {
+    const prev = snapshot();
+    const now = new Date();
+    const want = new Set(ids);
+    let gs = groups;
+    const out: MovedEntry[] = [];
+    for (const m of placed)
+      if (want.has(m.candidate.id)) {
+        gs = bump(gs, m.zone, m.role, -1);
+        out.push({ ...m, reason, date: now, source: CURRENT_ROLE });
+      }
+    const freed = new Map<string, number>();
+    for (const j of joined)
+      if (want.has(j.candidate.id)) {
+        out.push({ candidate: j.candidate, role: j.role, date: now, reason, source: CURRENT_ROLE });
+        freed.set(j.role, (freed.get(j.role) ?? 0) + 1);
+      }
+    if (out.length === 0) return;
+    setGroups(gs);
+    setPlaced((x) => x.filter((m) => !want.has(m.candidate.id)));
+    setJoined((x) => x.filter((j) => !want.has(j.candidate.id)));
+    setPending((p) =>
+      p.map((pg) =>
+        freed.get(pg.role) ? { ...pg, filled: Math.max(pg.filled - freed.get(pg.role)!, 0) } : pg,
+      ),
+    );
+    setRemoved((x) => [...out, ...x]);
+    notify(
+      out.length === 1 ? `Removed ${out[0]!.candidate.name}` : `Removed ${out.length} people`,
+      prev,
+    );
+  };
+
+  const assignZone = (ids: string[], groupId: string) => {
+    const g = groups.find((x) => x.id === groupId);
+    if (!g) return;
+    const prev = snapshot();
+    const now = new Date();
+    const want = new Set(ids);
+    const fits = (r: string) => g.roles.some((x) => x.role === r);
+    let gs = groups;
+    const moved: MovedEntry[] = [];
+    let skipped = 0;
+    const keepJoined: JoinedEntry[] = [];
+    for (const j of joined) {
+      if (!want.has(j.candidate.id)) keepJoined.push(j);
+      else if (!fits(j.role)) {
+        skipped++;
+        keepJoined.push(j);
+      } else {
+        gs = bump(gs, g.zone, j.role, 1);
+        moved.push({
+          candidate: j.candidate,
+          zone: g.zone,
+          role: j.role,
+          shift: j.shift ?? g.shift,
+          date: now,
+        });
+      }
+    }
+    const nextPlaced = placed.map((m) => {
+      if (!want.has(m.candidate.id) || m.zone === g.zone) return m;
+      if (!fits(m.role)) {
+        skipped++;
+        return m;
+      }
+      gs = bump(bump(gs, m.zone, m.role, -1), g.zone, m.role, 1);
+      moved.push(m);
+      return { ...m, zone: g.zone, shift: g.shift, date: now };
+    });
+    const fromJoined = moved.filter((m) => !placed.includes(m));
+    if (moved.length === 0) {
+      toast(`${g.zone} has no place for ${skipped === 1 ? "this role" : "these roles"}`);
+      return;
+    }
+    setGroups(gs);
+    setJoined(keepJoined);
+    setPlaced([...fromJoined, ...nextPlaced]);
+    notify(
+      `Assigned ${moved.length} ${moved.length === 1 ? "person" : "people"} to ${g.zone}`,
+      prev,
+      skipped ? `${skipped} skipped: ${g.zone} doesn't need their role` : undefined,
+    );
+  };
+
+  const unassignZone = (ids: string[]) => {
+    const prev = snapshot();
+    const want = new Set(ids);
+    const back = placed.filter((m) => want.has(m.candidate.id));
+    if (back.length === 0) return;
+    let gs = groups;
+    for (const m of back) gs = bump(gs, m.zone, m.role, -1);
+    setGroups(gs);
+    setPlaced((x) => x.filter((m) => !want.has(m.candidate.id)));
+    setJoined((x) => [
+      ...back.map((m) => ({ candidate: m.candidate, role: m.role as Role, date: m.date })),
+      ...x,
+    ]);
+    notify(
+      back.length === 1
+        ? `${back[0]!.candidate.name} has no zone now`
+        : `Unassigned ${back.length} people`,
+      prev,
     );
   };
 
@@ -221,6 +421,11 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         override,
         splitIntoZones,
         placeInZones,
+        approve,
+        rejectMany,
+        removeJoined,
+        assignZone,
+        unassignZone,
       }}
     >
       {children}
