@@ -1,14 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import {
-  AlertTriangle,
-  ChevronDown,
-  CircleCheck,
-  Inbox,
-  MapPin,
-  Search,
-  UserSearch,
-} from "lucide-react";
+import { AlertTriangle, ChevronDown, CircleCheck, Inbox, Search, UserSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ApplicantDetailDialog } from "@/components/admin/ApplicantDetailDialog";
 import { TierChip } from "@/components/admin/TierChip";
@@ -29,6 +21,7 @@ import {
 import { ApproveDialog, type ApproveTarget } from "./ApproveDialog";
 import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
 import { RejectDialog } from "./RejectDialog";
+import { ZoneHeader } from "./ZoneHeader";
 
 interface Props {
   /** "role": one section per role. "zones": one section per zone, its roles inside. */
@@ -202,13 +195,12 @@ export function AiPendingByRole({ mode, initialQuery = "", onExit }: Props) {
           </div>
           {ready.length > 0 && (
             <Button
-              variant="brand"
+              variant="brand-outline"
               size="ds-sm"
               type="button"
               onClick={() => askApprove(ready, "ready")}
-              className="ai-accept-btn"
             >
-              <ScoringSpark className="h-3.5 w-3.5" /> Accept All Ready ({ready.length})
+              Accept All Ready ({ready.length})
             </Button>
           )}
         </div>
@@ -297,39 +289,28 @@ export function AiPendingByRole({ mode, initialQuery = "", onExit }: Props) {
     return (
       <section
         key={z.group.id}
-        className="overflow-hidden rounded-card border border-primary-soft bg-background"
+        className="overflow-hidden rounded-card border border-border bg-background"
       >
-        <div className="flex flex-wrap items-center gap-3 bg-gradient-to-r from-[#2e1065] via-[#6d28d9] to-[#a21caf] px-5 py-3 text-white">
-          <button
-            type="button"
-            onClick={() => flip(z.group.id)}
-            aria-expanded={isOpen}
-            className="mr-auto flex min-h-8 items-center gap-3 text-left"
-          >
-            <ChevronDown className={cn("h-4 w-4 transition-transform", !isOpen && "-rotate-90")} />
-            <MapPin className="h-4 w-4" />
-            <span className="text-base font-semibold">{z.group.zone}</span>
-            <span className="text-sm text-white/75">{z.group.area}</span>
-          </button>
-          <span className="text-xs text-white/75">
-            {list.length} {list.length === 1 ? "role" : "roles"} · {people}{" "}
-            {people === 1 ? "applicant" : "applicants"}
-          </span>
-          <span className="rounded-pill bg-white/15 px-2.5 py-0.5 text-xs font-medium tabular-nums">
-            {filled}/{quota} filled
-          </span>
-          {ready.length > 0 && (
-            <Button
-              variant="brand-outline"
-              size="ds-sm"
-              type="button"
-              onClick={() => askApprove(ready, "ready")}
-              className="ai-accept-btn border-white bg-white text-primary-hover hover:bg-white/90"
-            >
-              <ScoringSpark className="h-3.5 w-3.5" /> Accept all ready in zone ({ready.length})
-            </Button>
-          )}
-        </div>
+        <ZoneHeader
+          zone={z.group}
+          open={isOpen}
+          onToggle={() => flip(z.group.id)}
+          meta={`${list.length} ${list.length === 1 ? "role" : "roles"} · ${people} ${people === 1 ? "applicant" : "applicants"}`}
+          count={`${filled}/${quota} filled`}
+          action={
+            ready.length > 0 && (
+              <Button
+                variant="brand-outline"
+                size="ds-sm"
+                type="button"
+                onClick={() => askApprove(ready, "ready")}
+                className="h-9"
+              >
+                Accept all ready in zone ({ready.length})
+              </Button>
+            )
+          }
+        />
         {isOpen &&
           (people > 0 ? (
             <div className="flex flex-col gap-3 p-3">{shown}</div>
