@@ -138,6 +138,11 @@ export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
           <strong className="text-foreground">{joined.length}</strong> joined people without a zone.
           Nothing changes until you confirm.
         </p>
+        {picked.length > 0 && (
+          <Button variant="brand-outline" size="ds-sm" type="button" onClick={() => place(picked)}>
+            Confirm selected ({picked.length})
+          </Button>
+        )}
         <Button
           variant="brand"
           size="ds-sm"
@@ -154,13 +159,15 @@ export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
         const isOpen = open.has(g.id);
         const quota = zoneQuota(g);
         const filled = zoneFilled(g);
-        const allOn = items.every((s) => selected.has(s.c.id));
+        const roles = g.roles
+          .map((r) => ({ r, list: items.filter((s) => s.role === r.role) }))
+          .filter((x) => x.list.length > 0);
         return (
           <section
             key={g.id}
-            className="overflow-hidden rounded-card border border-border bg-background"
+            className="overflow-hidden rounded-card border border-primary-soft bg-background"
           >
-            <div className="flex flex-wrap items-center gap-3 bg-primary-subtle px-5 py-3 text-primary-hover">
+            <div className="flex flex-wrap items-center gap-3 bg-gradient-to-r from-[#2e1065] via-[#6d28d9] to-[#a21caf] px-5 py-3.5 text-white">
               <button
                 type="button"
                 aria-expanded={isOpen}
@@ -177,105 +184,135 @@ export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
                 <ChevronDown
                   className={cn("h-4 w-4 transition-transform", !isOpen && "-rotate-90")}
                 />
-                <span className="text-base font-medium">{g.zone}</span>
-                <span className="text-sm font-normal text-primary-hover/70">
+                <MapPin className="h-4 w-4" />
+                <span className="text-base font-semibold">{g.zone}</span>
+                <span className="text-sm text-white/75">
                   {g.area} · {g.shift}
                 </span>
               </button>
-              <div className="flex items-center gap-2">
-                <div className="relative h-2 w-24 overflow-hidden rounded-pill bg-primary-soft">
-                  <div
-                    className="absolute inset-y-0 left-0 rounded-pill bg-primary"
-                    style={{ width: `${quota ? (filled / quota) * 100 : 100}%` }}
-                  />
-                  <div
-                    className="absolute inset-y-0 rounded-pill bg-fuchsia-400/70"
-                    style={{
-                      left: `${quota ? (filled / quota) * 100 : 100}%`,
-                      width: `${quota ? (items.length / quota) * 100 : 0}%`,
-                    }}
-                  />
-                </div>
-                <span className="inline-flex justify-center rounded-pill bg-primary-soft px-2.5 py-0.5 text-xs font-medium tabular-nums">
-                  {filled} + {items.length} suggested / {quota}
-                </span>
-              </div>
-              <Button variant="brand" size="ds-sm" type="button" onClick={() => place(items)}>
+              <span className="text-xs text-white/75">
+                {roles.length} {roles.length === 1 ? "role" : "roles"} · {items.length} suggested
+              </span>
+              <span className="rounded-pill bg-white/15 px-2.5 py-0.5 text-xs font-medium tabular-nums">
+                {filled} + {items.length} / {quota} filled
+              </span>
+              <Button
+                variant="brand-outline"
+                size="ds-sm"
+                type="button"
+                onClick={() => place(items)}
+                className="border-white bg-white text-primary-hover hover:bg-white/90"
+              >
                 Confirm zone ({items.length})
               </Button>
             </div>
             {isOpen && (
-              <table className="w-full text-sm">
-                <thead className="bg-muted text-xs text-neutral-muted">
-                  <tr className="text-left">
-                    <th className="w-12 px-4 py-3">
-                      <input
-                        type="checkbox"
-                        aria-label={`Select all suggested for ${g.zone}`}
-                        checked={allOn}
-                        onChange={() =>
-                          setSelected((s) => {
-                            const n = new Set(s);
-                            for (const it of items) {
-                              if (allOn) n.delete(it.c.id);
-                              else n.add(it.c.id);
-                            }
-                            return n;
-                          })
-                        }
-                        className="h-4 w-4 accent-primary"
-                      />
-                    </th>
-                    <th className="px-3 py-3 font-medium">ID</th>
-                    <th className="px-3 py-3 font-medium">Staff / Applicant</th>
-                    <th className="px-3 py-3 font-medium">Role</th>
-                    <th className="px-3 py-3 font-medium">Score</th>
-                    <th className="px-3 py-3 text-right font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {items.map((s) => (
-                    <tr
-                      key={s.c.id}
-                      className={cn(
-                        "hover:bg-muted/60",
-                        selected.has(s.c.id) && "bg-primary-subtle",
-                      )}
+              <div className="flex flex-col gap-3 p-3">
+                {roles.map(({ r, list }) => {
+                  const allOn = list.every((s) => selected.has(s.c.id));
+                  const pct = r.quota ? Math.min(r.filled / r.quota, 1) * 100 : 100;
+                  const add = r.quota ? Math.min(list.length / r.quota, 1 - pct / 100) * 100 : 0;
+                  return (
+                    <section
+                      key={r.role}
+                      className="overflow-hidden rounded-lg border border-border bg-background"
                     >
-                      <td className="px-4 py-3">
-                        <input
-                          type="checkbox"
-                          aria-label={`Select ${s.c.name}`}
-                          checked={selected.has(s.c.id)}
-                          onChange={() => toggle(s.c.id)}
-                          className="h-4 w-4 accent-primary"
-                        />
-                      </td>
-                      <td className="px-3 py-3 text-neutral-muted">{s.c.staffId}</td>
-                      <td className="px-3 py-3">
-                        <Applicant
-                          c={s.c}
-                          onOpen={() => navigate({ to: "/applicants/$id", params: { id: s.c.id } })}
-                        />
-                      </td>
-                      <td className="px-3 py-3">{s.role}</td>
-                      <td className="px-3 py-3">
-                        <TierChip c={s.c} />
-                      </td>
-                      <td className="px-3 py-3 text-right">
-                        <Button
-                          variant="brand-outline"
-                          size="ds-sm"
-                          type="button"
-                          onClick={() => place([s])}
-                        >
-                          Confirm
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      <div className="flex flex-wrap items-center gap-3 bg-primary-subtle px-5 py-3 text-primary-hover">
+                        <span className="mr-auto text-base font-medium">
+                          {r.role}{" "}
+                          <span className="font-normal text-primary-hover/70">
+                            ({r.quota} needed)
+                          </span>
+                        </span>
+                        <div className="relative h-2 w-20 overflow-hidden rounded-pill bg-primary-soft">
+                          <div
+                            className="absolute inset-y-0 left-0 rounded-pill bg-primary"
+                            style={{ width: `${pct}%` }}
+                          />
+                          <div
+                            className="absolute inset-y-0 rounded-pill bg-fuchsia-400/70"
+                            style={{ left: `${pct}%`, width: `${add}%` }}
+                          />
+                        </div>
+                        <span className="inline-flex justify-center rounded-pill bg-primary-soft px-2.5 py-0.5 text-xs font-medium tabular-nums">
+                          {Math.min(r.filled, r.quota)} + {list.length} suggested / {r.quota}
+                        </span>
+                      </div>
+                      <table className="w-full text-sm">
+                        <thead className="bg-muted text-xs text-neutral-muted">
+                          <tr className="text-left">
+                            <th className="w-12 px-4 py-3">
+                              <input
+                                type="checkbox"
+                                aria-label={`Select all suggested ${r.role} for ${g.zone}`}
+                                checked={allOn}
+                                onChange={() =>
+                                  setSelected((s) => {
+                                    const n = new Set(s);
+                                    for (const it of list) {
+                                      if (allOn) n.delete(it.c.id);
+                                      else n.add(it.c.id);
+                                    }
+                                    return n;
+                                  })
+                                }
+                                className="h-4 w-4 accent-primary"
+                              />
+                            </th>
+                            <th className="px-3 py-3 font-medium">ID</th>
+                            <th className="px-3 py-3 font-medium">Staff / Applicant</th>
+                            <th className="px-3 py-3 font-medium">Score</th>
+                            <th className="px-3 py-3 text-right font-medium">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border">
+                          {list.map((s) => (
+                            <tr
+                              key={s.c.id}
+                              className={cn(
+                                "hover:bg-muted/60",
+                                selected.has(s.c.id) && "bg-primary-subtle",
+                              )}
+                            >
+                              <td className="px-4 py-3">
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Select ${s.c.name}`}
+                                  checked={selected.has(s.c.id)}
+                                  onChange={() => toggle(s.c.id)}
+                                  className="h-4 w-4 accent-primary"
+                                />
+                              </td>
+                              <td className="px-3 py-3 text-neutral-muted">{s.c.staffId}</td>
+                              <td className="px-3 py-3">
+                                <Applicant
+                                  c={s.c}
+                                  onOpen={() =>
+                                    navigate({ to: "/applicants/$id", params: { id: s.c.id } })
+                                  }
+                                />
+                              </td>
+                              <td className="px-3 py-3">
+                                <TierChip c={s.c} />
+                              </td>
+                              <td className="px-3 py-3 text-right">
+                                <Button
+                                  variant="brand-outline"
+                                  size="ds-sm"
+                                  type="button"
+                                  onClick={() => place([s])}
+                                >
+                                  Confirm
+                                </Button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </section>
+                  );
+                })}
+              </div>
             )}
           </section>
         );
