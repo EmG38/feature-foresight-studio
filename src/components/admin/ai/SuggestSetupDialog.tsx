@@ -39,12 +39,13 @@ export function SuggestSetupDialog({ open, onOpenChange, onSuggest }: Props) {
       open={open}
       onClose={() => onOpenChange(false)}
       tone="ai"
+      wide
       title="Suggest with AI"
       description="What should the AI do?"
       confirmLabel="Suggest"
       onConfirm={() => onSuggest(mode)}
     >
-      <div role="radiogroup" className="flex flex-col gap-2">
+      <div role="radiogroup" className="grid gap-3 sm:grid-cols-2">
         {options.map((o) => {
           const selected = mode === o.id;
           return (
@@ -77,13 +78,13 @@ export function SuggestSetupDialog({ open, onOpenChange, onSuggest }: Props) {
           );
         })}
       </div>
-      <ul className="mt-3 space-y-1.5 rounded-card bg-muted p-3.5 text-xs text-neutral-muted">
+      <ul className="mt-3 grid gap-x-6 gap-y-1.5 rounded-card bg-muted p-3.5 text-xs text-neutral-muted sm:grid-cols-2">
         {RULES.map((r) => (
           <li key={r} className="flex gap-2">
             <Check className="mt-0.5 h-3 w-3 shrink-0 text-success" /> {r}
           </li>
         ))}
-        <li className="pt-1 text-neutral-subtle">Scoring version 3</li>
+        <li className="text-neutral-subtle">Scoring version 3</li>
       </ul>
     </PopupModal>
   );

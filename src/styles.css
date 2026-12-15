@@ -691,3 +691,6 @@
   .ai-success-circle, .ai-success-check { animation: none; }
   .ai-modal-icon::after { display: none; }
 }
+
+/* The prototype navigator steps aside while any pop-up is open. */
+body:has([role="dialog"][data-state="open"]) .prototype-bar { display: none; }

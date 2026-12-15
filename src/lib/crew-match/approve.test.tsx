@@ -79,10 +79,10 @@ describe("Proposal 2 one-zone event", () => {
       expect(r?.quota).toBe(pg.quota);
     }
   });
-  it("switching the demo event resets to that layout", () => {
+  it("switching the scenario resets to that layout", () => {
     const { result } = setup();
     act(() => result.current.approve(["c1"]));
-    act(() => result.current.setDemo({ layout: "one" }));
+    act(() => result.current.setScenario("oneZone"));
     expect(result.current.groups).toHaveLength(1);
     expect(result.current.joined.some((j) => j.candidate.id === "c1")).toBe(false);
   });

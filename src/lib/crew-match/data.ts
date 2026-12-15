@@ -612,7 +612,7 @@ const REASONS: Record<Candidate["tier"], string[]> = {
   ],
 };
 /** Put on every seventh mock applicant: normal rows with their real score and something to check. */
-const HEADS_UP = [
+export const HEADS_UP = [
   "Residency permit (Iqama) expired before the event dates",
   "Required certificate expired",
   "Below minimum age for this role",
@@ -984,7 +984,7 @@ export function pendingByZone(groups: ZoneGroup[], pending: PendingRoleGroup[]):
 }
 
 /**
- * Proposal 2's one-zone demo event: every event has at least one zone, and here every role sits
+ * The one-zone event: every event has at least one zone, and here every role sits
  * under that single zone. Needs and filled counts are the five-zone event's totals per role.
  */
 export const ONE_ZONE_GROUPS: ZoneGroup[] = [
@@ -1045,7 +1045,8 @@ export function overCapacity(
   return { total: roles.reduce((n, r) => n + r.over, 0), roles, ids };
 }
 
-const joinedCrew = (counts: [Role, number][]): JoinedEntry[] =>
+/** Mock people who already joined, so many per role. */
+export const joinedCrew = (counts: [Role, number][]): JoinedEntry[] =>
   counts
     .flatMap(([r, n]) => Array.from({ length: n }, () => r))
     .map((r, i) => ({
@@ -1063,71 +1064,34 @@ const joinedCrew = (counts: [Role, number][]): JoinedEntry[] =>
       },
     }));
 
-/** Crew who already joined but have no zone yet: where the Joined tab starts. */
-export const MOCK_JOINED = joinedCrew([
-  ["Usher", 5],
-  ["Security", 5],
-  ["Cleaner", 3],
-  ["Host", 3],
-]);
-
-/** Over-capacity event: 14 Security for 8 places left and 7 Ushers for 5. */
-const OVER_JOINED = joinedCrew([
-  ["Security", 14],
-  ["Usher", 7],
-  ["Cleaner", 3],
-  ["Host", 3],
-]);
-const OVER_PLACES: [Role, number][] = [
-  ["Security", 8],
-  ["Usher", 5],
-];
-
-/** Fill a role's places, zone by zone, until only `open` are left across the event. */
-function leaveOpen(groups: ZoneGroup[], r: Role, open: number): ZoneGroup[] {
-  let extra = zoneOpenForRole(groups, r) - open;
-  return groups.map((g) => ({
-    ...g,
-    roles: g.roles.map((x) => {
-      if (x.role !== r || extra <= 0) return x;
-      const add = Math.min(openSlots(x), extra);
-      extra -= add;
-      return { ...x, filled: x.filled + add };
-    }),
-  }));
+/** A list of applicants for one role, event-wide or inside one zone. */
+export interface ReadyBlock {
+  key: string;
+  role: Role;
+  quota: number;
+  filled: number;
+  candidates: Candidate[];
 }
 
 /**
- * Which mock event the prototype shows. layout: five zones, or one zone holding every role (an
- * event always has at least one). crew: joined people without a zone, all of them zoned, or more
- * people than the zones have places for.
+ * Who "accept all ready" takes, per section: ready people only, best score first, up to the
+ * section's open places. Sections sharing a role also share that role's event-wide places, so
+ * accepting every zone at once never takes more people than the event needs.
  */
-export interface Demo {
-  layout: "five" | "one";
-  crew: "unzoned" | "zoned" | "over";
-}
-export const DEFAULT_DEMO: Demo = { layout: "five", crew: "unzoned" };
-
-/** The starting data for one demo state. */
-export function demoData({ layout, crew }: Demo) {
-  const base = layout === "one" ? ONE_ZONE_GROUPS : MOCK_GROUPS;
-  const people = crew === "over" ? OVER_JOINED : MOCK_JOINED;
-  const start =
-    crew === "over" ? OVER_PLACES.reduce((gs, [r, open]) => leaveOpen(gs, r, open), base) : base;
-  const split =
-    crew === "zoned"
-      ? splitIntoZones(start, people, new Date())
-      : { groups: start, joined: people, placed: [] };
-  return {
-    groups: split.groups,
-    joined: split.joined,
-    placed: split.placed,
-    // Event-wide need already used up: places filled in the zones, plus everyone who joined.
-    pending: MOCK_PENDING.map((pg) => ({
-      ...pg,
-      filled:
-        start.flatMap((g) => g.roles).reduce((n, r) => n + (r.role === pg.role ? r.filled : 0), 0) +
-        people.filter((j) => j.role === pg.role).length,
-    })),
-  };
+export function readyPicks(
+  blocks: ReadyBlock[],
+  pending: PendingRoleGroup[],
+): Map<string, Candidate[]> {
+  const left = new Map(pending.map((pg) => [pg.role, pendingOpen(pg)]));
+  return new Map(
+    blocks.map((b) => {
+      const room = Math.min(Math.max(b.quota - b.filled, 0), left.get(b.role) ?? 0);
+      const picks = b.candidates
+        .filter((c) => c.tier === "ready")
+        .sort((x, y) => (y.score ?? 0) - (x.score ?? 0))
+        .slice(0, room);
+      left.set(b.role, (left.get(b.role) ?? 0) - picks.length);
+      return [b.key, picks];
+    }),
+  );
 }

@@ -1,8 +1,21 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronUp, Compass } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Compass } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import type { Demo } from "@/lib/crew-match/data";
+import {
+  SCENARIOS,
+  scenarioLabel,
+  type ScenarioId,
+  type ScenarioOption,
+  type ScenarioTab,
+} from "@/lib/crew-match/scenarios";
 import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "prototype-bar-collapsed";
@@ -10,17 +23,17 @@ const STORAGE_KEY = "prototype-bar-collapsed";
 interface Props {
   proposal: 1 | 2;
   onProposal: (p: 1 | 2) => void;
-  demo: Demo;
-  onDemo: (change: Partial<Demo>) => void;
-  /** The Joined states only matter while that tab is open. */
-  showCrew: boolean;
+  tab: ScenarioTab;
+  scenario: ScenarioId;
+  onScenario: (s: ScenarioOption) => void;
 }
 
 /**
- * Floating navigator for whoever is reviewing the prototype: proposals and demo states. It sits
+ * Floating navigator for whoever is reviewing the prototype: proposals and scenarios. It sits
  * above the page on purpose and looks nothing like it, so nobody takes it for part of the design.
+ * styles.css hides it while a pop-up is open.
  */
-export function PrototypeBar({ proposal, onProposal, demo, onDemo, showCrew }: Props) {
+export function PrototypeBar({ proposal, onProposal, tab, scenario, onScenario }: Props) {
   // Rendered only in the browser: it's portaled to <body> and remembers if it was collapsed.
   const [collapsed, setCollapsed] = useState<boolean | null>(null);
   useEffect(() => setCollapsed(localStorage.getItem(STORAGE_KEY) === "1"), []);
@@ -34,7 +47,7 @@ export function PrototypeBar({ proposal, onProposal, demo, onDemo, showCrew }: P
       <div
         role="region"
         aria-label="Prototype navigator"
-        className="fixed left-1/2 top-2 z-[60] flex max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-3 overflow-x-auto whitespace-nowrap rounded-full bg-[#111827]/90 p-1.5 font-sans text-xs font-medium text-white shadow-[0_8px_30px_-6px_rgba(0,0,0,0.5)] ring-1 ring-white/15 backdrop-blur"
+        className="prototype-bar fixed left-1/2 top-2 z-[60] flex max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-3 overflow-x-auto whitespace-nowrap rounded-full bg-[#111827]/90 p-1.5 font-sans text-xs font-medium text-white shadow-[0_8px_30px_-6px_rgba(0,0,0,0.5)] ring-1 ring-white/15 backdrop-blur"
       >
         <button
           type="button"
@@ -60,31 +73,32 @@ export function PrototypeBar({ proposal, onProposal, demo, onDemo, showCrew }: P
                 },
               ]}
             />
-            {proposal === 2 && (
-              <Segments
-                label="Event"
-                showLabel
-                value={demo.layout}
-                onChange={(layout) => onDemo({ layout })}
-                options={[
-                  { value: "five", label: "5 zones" },
-                  { value: "one", label: "1 zone" },
-                ]}
-              />
-            )}
-            {showCrew && (
-              <Segments
-                label="Joined"
-                showLabel
-                value={demo.crew}
-                onChange={(crew) => onDemo({ crew })}
-                options={[
-                  { value: "unzoned", label: "Unzoned crew" },
-                  { value: "zoned", label: "All zoned" },
-                  { value: "over", label: "Over capacity" },
-                ]}
-              />
-            )}
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger className="flex h-7 items-center gap-2 rounded-full bg-white/10 px-3 outline-none hover:bg-white/20 focus-visible:ring-1 focus-visible:ring-white">
+                <span className="text-white/60">Scenario</span>
+                {scenarioLabel(scenario, tab)}
+                <ChevronDown className="h-3.5 w-3.5 text-white/70" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                sideOffset={10}
+                className="z-[70] w-64 rounded-xl border-white/15 bg-[#111827] p-1.5 font-sans text-white"
+              >
+                <DropdownMenuLabel className="text-xs font-medium text-white/50">
+                  {tab} tab
+                </DropdownMenuLabel>
+                {SCENARIOS[tab].map((s) => (
+                  <DropdownMenuItem
+                    key={s.id}
+                    onSelect={() => onScenario(s)}
+                    className="gap-2 rounded-lg text-[13px] text-white/85 focus:bg-white/10 focus:text-white"
+                  >
+                    <Check className={cn("!size-3.5", s.id !== scenario && "invisible")} />
+                    {s.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
             <button
               type="button"
               onClick={toggle}
@@ -103,25 +117,21 @@ export function PrototypeBar({ proposal, onProposal, demo, onDemo, showCrew }: P
 
 function Segments<T extends string | number>({
   label,
-  showLabel = false,
   value,
   onChange,
   options,
 }: {
   label: string;
-  showLabel?: boolean;
   value: T;
   onChange: (v: T) => void;
-  options: { value: T; label: string; tip?: string }[];
+  options: { value: T; label: string; tip: string }[];
 }) {
   return (
-    <div className="flex items-center gap-2">
-      {showLabel && <span className="text-white/60">{label}</span>}
-      <div role="radiogroup" aria-label={label} className="flex rounded-full bg-white/10 p-0.5">
-        {options.map((o) => {
-          const button = (
+    <div role="radiogroup" aria-label={label} className="flex rounded-full bg-white/10 p-0.5">
+      {options.map((o) => (
+        <Tooltip key={o.value}>
+          <TooltipTrigger asChild>
             <button
-              key={o.value}
               type="button"
               role="radio"
               aria-checked={value === o.value}
@@ -133,19 +143,12 @@ function Segments<T extends string | number>({
             >
               {o.label}
             </button>
-          );
-          return o.tip ? (
-            <Tooltip key={o.value}>
-              <TooltipTrigger asChild>{button}</TooltipTrigger>
-              <TooltipContent side="bottom" className="z-[70] bg-[#111827] text-white">
-                {o.tip}
-              </TooltipContent>
-            </Tooltip>
-          ) : (
-            button
-          );
-        })}
-      </div>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="z-[70] bg-[#111827] text-white">
+            {o.tip}
+          </TooltipContent>
+        </Tooltip>
+      ))}
     </div>
   );
 }

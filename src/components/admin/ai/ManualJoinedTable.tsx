@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Search } from "lucide-react";
+import { Search, Users } from "lucide-react";
 import { useCrewMatch } from "@/lib/crew-match/context";
+import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { cn } from "@/lib/utils";
 import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
 import { initials, type JoinedEntry, type MovedEntry, type Role } from "@/lib/crew-match/data";
@@ -46,6 +47,14 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
   const picked = rows.filter((r) => selected.has(r.c.id));
   const ids = picked.map((r) => r.c.id);
   const done = () => setSelected(new Set());
+  if (all.length === 0)
+    return (
+      <EmptyState
+        icon={Users}
+        title="No one has joined yet"
+        body="Accept applicants from Pending and they'll appear here, ready for a zone."
+      />
+    );
   return (
     <div className="flex flex-col gap-4">
       <label className="flex h-10 w-72 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm">
@@ -83,97 +92,94 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
           done();
         }}
       />
-      <div className="overflow-x-auto rounded-card border border-border bg-background">
-        <table className="w-full min-w-[800px] text-sm">
-          <thead className="bg-muted text-xs text-neutral-muted">
-            <tr className="text-left">
-              <th className="w-12 px-4 py-3">
-                <SelectAllCheckbox
-                  label="Select all"
-                  selected={ids.length}
-                  total={rows.length}
-                  onChange={() =>
-                    setSelected(
-                      ids.length === rows.length ? new Set() : new Set(rows.map((r) => r.c.id)),
-                    )
-                  }
-                />
-              </th>
-              <th className="px-3 py-3 font-medium">ID</th>
-              <th className="px-3 py-3 font-medium">Applicant</th>
-              <th className="px-3 py-3 font-medium">Nationality</th>
-              <th className="px-3 py-3 font-medium">Role</th>
-              <th className="px-3 py-3 font-medium">Shift</th>
-              <th className="px-3 py-3 font-medium">Zone</th>
-              <th className="px-3 py-3 font-medium">Joined</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={8} className="px-4 py-10 text-center text-neutral-subtle">
-                  {q ? "No applicants match your search" : "No joined applicants yet"}
-                </td>
-              </tr>
-            )}
-            {rows.map(({ c, role, zone, kept, shift, date }) => (
-              <tr
-                key={c.id}
-                className={cn("hover:bg-muted/60", selected.has(c.id) && "bg-primary-subtle")}
-              >
-                <td className="px-4 py-3">
-                  <input
-                    type="checkbox"
-                    aria-label={`Select ${c.name}`}
-                    checked={selected.has(c.id)}
+      {rows.length === 0 ? (
+        <NoMatches query={q} onClear={() => setQ("")} />
+      ) : (
+        <div className="overflow-x-auto rounded-card border border-border bg-background">
+          <table className="w-full min-w-[800px] text-sm">
+            <thead className="bg-muted text-xs text-neutral-muted">
+              <tr className="text-left">
+                <th className="w-12 px-4 py-3">
+                  <SelectAllCheckbox
+                    label="Select all"
+                    selected={ids.length}
+                    total={rows.length}
                     onChange={() =>
-                      setSelected((s) => {
-                        const n = new Set(s);
-                        if (n.has(c.id)) n.delete(c.id);
-                        else n.add(c.id);
-                        return n;
-                      })
+                      setSelected(
+                        ids.length === rows.length ? new Set() : new Set(rows.map((r) => r.c.id)),
+                      )
                     }
-                    className="h-4 w-4 accent-primary"
                   />
-                </td>
-                <td className="px-3 py-3 text-neutral-muted">{c.staffId}</td>
-                <td className="px-3 py-3">
-                  <button
-                    type="button"
-                    onClick={() => navigate({ to: "/applicants/$id", params: { id: c.id } })}
-                    className="flex items-center gap-2.5 font-medium hover:text-primary"
-                  >
-                    <span className="flex h-8 w-8 items-center justify-center rounded-pill bg-primary-subtle text-xs font-semibold text-primary">
-                      {initials(c.name)}
-                    </span>
-                    {c.name}
-                  </button>
-                </td>
-                <td className="px-3 py-3">{c.nationality}</td>
-                <td className="px-3 py-3">{role}</td>
-                <td className="px-3 py-3">{shift ?? applicantMeta(c.id, c.score).shift}</td>
-                <td className="px-3 py-3">
-                  {zone ? (
-                    zone
-                  ) : kept ? (
-                    <span className="rounded-pill bg-muted px-2.5 py-0.5 text-xs font-medium text-neutral-muted">
-                      Kept without zone
-                    </span>
-                  ) : (
-                    <span className="rounded-pill bg-warning-100 px-2.5 py-0.5 text-xs font-medium text-warning-700">
-                      No zone
-                    </span>
-                  )}
-                </td>
-                <td className="px-3 py-3 text-neutral-muted">
-                  {date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
-                </td>
+                </th>
+                <th className="px-3 py-3 font-medium">ID</th>
+                <th className="px-3 py-3 font-medium">Applicant</th>
+                <th className="px-3 py-3 font-medium">Nationality</th>
+                <th className="px-3 py-3 font-medium">Role</th>
+                <th className="px-3 py-3 font-medium">Shift</th>
+                <th className="px-3 py-3 font-medium">Zone</th>
+                <th className="px-3 py-3 font-medium">Joined</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {rows.map(({ c, role, zone, kept, shift, date }) => (
+                <tr
+                  key={c.id}
+                  className={cn("hover:bg-muted/60", selected.has(c.id) && "bg-primary-subtle")}
+                >
+                  <td className="px-4 py-3">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${c.name}`}
+                      checked={selected.has(c.id)}
+                      onChange={() =>
+                        setSelected((s) => {
+                          const n = new Set(s);
+                          if (n.has(c.id)) n.delete(c.id);
+                          else n.add(c.id);
+                          return n;
+                        })
+                      }
+                      className="h-4 w-4 accent-primary"
+                    />
+                  </td>
+                  <td className="px-3 py-3 text-neutral-muted">{c.staffId}</td>
+                  <td className="px-3 py-3">
+                    <button
+                      type="button"
+                      onClick={() => navigate({ to: "/applicants/$id", params: { id: c.id } })}
+                      className="flex items-center gap-2.5 font-medium hover:text-primary"
+                    >
+                      <span className="flex h-8 w-8 items-center justify-center rounded-pill bg-primary-subtle text-xs font-semibold text-primary">
+                        {initials(c.name)}
+                      </span>
+                      {c.name}
+                    </button>
+                  </td>
+                  <td className="px-3 py-3">{c.nationality}</td>
+                  <td className="px-3 py-3">{role}</td>
+                  <td className="px-3 py-3">{shift ?? applicantMeta(c.id, c.score).shift}</td>
+                  <td className="px-3 py-3">
+                    {zone ? (
+                      zone
+                    ) : kept ? (
+                      <span className="rounded-pill bg-muted px-2.5 py-0.5 text-xs font-medium text-neutral-muted">
+                        Kept without zone
+                      </span>
+                    ) : (
+                      <span className="rounded-pill bg-warning-100 px-2.5 py-0.5 text-xs font-medium text-warning-700">
+                        No zone
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-3 py-3 text-neutral-muted">
+                    {date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

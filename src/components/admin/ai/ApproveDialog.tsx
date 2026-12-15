@@ -63,25 +63,20 @@ export function ApproveDialog({
   }, [open]);
 
   const roles = [...new Set(shown.targets.map((t) => t.role))];
-  const zones = [...new Set(shown.targets.flatMap((t) => (t.zone ? [t.zone] : [])))];
   const change = mode === "change" && role && shift ? { role, shift } : null;
   const ready = mode === "same" || change !== null;
   const flagged = shown.targets.filter((t) => t.c.headsUp).length;
   const ai = shown.variant !== "approve";
   const place = shown.variant === "place";
-  const zoneLabel = zones.length === 1 ? zones[0] : zones.length ? `${zones.length} zones` : "";
-  const roleLabel = roles.length === 1 ? roles[0] : `${roles.length} roles`;
-  const where = zoneLabel ? `${roleLabel} in ${zoneLabel}` : roleLabel;
-
   const title = place
     ? `Confirm zones for ${people(n)}?`
     : ai
       ? `Accept ${people(n)}?`
       : "Approve Request";
   const description = place
-    ? `Are you sure you want to place ${people(n)} in ${zoneLabel}? They'll be notified of their zone, and you can still change it later in the Joined list.`
+    ? "They'll be notified of their zone. You can still change it in the Joined list."
     : ai
-      ? `Are you sure you want to accept ${people(n)} for ${where}? Accepted applicants will move to the Joined list, and you can still edit their role and zone there later.`
+      ? "They'll move to the Joined list. You can still edit their role and zone there."
       : single
         ? "This action requires your attention. Please review the details before proceeding."
         : "This action will apply to all selected applicants.";
@@ -97,12 +92,14 @@ export function ApproveDialog({
           <div className="flex flex-col gap-3">
             <ProfileCard
               name={single.c.name}
-              sub={`${place ? "Role" : "Requested Role"}: ${single.role}`}
+              sub={`${place ? "Role" : "Requested Role"}: ${single.role}${ai && single.zone ? ` · ${single.zone}` : ""}`}
             />
             {single.c.headsUp && <HeadsUpNote>{single.c.headsUp}</HeadsUpNote>}
           </div>
+        ) : ai ? (
+          <Breakdown targets={shown.targets} verb={place ? "placed" : "accepted"} />
         ) : (
-          !ai && <p className="text-center">You are about to approve {n} selected applicants.</p>
+          <p className="text-center">You are about to approve {n} selected applicants.</p>
         )
       }
       description={description}
@@ -127,9 +124,8 @@ export function ApproveDialog({
               }
       }
     >
-      {((ai && !single) || shown.allowChange || flagged > 0) && (
+      {(shown.allowChange || (!single && flagged > 0)) && (
         <div className="flex flex-col gap-4">
-          {ai && !single && <Summary targets={shown.targets} />}
           {!single && flagged > 0 && (
             <HeadsUpNote>
               {flagged} of them {flagged === 1 ? "has" : "have"} something to check, like an expired
@@ -175,35 +171,50 @@ export function ApproveDialog({
   );
 }
 
-/** How many people per role, grouped under their zone when they're going into one. */
-function Summary({ targets }: { targets: ApproveTarget[] }) {
-  const byZone = new Map<string, Map<string, number>>();
-  for (const t of targets) {
-    const m = byZone.get(t.zone ?? "") ?? new Map<string, number>();
-    m.set(t.role, (m.get(t.role) ?? 0) + 1);
-    byZone.set(t.zone ?? "", m);
-  }
+const MAX_CHIPS = 6;
+
+/** One plain sentence, plus read-only chips when several roles or zones are involved. */
+function Breakdown({ targets, verb }: { targets: ApproveTarget[]; verb: string }) {
+  const roles = new Set(targets.map((t) => t.role));
+  const zones = new Set(targets.flatMap((t) => (t.zone ? [t.zone] : [])));
+  const tally = (label: (t: ApproveTarget) => string) => {
+    const counts = new Map<string, number>();
+    for (const t of targets) counts.set(label(t), (counts.get(label(t)) ?? 0) + 1);
+    return [...counts];
+  };
+  // The sentence already names a single zone. Too many zone and role pairs: one chip per zone.
+  let chips = tally((t) => (zones.size > 1 ? `${t.zone ?? "No zone"} · ${t.role}` : t.role));
+  if (zones.size > 1 && chips.length > MAX_CHIPS) chips = tally((t) => t.zone ?? "No zone");
+  const who = roles.size === 1 ? `${[...roles][0]} applicants` : "applicants";
+  const where = zones.size === 1 ? ` into ${[...zones][0]}` : "";
+  const across = [
+    roles.size > 1 && `${roles.size} roles`,
+    zones.size > 1 && `${zones.size} zones`,
+  ].filter(Boolean);
   return (
-    <div className="max-h-44 divide-y divide-border overflow-y-auto rounded-xl border border-border">
-      {[...byZone].map(([zone, roles]) => (
-        <div key={zone} className="px-3.5 py-2.5">
-          {zone && (
-            <p className="flex justify-between font-medium">
-              {zone}
-              <span className="tabular-nums">{[...roles.values()].reduce((a, b) => a + b, 0)}</span>
-            </p>
-          )}
-          {[...roles].map(([r, count]) => (
-            <p
-              key={r}
-              className={cn("flex justify-between leading-6", zone && "text-neutral-muted")}
+    <div className="text-center">
+      <p>
+        {targets.length} {who} will be {verb}
+        {where}
+        {across.length > 0 && ` across ${across.join(" and ")}`}.
+      </p>
+      {chips.length > 1 && (
+        <ul className="mt-3 flex flex-wrap justify-center gap-1.5">
+          {chips.slice(0, MAX_CHIPS).map(([label, count]) => (
+            <li
+              key={label}
+              className="rounded-pill bg-[#F4F0FF] px-2.5 py-1 text-xs font-medium text-primary-hover"
             >
-              {r}
-              <span className="tabular-nums">{count}</span>
-            </p>
+              {label} · {count}
+            </li>
           ))}
-        </div>
-      ))}
+          {chips.length > MAX_CHIPS && (
+            <li className="px-1 py-1 text-xs font-medium text-neutral-muted">
+              +{chips.length - MAX_CHIPS} more
+            </li>
+          )}
+        </ul>
+      )}
     </div>
   );
 }

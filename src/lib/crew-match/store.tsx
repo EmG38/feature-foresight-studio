@@ -3,15 +3,11 @@ import { useState, type ReactNode } from "react";
 import { dsToast } from "@/components/ui/ds-toast";
 import { SUCCESS_MS } from "@/components/ui/popup-modal";
 import {
-  MOCK_REJECTED,
   acceptByRole as acceptByRoleFn,
   rejectPendingCandidate,
   removePlaced,
   CURRENT_ROLE,
-  DEFAULT_DEMO,
-  demoData,
   splitIntoZones as splitIntoZonesFn,
-  type Demo,
   type JoinedEntry,
   type MovedEntry,
   type PendingRoleGroup,
@@ -19,6 +15,7 @@ import {
   type ZoneGroup,
 } from "./data";
 import { CrewMatchContext } from "./context";
+import { scenarioData, type ScenarioId } from "./scenarios";
 
 interface Snapshot {
   groups: ZoneGroup[];
@@ -31,21 +28,19 @@ interface Snapshot {
 
 /** Single in-memory source of truth shared by Crew Match and Zones (resets on reload). */
 export function CrewMatchProvider({ children }: { children: ReactNode }) {
-  const [demo, setDemoState] = useState<Demo>(DEFAULT_DEMO);
-  const [start] = useState(() => demoData(DEFAULT_DEMO));
+  const [scenario, setScenarioId] = useState<ScenarioId>("normal");
+  const [start] = useState(() => scenarioData("normal"));
   const [groups, setGroups] = useState<ZoneGroup[]>(start.groups);
   const [pending, setPending] = useState<PendingRoleGroup[]>(start.pending);
   const [joined, setJoined] = useState<JoinedEntry[]>(start.joined);
   const [placed, setPlaced] = useState<MovedEntry[]>(start.placed);
-  const [rejected, setRejected] = useState<MovedEntry[]>(MOCK_REJECTED);
-  const [removed, setRemoved] = useState<MovedEntry[]>([]);
-  const setDemo = (change: Partial<Demo>) => {
-    const next = { ...demo, ...change };
-    if (next.layout === demo.layout && next.crew === demo.crew) return;
+  const [rejected, setRejected] = useState<MovedEntry[]>(start.rejected);
+  const [removed, setRemoved] = useState<MovedEntry[]>(start.removed);
+  const setScenario = (id: ScenarioId) => {
     // An Undo left over from the previous event would bring its data back.
     toast.dismiss();
-    setDemoState(next);
-    restore({ ...demoData(next), rejected: MOCK_REJECTED, removed: [] });
+    setScenarioId(id);
+    restore(scenarioData(id));
   };
 
   const snapshot = (): Snapshot => ({ groups, pending, joined, placed, rejected, removed });
@@ -509,8 +504,8 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         unassignZone,
         editRole,
         keepWithoutZone,
-        demo,
-        setDemo,
+        scenario,
+        setScenario,
       }}
     >
       {children}

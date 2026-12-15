@@ -15,6 +15,8 @@ interface Props {
   onClose: () => void;
   /** neutral: purple alert. danger: red alert, red button. ai: purple sparkle with the animated border. */
   tone?: "neutral" | "danger" | "ai";
+  /** 720px instead of 480px, for pop-ups with side-by-side choices. */
+  wide?: boolean;
   title: string;
   /** Under the title, above the divider: a ProfileCard or a "You are about to…" line. */
   lead?: ReactNode;
@@ -35,6 +37,7 @@ export function PopupModal({
   open,
   onClose,
   tone = "neutral",
+  wide = false,
   title,
   lead,
   description,
@@ -52,44 +55,50 @@ export function PopupModal({
         <DialogPrimitive.Content
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
-            "fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 rounded-2xl outline-none duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+            "fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl outline-none duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+            wide && !success ? "max-w-[720px]" : "max-w-[480px]",
             (tone === "ai" || success) && "ai-modal",
           )}
         >
-          <div className="max-h-[calc(100vh-3rem)] overflow-y-auto rounded-2xl bg-background p-8 text-sm">
+          <div className="flex max-h-[calc(100vh-48px)] flex-col overflow-hidden rounded-2xl bg-background text-sm">
             {success ? (
-              <SuccessState {...success} onDone={onClose} />
+              <div className="p-8">
+                <SuccessState {...success} onDone={onClose} />
+              </div>
             ) : (
               <>
-                <div className="flex flex-col items-center text-center">
-                  <span
-                    className={cn(
-                      "flex h-14 w-14 items-center justify-center rounded-pill",
-                      tone === "danger"
-                        ? "bg-error-0 text-error-500"
-                        : "bg-primary-subtle text-primary",
-                      tone === "ai" && "ai-modal-icon",
-                    )}
-                  >
-                    {tone === "ai" ? (
-                      <ScoringSpark className="h-7 w-7" />
-                    ) : (
-                      <AlertCircle className="h-9 w-9" />
-                    )}
-                  </span>
-                  <DialogPrimitive.Title className="mt-3 text-lg font-semibold leading-7">
-                    {title}
-                  </DialogPrimitive.Title>
+                <div className="min-h-0 overflow-y-auto px-8 pb-4 pt-8">
+                  <div className="flex flex-col items-center text-center">
+                    <span
+                      className={cn(
+                        "flex h-14 w-14 items-center justify-center rounded-pill",
+                        tone === "danger"
+                          ? "bg-error-0 text-error-500"
+                          : "bg-primary-subtle text-primary",
+                        tone === "ai" && "ai-modal-icon",
+                      )}
+                    >
+                      {tone === "ai" ? (
+                        <ScoringSpark className="h-7 w-7" />
+                      ) : (
+                        <AlertCircle className="h-9 w-9" />
+                      )}
+                    </span>
+                    <DialogPrimitive.Title className="mt-3 text-lg font-semibold leading-7">
+                      {title}
+                    </DialogPrimitive.Title>
+                  </div>
+                  {lead && <div className="mt-4">{lead}</div>}
+                  <div className="my-4 h-px bg-border" />
+                  {description && (
+                    <DialogPrimitive.Description className="text-sm leading-5 text-neutral-muted">
+                      {description}
+                    </DialogPrimitive.Description>
+                  )}
+                  {children && <div className={cn(description && "mt-4")}>{children}</div>}
                 </div>
-                {lead && <div className="mt-4">{lead}</div>}
-                <div className="my-4 h-px bg-border" />
-                {description && (
-                  <DialogPrimitive.Description className="text-sm leading-5 text-neutral-muted">
-                    {description}
-                  </DialogPrimitive.Description>
-                )}
-                {children && <div className={cn(description && "mt-4")}>{children}</div>}
-                <div className={cn("mt-4 grid gap-3", onConfirm && "grid-cols-2")}>
+                {/* Outside the scroll area, so the buttons are always on screen. */}
+                <div className={cn("grid shrink-0 gap-3 px-8 pb-8", onConfirm && "grid-cols-2")}>
                   <Button variant="neutral" type="button" onClick={onClose}>
                     {cancelLabel ?? (onConfirm ? "Cancel" : "Close")}
                   </Button>

@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
-import type { Demo, JoinedEntry, MovedEntry, PendingRoleGroup, Role, ZoneGroup } from "./data";
+import type { ScenarioId } from "./scenarios";
+import type { JoinedEntry, MovedEntry, PendingRoleGroup, Role, ZoneGroup } from "./data";
 
 export interface CrewMatchState {
   groups: ZoneGroup[];
@@ -41,9 +42,9 @@ export interface CrewMatchState {
   editRole: (ids: string[], change: { role: Role; shift: string }) => void;
   /** Joined: leave these people without a zone on purpose. They stop counting as over capacity. */
   keepWithoutZone: (ids: string[]) => void;
-  /** Prototype only: which mock event is loaded. Changing it resets the data. */
-  demo: Demo;
-  setDemo: (change: Partial<Demo>) => void;
+  /** Prototype only: which situation is loaded. Picking one (even the same one) resets the data. */
+  scenario: ScenarioId;
+  setScenario: (id: ScenarioId) => void;
 }
 
 // Keep context identity outside the refreshable provider component module.

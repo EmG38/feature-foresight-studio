@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, ChevronDown, MapPin } from "lucide-react";
+import { AlertTriangle, ChevronDown, CircleCheck, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { TierChip } from "@/components/admin/TierChip";
+import { EmptyState } from "@/components/admin/EmptyState";
 import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { ApproveDialog } from "./ApproveDialog";
@@ -98,11 +99,14 @@ function Suggestions({
   if (waiting.length === 0) {
     return joined.length > 0 ? (
       <EmptyState
+        icon={MapPin}
         title="No one is waiting for a zone"
         body={`${joined.length} joined ${joined.length === 1 ? "person is" : "people are"} kept without a zone. You can allocate them from the Joined table anytime.`}
       />
     ) : (
       <EmptyState
+        icon={CircleCheck}
+        tone="success"
         title="Everyone already has a zone"
         body="Accept more people from Pending, then come back and the AI will suggest zones for them."
       />
@@ -443,17 +447,5 @@ function Applicant({ c, onOpen }: { c: Candidate; onOpen: () => void }) {
       </span>
       {c.name}
     </button>
-  );
-}
-
-function EmptyState({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="flex flex-col items-center gap-3 rounded-card border border-dashed border-primary-soft bg-background/80 px-6 py-12 text-center">
-      <span className="flex h-11 w-11 items-center justify-center rounded-pill bg-primary-subtle text-primary">
-        <MapPin className="h-5 w-5" />
-      </span>
-      <p className="text-base font-semibold">{title}</p>
-      <p className="max-w-md text-sm text-neutral-muted">{body}</p>
-    </div>
   );
 }

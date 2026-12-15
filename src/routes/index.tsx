@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
 import { overCapacity } from "@/lib/crew-match/data";
+import { NO_RESULTS_QUERY, type ScenarioOption } from "@/lib/crew-match/scenarios";
 import { ZONES } from "@/lib/crew-match/zones";
 import { AiTriggerButton } from "@/components/admin/ai/AiTriggerButton";
 import { AiModeFrame } from "@/components/admin/ai/AiModeFrame";
@@ -80,12 +81,19 @@ function CrewMatchPage() {
     setAiRaw(next);
     setAiRun((n) => n + 1);
   };
-  const { groups, pending, joined, placed, rejected, removed, placeInZones, demo, setDemo } =
-    useCrewMatch();
+  const {
+    groups,
+    pending,
+    joined,
+    placed,
+    rejected,
+    removed,
+    placeInZones,
+    scenario,
+    setScenario,
+  } = useCrewMatch();
   const switchProposal = (next: 1 | 2) => {
     setAi(null);
-    // Proposal 1 always shows the five-zone event, exactly as built.
-    if (next === 1) setDemo({ layout: "five" });
     navigate({ search: (s) => ({ ...s, p: next === 2 ? 2 : undefined }) });
   };
   const oneZone = proposal === 2 && groups.length === 1;
@@ -94,8 +102,17 @@ function CrewMatchPage() {
     setOnlyOver(false);
     setAi(null);
   };
-  // A new demo state is a new event: start its tables with nothing selected.
-  const demoKey = `${demo.layout}-${demo.crew}`;
+  // Every scenario pick is a fresh event: start its tables with nothing selected.
+  const [eventRun, setEventRun] = useState(0);
+  const initialQuery = scenario === "noResults" ? NO_RESULTS_QUERY : "";
+  const pickScenario = (s: ScenarioOption) => {
+    setScenario(s.id);
+    setEventRun((n) => n + 1);
+    setOnlyOver(false);
+    if (s.opens === "table") setAi(null);
+    else if (s.opens === "ai" && tab === "Pending") setAi({ tab, mode: "zones" });
+    else if (s.opens === "ai" && tab === "Joined") setAi({ tab });
+  };
   const pendingCount = pending.reduce((n, pg) => n + pg.candidates.length, 0);
   const counts: Record<Tab, number> = {
     Pending: pendingCount,
@@ -187,15 +204,9 @@ function CrewMatchPage() {
         <PrototypeBar
           proposal={proposal}
           onProposal={switchProposal}
-          demo={demo}
-          showCrew={tab === "Joined"}
-          onDemo={(change) => {
-            setDemo(change);
-            setOnlyOver(false);
-            // "Everyone already has a zone" lives in the AI view, so open it there.
-            if (change.crew === "zoned") setAi({ tab: "Joined" });
-            else if (ai?.tab !== "Joined") setAi(null);
-          }}
+          tab={tab}
+          scenario={scenario}
+          onScenario={pickScenario}
         />
         <div className="flex flex-wrap items-center gap-3">
           <div role="tablist" className="inline-flex gap-1 rounded-pill border border-border p-1">
@@ -238,7 +249,9 @@ function CrewMatchPage() {
           </div>
         </div>
         <div className="mt-6">
-          {tab === "Pending" && !aiOn && <ManualPendingTable key={demoKey} pending={pending} />}
+          {tab === "Pending" && !aiOn && (
+            <ManualPendingTable key={eventRun} pending={pending} initialQuery={initialQuery} />
+          )}
           {tab === "Pending" && ai?.tab === "Pending" && (
             <AiModeFrame
               title={
@@ -273,8 +286,13 @@ function CrewMatchPage() {
                 </>
               }
             >
-              {oneZone && <OneZoneBanner />}
-              <AiPendingByRole key={`${aiRun}-${ai.mode}-${demoKey}`} mode={ai.mode} />
+              {oneZone && pendingCount > 0 && <OneZoneBanner />}
+              <AiPendingByRole
+                key={`${aiRun}-${ai.mode}-${eventRun}`}
+                mode={ai.mode}
+                initialQuery={initialQuery}
+                onExit={() => setAi(null)}
+              />
             </AiModeFrame>
           )}
           {tab === "Joined" && !aiOn && (
@@ -303,7 +321,7 @@ function CrewMatchPage() {
                 </div>
               )}
               <ManualJoinedTable
-                key={demoKey}
+                key={eventRun}
                 joined={joined}
                 placed={placedRows}
                 only={showOver ? over.ids : undefined}
@@ -338,7 +356,7 @@ function CrewMatchPage() {
               {overBanner}
               {oneZone && joined.length > 0 && <OneZoneBanner />}
               <AiZoneSuggestions
-                key={demoKey}
+                key={eventRun}
                 groups={groups}
                 joined={joined}
                 onPlace={placeInZones}
@@ -346,12 +364,8 @@ function CrewMatchPage() {
               />
             </AiModeFrame>
           )}
-          {tab === "Rejected" && (
-            <MovedTable entries={rejected} kind="rejected" empty="No one rejected yet" />
-          )}
-          {tab === "Removed" && (
-            <MovedTable entries={removed} kind="removed" empty="No one removed yet" />
-          )}
+          {tab === "Rejected" && <MovedTable entries={rejected} kind="rejected" />}
+          {tab === "Removed" && <MovedTable entries={removed} kind="removed" />}
         </div>
       </section>
       <SuggestSetupDialog

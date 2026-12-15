@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { Search, SlidersHorizontal } from "lucide-react";
+import { Search, SlidersHorizontal, UserMinus, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SelectAllCheckbox } from "@/components/admin/ai/BulkToolbar";
+import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { cn } from "@/lib/utils";
 import { initials, SOURCE_LABEL, type MovedEntry } from "@/lib/crew-match/data";
 
 interface Props {
   entries: MovedEntry[];
   kind: "rejected" | "removed";
-  empty: string;
 }
 
 const by = (e: MovedEntry) => (e.source ? SOURCE_LABEL[e.source] : "—");
@@ -28,7 +28,7 @@ const COLUMNS: Record<Props["kind"], Column[]> = {
 };
 
 /** The Rejected and Removed tabs. */
-export function MovedTable({ entries, kind, empty }: Props) {
+export function MovedTable({ entries, kind }: Props) {
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const needle = q.trim().toLowerCase();
@@ -41,6 +41,21 @@ export function MovedTable({ entries, kind, empty }: Props) {
   );
   const picked = rows.filter((e) => selected.has(e.candidate.id)).length;
   const columns = COLUMNS[kind];
+
+  if (entries.length === 0)
+    return kind === "rejected" ? (
+      <EmptyState
+        icon={UserX}
+        title="No one rejected yet"
+        body="Anyone you reject from Pending is listed here with who rejected them and why."
+      />
+    ) : (
+      <EmptyState
+        icon={UserMinus}
+        title="No one removed yet"
+        body="Anyone you remove from Joined is listed here with the reason."
+      />
+    );
 
   return (
     <div className="flex flex-col gap-4">
@@ -60,84 +75,80 @@ export function MovedTable({ entries, kind, empty }: Props) {
           Filter
         </Button>
       </div>
-      <div className="overflow-x-auto rounded-card border border-border bg-card">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-border text-xs text-neutral-muted">
-            <tr>
-              <th className="w-10 px-4 py-3">
-                <SelectAllCheckbox
-                  label="Select all"
-                  selected={picked}
-                  total={rows.length}
-                  onChange={() =>
-                    setSelected(
-                      picked === rows.length ? new Set() : new Set(rows.map((e) => e.candidate.id)),
-                    )
-                  }
-                />
-              </th>
-              {["ID", "Applicant", "Nationality", ...columns.map((c) => c.title)].map((h) => (
-                <th key={h} className="whitespace-nowrap px-4 py-3 font-medium">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {rows.length === 0 && (
+      {rows.length === 0 ? (
+        <NoMatches query={q} onClear={() => setQ("")} />
+      ) : (
+        <div className="overflow-x-auto rounded-card border border-border bg-card">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-border text-xs text-neutral-muted">
               <tr>
-                <td
-                  colSpan={columns.length + 4}
-                  className="h-48 text-center text-sm text-neutral-subtle"
-                >
-                  {entries.length === 0 ? empty : "No matches"}
-                </td>
-              </tr>
-            )}
-            {rows.map((e) => (
-              <tr
-                key={e.candidate.id}
-                className={cn(selected.has(e.candidate.id) && "bg-primary-subtle")}
-              >
-                <td className="px-4 py-3">
-                  <input
-                    type="checkbox"
-                    aria-label={`Select ${e.candidate.name}`}
-                    checked={selected.has(e.candidate.id)}
+                <th className="w-10 px-4 py-3">
+                  <SelectAllCheckbox
+                    label="Select all"
+                    selected={picked}
+                    total={rows.length}
                     onChange={() =>
-                      setSelected((s) => {
-                        const n = new Set(s);
-                        if (!n.delete(e.candidate.id)) n.add(e.candidate.id);
-                        return n;
-                      })
+                      setSelected(
+                        picked === rows.length
+                          ? new Set()
+                          : new Set(rows.map((e) => e.candidate.id)),
+                      )
                     }
-                    className="h-4 w-4 accent-primary"
                   />
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">
-                  {e.candidate.staffId}
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-primary-subtle text-xs font-semibold text-primary">
-                      {initials(e.candidate.name)}
-                    </div>
-                    <span className="whitespace-nowrap font-medium">{e.candidate.name}</span>
-                  </div>
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">
-                  {e.candidate.nationality}
-                </td>
-                {columns.map((c) => (
-                  <td key={c.title} className="px-4 py-3 text-neutral-muted">
-                    {c.value(e)}
-                  </td>
+                </th>
+                {["ID", "Applicant", "Nationality", ...columns.map((c) => c.title)].map((h) => (
+                  <th key={h} className="whitespace-nowrap px-4 py-3 font-medium">
+                    {h}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {rows.map((e) => (
+                <tr
+                  key={e.candidate.id}
+                  className={cn(selected.has(e.candidate.id) && "bg-primary-subtle")}
+                >
+                  <td className="px-4 py-3">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${e.candidate.name}`}
+                      checked={selected.has(e.candidate.id)}
+                      onChange={() =>
+                        setSelected((s) => {
+                          const n = new Set(s);
+                          if (!n.delete(e.candidate.id)) n.add(e.candidate.id);
+                          return n;
+                        })
+                      }
+                      className="h-4 w-4 accent-primary"
+                    />
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">
+                    {e.candidate.staffId}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-primary-subtle text-xs font-semibold text-primary">
+                        {initials(e.candidate.name)}
+                      </div>
+                      <span className="whitespace-nowrap font-medium">{e.candidate.name}</span>
+                    </div>
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">
+                    {e.candidate.nationality}
+                  </td>
+                  {columns.map((c) => (
+                    <td key={c.title} className="px-4 py-3 text-neutral-muted">
+                      {c.value(e)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
