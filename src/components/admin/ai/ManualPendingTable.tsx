@@ -87,7 +87,7 @@ export function ManualPendingTable({ pending }: Props) {
                 />
               </th>
               <th className="px-3 py-3 font-medium">ID</th>
-              <th className="px-3 py-3 font-medium">Staff / Applicant</th>
+              <th className="px-3 py-3 font-medium">Applicant</th>
               <th className="px-3 py-3 font-medium">Nationality</th>
               <th className="px-3 py-3 font-medium">Requested Role</th>
               <th className="px-3 py-3 font-medium">Request Date</th>
@@ -189,14 +189,13 @@ export function ManualPendingTable({ pending }: Props) {
       />
       <ApproveDialog
         targets={approving}
-        onCancel={() => setApproving([])}
+        onClose={() => setApproving([])}
         onApprove={(change) => {
           approve(
             approving.map((t) => t.c.id),
             change ?? {},
           );
           setSelected(new Set());
-          setApproving([]);
         }}
       />
     </div>

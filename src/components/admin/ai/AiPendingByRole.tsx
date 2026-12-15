@@ -1,13 +1,10 @@
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronDown, MapPin, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ReasonPrompt } from "@/components/admin/ReasonPrompt";
-import { OverridePanel } from "@/components/admin/OverridePanel";
 import { ApplicantDetailDialog } from "@/components/admin/ApplicantDetailDialog";
 import { TierChip } from "@/components/admin/TierChip";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
-import { AcceptCelebration, MiniAcceptCelebration } from "@/components/admin/QueueTab";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { cn } from "@/lib/utils";
 import {
@@ -21,6 +18,7 @@ import {
 } from "@/lib/crew-match/data";
 import { ApproveDialog, type ApproveTarget } from "./ApproveDialog";
 import { BulkBar } from "./BulkBar";
+import { RejectDialog } from "./RejectDialog";
 
 interface Props {
   /** "role": one section per role. "zones": one section per zone, its roles inside. */
@@ -47,18 +45,19 @@ const readyIds = (b: Block) =>
 
 /**
  * AI mode on Pending, drawn in the manual table layout. By role: the original flow (role sections,
- * Accept All Ready, Accept / Reject / Override). By zone: the same role sections, grouped under
- * each zone. Every manual Accept opens the Approve Request pop-up.
+ * Accept All Ready, Accept / Reject). By zone: the same role sections, grouped under each zone.
+ * A row's Accept opens the Approve Request pop-up; bulk accepts open the AI confirmation.
  */
 export function AiPendingByRole({ mode }: Props) {
-  const { pending, groups, approve, reject, rejectMany, override } = useCrewMatch();
+  const { pending, groups, approve, reject, rejectMany } = useCrewMatch();
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [approving, setApproving] = useState<(ApproveTarget & { groupId?: string | undefined })[]>(
-    [],
-  );
-  const [burst, setBurst] = useState<number | null>(null);
-  const [acceptedName, setAcceptedName] = useState<string | null>(null);
+  const [approving, setApproving] = useState<{
+    targets: (ApproveTarget & { groupId?: string | undefined })[];
+    /** row: one person, by hand. ready: Accept All Ready. bulk: the selection bar. */
+    from: "row" | "ready" | "bulk";
+  }>({ targets: [], from: "row" });
+  const [rejecting, setRejecting] = useState<string | null>(null);
 
   const zones = useMemo(
     () =>
@@ -121,12 +120,14 @@ export function AiPendingByRole({ mode }: Props) {
       else n.add(id);
       return n;
     });
-  const acceptAllReady = (b: Block) => {
-    const take = readyIds(b);
-    setBurst(take.length);
-    approve(take, b.groupId ? { groupId: b.groupId } : {});
-    window.setTimeout(() => setBurst(null), 2200);
-  };
+  const askApprove = (who: string[], from: "row" | "ready" | "bulk") =>
+    setApproving({
+      from,
+      targets: who.map((id) => {
+        const w = where.get(id)!;
+        return { ...w, zone: groups.find((g) => g.id === w.groupId)?.zone };
+      }),
+    });
 
   if (pending.length === 0) {
     return (
@@ -137,7 +138,8 @@ export function AiPendingByRole({ mode }: Props) {
   }
 
   const renderBlock = (b: Block, nested: boolean) => {
-    const rows = b.candidates.filter(match);
+    const matched = b.candidates.filter(match);
+    const rows = [...matched.filter(canPass), ...matched.filter((c) => !canPass(c))];
     if (needle && rows.length === 0) return null;
     const isOpen = nested || open.has(b.key) || !!needle;
     const pct = b.quota ? Math.min(b.filled / b.quota, 1) * 100 : 100;
@@ -188,7 +190,7 @@ export function AiPendingByRole({ mode }: Props) {
               variant="brand"
               size="ds-sm"
               type="button"
-              onClick={() => acceptAllReady(b)}
+              onClick={() => askApprove(ready, "ready")}
               className="ai-accept-btn"
             >
               <ScoringSpark className="h-3.5 w-3.5" /> Accept All Ready ({ready.length})
@@ -219,9 +221,9 @@ export function AiPendingByRole({ mode }: Props) {
                   />
                 </th>
                 <th className="px-3 py-3 font-medium">ID</th>
-                <th className="px-3 py-3 font-medium">Staff / Applicant</th>
+                <th className="px-3 py-3 font-medium">Applicant</th>
                 <th className="px-3 py-3 font-medium">Score</th>
-                <th className="px-3 py-3 text-right font-medium">Actions</th>
+                <th className="w-48 px-3 py-3 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -239,13 +241,8 @@ export function AiPendingByRole({ mode }: Props) {
                   role={b.role}
                   selected={selected.has(c.id)}
                   onToggle={() => toggle(c.id)}
-                  onAccept={() =>
-                    setApproving([
-                      { c, role: b.role, ...(b.groupId ? { groupId: b.groupId } : {}) },
-                    ])
-                  }
-                  onReject={(reason) => reject(c.id, reason)}
-                  onOverride={(r) => override(c.id, r)}
+                  onAccept={() => askApprove([c.id], "row")}
+                  onReject={() => setRejecting(c.id)}
                 />
               ))}
             </tbody>
@@ -293,9 +290,7 @@ export function AiPendingByRole({ mode }: Props) {
                 />
                 <MapPin className="h-4 w-4" />
                 <span className="text-base font-semibold">{z.group.zone}</span>
-                <span className="text-sm text-white/75">
-                  {z.group.area} · {z.group.shift}
-                </span>
+                <span className="text-sm text-white/75">{z.group.area}</span>
                 <span className="ml-auto text-xs text-white/75">
                   {blocks.length} roles · {blocks.reduce((n, b) => n + b.candidates.length, 0)}{" "}
                   applicants
@@ -309,45 +304,37 @@ export function AiPendingByRole({ mode }: Props) {
           );
         })}
 
-      {burst != null && <AcceptCelebration count={burst} />}
-      {acceptedName && <MiniAcceptCelebration name={acceptedName} />}
-
       <BulkBar
         count={ids.length}
         onClear={() => setSelected(new Set())}
-        onAccept={() =>
-          setApproving(
-            ids.map((id) => {
-              const w = where.get(id)!;
-              return { c: w.c, role: w.role, ...(w.groupId ? { groupId: w.groupId } : {}) };
-            }),
-          )
-        }
+        onAccept={() => askApprove(ids, "bulk")}
         onReject={(reason) => {
           rejectMany(ids, reason);
           setSelected(new Set());
         }}
       />
+      <RejectDialog
+        open={rejecting !== null}
+        onClose={() => setRejecting(null)}
+        onReject={(reason) => rejecting && reject(rejecting, reason)}
+      />
       <ApproveDialog
-        targets={approving}
-        onCancel={() => setApproving([])}
+        targets={approving.targets}
+        variant={approving.from === "row" ? "approve" : "accept"}
+        allowChange={approving.from !== "ready"}
+        onClose={() => setApproving((a) => ({ ...a, targets: [] }))}
         onApprove={(change) => {
           const zoneOf: Record<string, string> = {};
-          for (const t of approving) if (t.groupId) zoneOf[t.c.id] = t.groupId;
+          for (const t of approving.targets) if (t.groupId) zoneOf[t.c.id] = t.groupId;
           approve(
-            approving.map((t) => t.c.id),
+            approving.targets.map((t) => t.c.id),
             { ...(change ?? {}), zoneOf },
           );
-          if (approving.length === 1) {
-            setAcceptedName(approving[0]!.c.name.split(" ")[0] ?? approving[0]!.c.name);
-            window.setTimeout(() => setAcceptedName(null), 1700);
-          }
           setSelected((s) => {
             const n = new Set(s);
-            for (const t of approving) n.delete(t.c.id);
+            for (const t of approving.targets) n.delete(t.c.id);
             return n;
           });
-          setApproving([]);
         }}
       />
     </div>
@@ -361,138 +348,72 @@ function Row({
   onToggle,
   onAccept,
   onReject,
-  onOverride,
 }: {
   c: Candidate;
   role: Role;
   selected: boolean;
   onToggle: () => void;
   onAccept: () => void;
-  onReject: (reason: string) => void;
-  onOverride: (role: Role) => void;
+  onReject: () => void;
 }) {
   const navigate = useNavigate();
-  const [rejecting, setRejecting] = useState(false);
-  const [overriding, setOverriding] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const excluded = c.tier === "excluded";
   return (
-    <Fragment>
-      <tr
-        className={cn(
-          "hover:bg-muted/60",
-          selected && "bg-primary-subtle",
-          excluded && "bg-neutral-border/40",
+    <tr className={cn("hover:bg-muted/60", selected && "bg-primary-subtle")}>
+      <td className="px-4 py-3">
+        <input
+          type="checkbox"
+          aria-label={`Select ${c.name}`}
+          // Excluded people are accepted one at a time, so the AI's reason is always seen first.
+          disabled={!canPass(c)}
+          title={canPass(c) ? undefined : "Excluded by AI: accept or reject one at a time"}
+          checked={selected}
+          onChange={onToggle}
+          className="h-4 w-4 accent-primary"
+        />
+      </td>
+      <td className="px-3 py-3 text-neutral-muted">{c.staffId}</td>
+      <td className="px-3 py-3">
+        <button
+          type="button"
+          onClick={() => navigate({ to: "/applicants/$id", params: { id: c.id } })}
+          className="flex items-center gap-2.5 font-medium hover:text-primary"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-pill bg-primary-subtle text-xs font-semibold text-primary">
+            {initials(c.name)}
+          </span>
+          {c.name}
+        </button>
+        {c.overriddenFrom && (
+          <p className="mt-1 pl-[42px] text-xs text-warning">
+            AI exclusion overridden
+            {c.overriddenFrom !== role ? ` · applied as ${c.overriddenFrom}` : ""}
+          </p>
         )}
-      >
-        <td className="px-4 py-3">
-          <input
-            type="checkbox"
-            aria-label={`Select ${c.name}`}
-            disabled={!canPass(c)}
-            checked={selected}
-            onChange={onToggle}
-            className="h-4 w-4 accent-primary"
-          />
-        </td>
-        <td className="px-3 py-3 text-neutral-muted">{c.staffId}</td>
-        <td className="px-3 py-3">
-          <button
-            type="button"
-            onClick={() => navigate({ to: "/applicants/$id", params: { id: c.id } })}
-            className={cn(
-              "flex items-center gap-2.5 font-medium hover:text-primary",
-              excluded && "text-neutral-muted",
-            )}
-          >
-            <span
-              className={cn(
-                "flex h-8 w-8 items-center justify-center rounded-pill text-xs font-semibold",
-                excluded
-                  ? "bg-neutral-border text-neutral-muted"
-                  : "bg-primary-subtle text-primary",
-              )}
-            >
-              {initials(c.name)}
-            </span>
-            {c.name}
-          </button>
-          {c.overriddenFrom && (
-            <p className="mt-1 pl-[42px] text-xs text-warning">
-              AI exclusion overridden
-              {c.overriddenFrom !== role ? ` · applied as ${c.overriddenFrom}` : ""}
-            </p>
-          )}
-        </td>
-        <td className="px-3 py-3">
-          <TierChip
-            c={c}
-            role={role}
-            onClick={c.score != null ? () => setDetailsOpen(true) : undefined}
-          />
-        </td>
-        <td className="px-3 py-3">
-          <div className="flex justify-end gap-2">
-            {canPass(c) && !rejecting && (
-              <>
-                <Button variant="brand-outline" size="ds-sm" type="button" onClick={onAccept}>
-                  Accept
-                </Button>
-                <Button
-                  variant="neutral"
-                  size="ds-sm"
-                  type="button"
-                  onClick={() => setRejecting(true)}
-                >
-                  Reject
-                </Button>
-              </>
-            )}
-            {excluded && !overriding && (
-              <Button
-                variant="neutral"
-                size="ds-sm"
-                type="button"
-                onClick={() => setOverriding(true)}
-              >
-                Override
-              </Button>
-            )}
-          </div>
-          <ApplicantDetailDialog
-            open={detailsOpen}
-            onOpenChange={setDetailsOpen}
-            candidate={c}
-            role={role}
-          />
-        </td>
-      </tr>
-      {(rejecting || overriding) && (
-        <tr>
-          <td colSpan={5} className="px-4 pb-3">
-            {rejecting && (
-              <ReasonPrompt
-                className="mt-1"
-                placeholder="Reason for rejecting (short reason)"
-                confirmLabel="Confirm reject"
-                onConfirm={(r) => onReject(r)}
-                onCancel={() => setRejecting(false)}
-              />
-            )}
-            {overriding && (
-              <OverridePanel
-                c={c}
-                home={role}
-                onConfirm={(r) => {
-                  setOverriding(false);
-                  onOverride(r);
-                }}
-                onCancel={() => setOverriding(false)}
-              />
-            )}
-          </td>
-        </tr>
-      )}
-    </Fragment>
+      </td>
+      <td className="px-3 py-3">
+        <TierChip
+          c={c}
+          role={role}
+          onClick={c.score != null ? () => setDetailsOpen(true) : undefined}
+        />
+        <ApplicantDetailDialog
+          open={detailsOpen}
+          onOpenChange={setDetailsOpen}
+          candidate={c}
+          role={role}
+        />
+      </td>
+      <td className="px-3 py-3">
+        <div className="flex gap-2">
+          <Button variant="brand-outline" size="ds-sm" type="button" onClick={onAccept}>
+            Accept
+          </Button>
+          <Button variant="neutral" size="ds-sm" type="button" onClick={onReject}>
+            Reject
+          </Button>
+        </div>
+      </td>
+    </tr>
   );
 }

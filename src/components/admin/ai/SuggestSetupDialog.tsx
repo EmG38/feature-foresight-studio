@@ -1,16 +1,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { PopupModal } from "@/components/ui/popup-modal";
 import { cn } from "@/lib/utils";
-import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 
 export type SuggestMode = "role" | "zones";
 
@@ -48,73 +39,60 @@ export function SuggestSetupDialog({ open, onOpenChange, zonesReady, onSuggest }
       },
     ];
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <ScoringSpark className="h-4 w-4 text-primary" /> Suggest with AI
-          </DialogTitle>
-          <DialogDescription>What should the AI do?</DialogDescription>
-        </DialogHeader>
-        <div role="radiogroup" className="flex flex-col gap-2">
-          {options.map((o) => {
-            const selected = mode === o.id;
-            return (
-              <button
-                key={o.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                disabled={!!o.disabled}
-                onClick={() => setMode(o.id)}
+    <PopupModal
+      open={open}
+      onClose={() => onOpenChange(false)}
+      tone="ai"
+      title="Suggest with AI"
+      description="What should the AI do?"
+      confirmLabel="Suggest"
+      onConfirm={() => onSuggest(mode)}
+    >
+      <div role="radiogroup" className="flex flex-col gap-2">
+        {options.map((o) => {
+          const selected = mode === o.id;
+          return (
+            <button
+              key={o.id}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              disabled={!!o.disabled}
+              onClick={() => setMode(o.id)}
+              className={cn(
+                "flex gap-3 rounded-card border p-3.5 text-left transition-colors",
+                selected
+                  ? "border-primary bg-primary-subtle"
+                  : "border-border hover:border-primary-soft",
+                o.disabled && "cursor-not-allowed opacity-50",
+              )}
+            >
+              <span
                 className={cn(
-                  "flex gap-3 rounded-card border p-3.5 text-left transition-colors",
-                  selected
-                    ? "border-primary bg-primary-subtle"
-                    : "border-border hover:border-primary-soft",
-                  o.disabled && "cursor-not-allowed opacity-50",
+                  "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-pill border",
+                  selected ? "border-primary bg-primary text-white" : "border-neutral-300",
                 )}
               >
-                <span
-                  className={cn(
-                    "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-pill border",
-                    selected ? "border-primary bg-primary text-white" : "border-neutral-300",
-                  )}
-                >
-                  {selected && <Check className="h-3 w-3" />}
+                {selected && <Check className="h-3 w-3" />}
+              </span>
+              <span>
+                <span className="block text-sm font-medium">{o.title}</span>
+                <span className="mt-0.5 block text-xs text-neutral-muted">
+                  {o.disabled ?? o.help}
                 </span>
-                <span>
-                  <span className="block text-sm font-medium">{o.title}</span>
-                  <span className="mt-0.5 block text-xs text-neutral-muted">
-                    {o.disabled ?? o.help}
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <ul className="mt-1 space-y-1.5 rounded-card bg-muted p-3.5 text-xs text-neutral-muted">
-          {RULES.map((r) => (
-            <li key={r} className="flex gap-2">
-              <Check className="mt-0.5 h-3 w-3 shrink-0 text-success" /> {r}
-            </li>
-          ))}
-          <li className="pt-1 text-neutral-subtle">Scoring version 3</li>
-        </ul>
-        <DialogFooter>
-          <Button
-            variant="neutral-ghost"
-            size="ds-md"
-            type="button"
-            onClick={() => onOpenChange(false)}
-          >
-            Cancel
-          </Button>
-          <Button variant="brand" size="ds-md" type="button" onClick={() => onSuggest(mode)}>
-            <ScoringSpark className="h-4 w-4" /> Suggest
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <ul className="mt-3 space-y-1.5 rounded-card bg-muted p-3.5 text-xs text-neutral-muted">
+        {RULES.map((r) => (
+          <li key={r} className="flex gap-2">
+            <Check className="mt-0.5 h-3 w-3 shrink-0 text-success" /> {r}
+          </li>
+        ))}
+        <li className="pt-1 text-neutral-subtle">Scoring version 3</li>
+      </ul>
+    </PopupModal>
   );
 }

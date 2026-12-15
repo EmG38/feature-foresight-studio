@@ -1,97 +1,169 @@
-import { useEffect, useState } from "react";
-import { AlertCircle, ChevronDown, ChevronRight } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { useLayoutEffect, useRef, useState } from "react";
+import { AlertTriangle, ChevronDown, ChevronRight } from "lucide-react";
+import { PopupModal, ProfileCard } from "@/components/ui/popup-modal";
 import { cn } from "@/lib/utils";
-import { initials, ROLES, SHIFTS, type Candidate, type Role } from "@/lib/crew-match/data";
+import { fireConfetti } from "@/lib/confetti";
+import { ROLES, SHIFTS, type Candidate, type Role } from "@/lib/crew-match/data";
 
 export interface ApproveTarget {
   c: Candidate;
   role: Role;
+  /** Zone name, when this person is going straight into a zone. */
+  zone?: string | undefined;
 }
+
+export type RoleChange = { role: Role; shift: string };
 
 interface Props {
-  /** Who is being approved; empty closes the dialog. One person shows their card, more shows a count. */
+  /** Who is being approved; empty closes the pop-up. One person shows their card, more shows a count. */
   targets: ApproveTarget[];
-  onCancel: () => void;
-  onApprove: (change: { role: Role; shift: string } | null) => void;
+  /**
+   * approve: the Figma "Approve Request" pop-up. accept: the AI confirmation ("Accept 12 applicants?").
+   * place: the AI confirmation for people who already joined and are getting a zone.
+   */
+  variant?: "approve" | "accept" | "place";
+  /** Offer "Change role before approving". Always on for approve. */
+  allowChange?: boolean;
+  /** Cancelled, or the success state has finished. */
+  onClose: () => void;
+  /** Runs at once on confirm; the pop-up then shows the success check and calls onClose. */
+  onApprove: (change: RoleChange | null) => void;
 }
 
-/** "Approve Request" pop-up from Figma (Approve Same Role / Approve Change Role, single and bulk). */
-export function ApproveDialog({ targets, onCancel, onApprove }: Props) {
+const people = (n: number) => `${n} applicant${n === 1 ? "" : "s"}`;
+
+/** Every accept goes through here: one review pop-up, then the same success moment. */
+export function ApproveDialog({
+  targets,
+  variant = "approve",
+  allowChange = variant === "approve",
+  onClose,
+  onApprove,
+}: Props) {
   const open = targets.length > 0;
-  const single = targets.length === 1 ? targets[0] : undefined;
+  // Keep the last content on screen while the pop-up fades out.
+  const last = useRef({ targets, variant, allowChange });
+  if (open) last.current = { targets, variant, allowChange };
+  const shown = last.current;
+  const n = shown.targets.length;
+  const single = n === 1 ? shown.targets[0] : undefined;
+
   const [mode, setMode] = useState<"same" | "change">("same");
   const [role, setRole] = useState<Role | "">("");
   const [shift, setShift] = useState("");
-  useEffect(() => {
+  const [done, setDone] = useState(false);
+  useLayoutEffect(() => {
     if (open) {
       setMode("same");
       setRole("");
       setShift("");
+      setDone(false);
     }
   }, [open]);
-  const fromRoles = [...new Set(targets.map((t) => t.role))];
-  const fromLabel = fromRoles.length === 1 ? fromRoles[0] : "Current roles";
-  const ready = mode === "same" || (role !== "" && shift !== "");
+
+  const roles = [...new Set(shown.targets.map((t) => t.role))];
+  const zones = [...new Set(shown.targets.flatMap((t) => (t.zone ? [t.zone] : [])))];
+  const change = mode === "change" && role && shift ? { role, shift } : null;
+  const ready = mode === "same" || change !== null;
+  const ai = shown.variant !== "approve";
+  const place = shown.variant === "place";
+  const zoneLabel = zones.length === 1 ? zones[0] : zones.length ? `${zones.length} zones` : "";
+  const roleLabel = roles.length === 1 ? roles[0] : `${roles.length} roles`;
+  const where = zoneLabel ? `${roleLabel} in ${zoneLabel}` : roleLabel;
+
+  const title = place
+    ? `Confirm zones for ${people(n)}?`
+    : ai
+      ? `Accept ${people(n)}?`
+      : "Approve Request";
+  const description = place
+    ? `Are you sure you want to place ${people(n)} in ${zoneLabel}? They'll be notified of their zone, and you can still change it later in the Joined list.`
+    : ai
+      ? `Are you sure you want to accept ${people(n)} for ${where}? Accepted applicants will move to the Joined list, and you can still edit their role and zone there later.`
+      : single
+        ? "This action requires your attention. Please review the details before proceeding."
+        : "This action will apply to all selected applicants.";
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent className="max-w-[480px] gap-0 rounded-2xl p-7 [&>button]:hidden">
-        <div className="flex flex-col items-center text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-pill bg-primary-subtle">
-            <AlertCircle className="h-6 w-6 text-primary" />
-          </span>
-          <DialogTitle className="mt-3 text-lg font-semibold">Approve Request</DialogTitle>
-          {!single && (
-            <p className="mt-2 text-sm text-neutral-muted">
-              You are about to approve {targets.length} selected applicants.
-            </p>
-          )}
-        </div>
-
-        {single && (
-          <div className="mt-4 flex items-center gap-3 rounded-xl bg-muted px-4 py-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-primary-subtle text-xs font-semibold text-primary">
-              {initials(single.c.name)}
-            </span>
-            <div className="min-w-0 text-sm">
-              <p className="truncate font-medium">{single.c.name}</p>
-              <p className="text-neutral-muted">Requested Role: {single.role}</p>
+    <PopupModal
+      open={open}
+      onClose={onClose}
+      tone={ai ? "ai" : "neutral"}
+      title={title}
+      lead={
+        single ? (
+          <div className="flex flex-col gap-3">
+            <ProfileCard
+              name={single.c.name}
+              sub={`${place ? "Role" : "Requested Role"}: ${single.role}`}
+            />
+            {single.c.tier === "excluded" && (
+              <div
+                role="alert"
+                className="flex gap-2.5 rounded-xl border border-warning-300 bg-warning-0 px-3.5 py-3"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-500" />
+                <p>
+                  <strong className="font-medium">AI excluded this applicant:</strong>{" "}
+                  {single.c.reason}. Accepting will override the AI rule.
+                </p>
+              </div>
+            )}
+          </div>
+        ) : (
+          !ai && <p className="text-center">You are about to approve {n} selected applicants.</p>
+        )
+      }
+      description={description}
+      confirmLabel={place ? `Confirm ${n}` : ai ? `Accept ${n}` : "Approve"}
+      confirmDisabled={!ready}
+      onConfirm={() => {
+        onApprove(change);
+        setDone(true);
+        fireConfetti();
+      }}
+      success={
+        !done
+          ? null
+          : place
+            ? {
+                title: `${people(n)} placed in zones.`,
+                text: "They've been notified of their zone.",
+              }
+            : {
+                title: `${people(n)} accepted. ${n === 1 ? "Contract" : "Contracts"} sent.`,
+                text: "They're now in the Joined list.",
+              }
+      }
+    >
+      {((ai && !single) || shown.allowChange) && (
+        <div className="flex flex-col gap-4">
+          {ai && !single && <Summary targets={shown.targets} />}
+          {shown.allowChange && (
+            <div className="flex flex-col gap-3" role="radiogroup">
+              {(
+                [
+                  ["same", `${ai ? "Accept" : "Approve"} with current role`],
+                  ["change", `Change role before ${ai ? "accepting" : "approving"}`],
+                ] as const
+              ).map(([v, label]) => (
+                <label key={v} className="flex cursor-pointer items-center gap-2.5">
+                  <input
+                    type="radio"
+                    name="approve-mode"
+                    checked={mode === v}
+                    onChange={() => setMode(v)}
+                    className="h-4 w-4 accent-primary"
+                  />
+                  <span className={mode === v ? "text-foreground" : "text-neutral-muted"}>
+                    {label}
+                  </span>
+                </label>
+              ))}
             </div>
-          </div>
-        )}
-
-        <div className="mt-5 border-t border-border pt-4">
-          <DialogDescription className="text-sm text-neutral-muted">
-            {single
-              ? "This action requires your attention. Please review the details before proceeding."
-              : "This action will apply to all selected applicants."}
-          </DialogDescription>
-          <div className="mt-3 flex flex-col gap-2.5 text-sm" role="radiogroup">
-            {(
-              [
-                ["same", "Approve with current role"],
-                ["change", "Change role before approving"],
-              ] as const
-            ).map(([v, label]) => (
-              <label key={v} className="flex cursor-pointer items-center gap-2.5">
-                <input
-                  type="radio"
-                  name="approve-mode"
-                  checked={mode === v}
-                  onChange={() => setMode(v)}
-                  className="h-4 w-4 accent-primary"
-                />
-                <span className={mode === v ? "text-foreground" : "text-neutral-muted"}>
-                  {label}
-                </span>
-              </label>
-            ))}
-          </div>
-
+          )}
           {mode === "change" && (
-            <div className="mt-4 flex flex-col gap-3">
+            <>
               <Select
                 label="Select Role"
                 value={role}
@@ -99,11 +171,12 @@ export function ApproveDialog({ targets, onCancel, onApprove }: Props) {
                 onChange={(v) => setRole(v as Role)}
               />
               <Select label="Select shift" value={shift} options={SHIFTS} onChange={setShift} />
-              {role && shift && (
-                <div className="rounded-xl bg-primary-subtle/70 px-4 py-3 text-sm">
-                  <p className="flex flex-wrap items-center gap-1.5 font-medium">
-                    {fromLabel} <ChevronRight className="h-3.5 w-3.5 text-neutral-muted" /> {role}
-                    <span>--{shift} Shift--</span>
+              {change && (
+                <div className="rounded-xl bg-primary-subtle/70 p-3">
+                  <p className="flex flex-wrap items-center gap-2 font-medium">
+                    {roles.length === 1 ? roles[0] : "Current roles"}
+                    <ChevronRight className="h-4 w-4 text-neutral-muted" /> {change.role}
+                    <span>--{change.shift} Shift--</span>
                   </p>
                   <p className="mt-1 text-neutral-muted">
                     {single ? "Applicant" : "Applicants"} will be notified of the role &amp; shift
@@ -111,25 +184,44 @@ export function ApproveDialog({ targets, onCancel, onApprove }: Props) {
                   </p>
                 </div>
               )}
-            </div>
+            </>
           )}
         </div>
+      )}
+    </PopupModal>
+  );
+}
 
-        <div className="mt-6 grid grid-cols-2 gap-3">
-          <Button variant="neutral" type="button" onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button
-            variant="brand"
-            type="button"
-            disabled={!ready}
-            onClick={() => onApprove(mode === "change" && role && shift ? { role, shift } : null)}
-          >
-            Approve
-          </Button>
+/** How many people per role, grouped under their zone when they're going into one. */
+function Summary({ targets }: { targets: ApproveTarget[] }) {
+  const byZone = new Map<string, Map<string, number>>();
+  for (const t of targets) {
+    const m = byZone.get(t.zone ?? "") ?? new Map<string, number>();
+    m.set(t.role, (m.get(t.role) ?? 0) + 1);
+    byZone.set(t.zone ?? "", m);
+  }
+  return (
+    <div className="max-h-44 divide-y divide-border overflow-y-auto rounded-xl border border-border">
+      {[...byZone].map(([zone, roles]) => (
+        <div key={zone} className="px-3.5 py-2.5">
+          {zone && (
+            <p className="flex justify-between font-medium">
+              {zone}
+              <span className="tabular-nums">{[...roles.values()].reduce((a, b) => a + b, 0)}</span>
+            </p>
+          )}
+          {[...roles].map(([r, count]) => (
+            <p
+              key={r}
+              className={cn("flex justify-between leading-6", zone && "text-neutral-muted")}
+            >
+              {r}
+              <span className="tabular-nums">{count}</span>
+            </p>
+          ))}
         </div>
-      </DialogContent>
-    </Dialog>
+      ))}
+    </div>
   );
 }
 
@@ -151,7 +243,7 @@ function Select({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className={cn(
-          "h-11 w-full appearance-none rounded-lg border border-border bg-background px-3.5 pr-9 text-sm outline-none focus:border-primary",
+          "h-10 w-full appearance-none rounded-lg border border-border bg-background px-4 pr-9 text-sm outline-none focus:border-primary",
           !value && "text-neutral-subtle",
         )}
       >
@@ -164,7 +256,7 @@ function Select({
           </option>
         ))}
       </select>
-      <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-subtle" />
+      <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-subtle" />
     </label>
   );
 }

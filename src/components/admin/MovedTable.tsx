@@ -212,7 +212,7 @@ export function MovedTable({ entries, kind, empty, onRemove, onOverride }: Props
               </th>
               {[
                 "ID",
-                "Staff/Applicant",
+                "Applicant",
                 "Nationality",
                 "Zone",
                 "Role",

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { toast } from "sonner";
+import { dsToast } from "@/components/ui/ds-toast";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { Stepper } from "@/components/create-event/Stepper";
 import { BasicInfoStep } from "@/components/create-event/BasicInfoStep";
@@ -60,7 +60,7 @@ function CreateEventPage() {
   const goTo = (n: number) => { setStep(n); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   const publish = () => {
-    toast.success(`${info.eventName || "Event"} submitted for approval`, { description: "It will publish once the Super Admin confirms payment." });
+    dsToast("success", `${info.eventName || "Event"} submitted for approval`, { description: "It will publish once the Super Admin confirms payment." });
     navigate({ to: "/", search: { zone: undefined } });
   };
 

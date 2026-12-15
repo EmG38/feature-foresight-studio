@@ -53,7 +53,7 @@ export function ManualJoinedTable({ joined, placed }: Props) {
               />
             </th>
             <th className="px-3 py-3 font-medium">ID</th>
-            <th className="px-3 py-3 font-medium">Staff / Applicant</th>
+            <th className="px-3 py-3 font-medium">Applicant</th>
             <th className="px-3 py-3 font-medium">Nationality</th>
             <th className="px-3 py-3 font-medium">Role</th>
             <th className="px-3 py-3 font-medium">Shift</th>

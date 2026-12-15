@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { toast } from "sonner";
+import { dsToast } from "@/components/ui/ds-toast";
+import { SUCCESS_MS } from "@/components/ui/popup-modal";
 import {
   MOCK_GROUPS,
   ONE_ZONE_GROUPS,
@@ -59,11 +60,17 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
   };
   /** Every mutating action gets the same acknowledgment: a toast naming what happened, with a real Undo. */
   const notify = (message: string, prev: Snapshot, description?: string) =>
-    toast.success(message, {
+    dsToast("success", message, {
       description,
       duration: 6000,
       action: { label: "Undo", onClick: () => restore(prev) },
     });
+  /** After a pop-up that shows its own success check: the toast follows once that pop-up closes. */
+  const notifyAfterPopup = (...args: Parameters<typeof notify>) =>
+    window.setTimeout(() => notify(...args), SUCCESS_MS);
+  const NO_REASON = "No reason given";
+  const rejectedMessage = (n: number) =>
+    n === 1 ? "Applicant rejected successfully." : `${n} applicants rejected successfully.`;
 
   /** Suggest by role: Pending -> Joined, no zone yet. */
   const acceptByRole = (ids: string[]) => {
@@ -139,10 +146,10 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
 
   const reject = (id: string, reason: string) => {
     const prev = snapshot();
-    const r = rejectPendingCandidate(pending, id, reason, new Date());
+    const r = rejectPendingCandidate(pending, id, reason || NO_REASON, new Date());
     setPending(r.pending);
     setRejected((x) => [...r.moved, ...x]);
-    if (r.moved[0]) notify(`Rejected ${r.moved[0].candidate.name}`, prev);
+    if (r.moved[0]) notify(rejectedMessage(1), prev);
   };
 
   const remove = (id: string, reason: string) => {
@@ -181,7 +188,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         [...new Set(r.placed.map((m) => `${m.role} · ${m.zone}`))].join(", "),
       );
     else
-      toast("Nothing to place yet", {
+      dsToast("info", "Nothing to place yet", {
         description:
           "No open zone capacity for the people waiting, or everyone waiting is already covered.",
       });
@@ -214,7 +221,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setGroups(nextGroups);
     setJoined(stay);
     setPlaced((p) => [...moved, ...p]);
-    notify(
+    notifyAfterPopup(
       moved.length === 1
         ? `Placed ${moved[0]!.candidate.name} in ${moved[0]!.zone}`
         : `Placed ${moved.length} people into zones`,
@@ -245,9 +252,15 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     const want = new Set(ids);
     const newJoined: JoinedEntry[] = [];
     let next = pending.map((pg) => {
-      const taken = pg.candidates.filter((c) => want.has(c.id) && c.tier !== "excluded");
+      const taken = pg.candidates.filter((c) => want.has(c.id));
       for (const c of taken)
-        newJoined.push({ candidate: c, role: opts.role ?? pg.role, date: now, shift: opts.shift });
+        newJoined.push({
+          // Accepting someone the AI excluded is the override: keep a note of it on the person.
+          candidate: c.tier === "excluded" ? { ...c, tier: "review", overriddenFrom: pg.role } : c,
+          role: opts.role ?? pg.role,
+          date: now,
+          shift: opts.shift,
+        });
       return taken.length
         ? { ...pg, candidates: pg.candidates.filter((c) => !taken.includes(c)) }
         : pg;
@@ -281,7 +294,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setGroups(nextGroups);
     setJoined((x) => [...stay, ...x]);
     setPlaced((x) => [...zoned, ...x]);
-    notify(
+    notifyAfterPopup(
       newJoined.length === 1
         ? "Request approved. Contract sent to applicant."
         : "Request approved. Contracts sent to selected applicants.",
@@ -295,19 +308,14 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     let p = pending;
     const moved: MovedEntry[] = [];
     for (const id of ids) {
-      const r = rejectPendingCandidate(p, id, reason, new Date());
+      const r = rejectPendingCandidate(p, id, reason || NO_REASON, new Date());
       p = r.pending;
       moved.push(...r.moved);
     }
     if (moved.length === 0) return;
     setPending(p);
     setRejected((x) => [...moved, ...x]);
-    notify(
-      moved.length === 1
-        ? `Rejected ${moved[0]!.candidate.name}`
-        : `Rejected ${moved.length} applicants`,
-      prev,
-    );
+    notify(rejectedMessage(moved.length), prev);
   };
 
   const removeJoined = (ids: string[], reason: string) => {
@@ -319,12 +327,18 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     for (const m of placed)
       if (want.has(m.candidate.id)) {
         gs = bump(gs, m.zone, m.role, -1);
-        out.push({ ...m, reason, date: now, source: CURRENT_ROLE });
+        out.push({ ...m, reason: reason || NO_REASON, date: now, source: CURRENT_ROLE });
       }
     const freed = new Map<string, number>();
     for (const j of joined)
       if (want.has(j.candidate.id)) {
-        out.push({ candidate: j.candidate, role: j.role, date: now, reason, source: CURRENT_ROLE });
+        out.push({
+          candidate: j.candidate,
+          role: j.role,
+          date: now,
+          reason: reason || NO_REASON,
+          source: CURRENT_ROLE,
+        });
         freed.set(j.role, (freed.get(j.role) ?? 0) + 1);
       }
     if (out.length === 0) return;
@@ -337,10 +351,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
       ),
     );
     setRemoved((x) => [...out, ...x]);
-    notify(
-      out.length === 1 ? `Removed ${out[0]!.candidate.name}` : `Removed ${out.length} people`,
-      prev,
-    );
+    notify(rejectedMessage(out.length), prev, "Moved to the Removed list");
   };
 
   const assignZone = (ids: string[], groupId: string) => {
@@ -382,7 +393,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     });
     const fromJoined = moved.filter((m) => !placed.includes(m));
     if (moved.length === 0) {
-      toast(`${g.zone} has no place for ${skipped === 1 ? "this role" : "these roles"}`);
+      dsToast("info", `${g.zone} has no place for ${skipped === 1 ? "this role" : "these roles"}`);
       return;
     }
     setGroups(gs);

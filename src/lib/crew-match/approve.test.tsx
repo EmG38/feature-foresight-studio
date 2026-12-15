@@ -87,3 +87,16 @@ describe("Proposal 2 one-zone event", () => {
     expect(result.current.joined).toEqual([]);
   });
 });
+
+describe("Rejecting", () => {
+  it("works without a reason, for one or many", () => {
+    const { result } = setup();
+    act(() => result.current.reject("c1", ""));
+    const ids = result.current.pending[0]!.candidates.slice(0, 2).map((c) => c.id);
+    act(() => result.current.rejectMany(ids, ""));
+    for (const id of ["c1", ...ids])
+      expect(result.current.rejected.find((m) => m.candidate.id === id)?.reason).toBe(
+        "No reason given",
+      );
+  });
+});

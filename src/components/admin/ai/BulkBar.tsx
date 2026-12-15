@@ -2,18 +2,18 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, MapPin, MapPinOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { PopupModal } from "@/components/ui/popup-modal";
 import { cn } from "@/lib/utils";
 import type { ZoneGroup } from "@/lib/crew-match/data";
+import { RejectDialog } from "./RejectDialog";
 
 interface Props {
   count: number;
   onClear: () => void;
   /** Pending only: opens the Approve pop-up. */
   onAccept?: () => void;
-  /** Reject on Pending, Remove on Joined: asks for one reason for everyone selected. */
+  /** Opens the Confirm Rejection pop-up: one optional reason for everyone selected. */
   onReject?: (reason: string) => void;
-  rejectLabel?: string;
   /** Joined only: pick a zone for everyone selected. `suggested` adds an "AI suggested zone" choice. */
   assign?: { groups: ZoneGroup[]; onAssign: (groupId: string) => void; suggested?: () => void };
   /** Joined only: take everyone selected out of their zone. */
@@ -21,15 +21,7 @@ interface Props {
 }
 
 /** Floating bar shown while rows are selected (Pending and Joined, manual and AI). */
-export function BulkBar({
-  count,
-  onClear,
-  onAccept,
-  onReject,
-  rejectLabel = "Reject",
-  assign,
-  onUnassign,
-}: Props) {
+export function BulkBar({ count, onClear, onAccept, onReject, assign, onUnassign }: Props) {
   const [rejecting, setRejecting] = useState(false);
   const [assigning, setAssigning] = useState(false);
   if (count === 0) return null;
@@ -64,7 +56,7 @@ export function BulkBar({
         )}
         {onReject && (
           <Button variant="neutral" size="ds-sm" type="button" onClick={() => setRejecting(true)}>
-            <X className="h-3.5 w-3.5" /> {rejectLabel}
+            <X className="h-3.5 w-3.5" /> Reject
           </Button>
         )}
         {onAccept && (
@@ -74,15 +66,11 @@ export function BulkBar({
         )}
       </div>
       {onReject && (
-        <ReasonDialog
+        <RejectDialog
           open={rejecting}
-          title={`${rejectLabel} ${count} applicant${count === 1 ? "" : "s"}`}
-          confirmLabel={rejectLabel}
-          onCancel={() => setRejecting(false)}
-          onConfirm={(r) => {
-            setRejecting(false);
-            onReject(r);
-          }}
+          count={count}
+          onClose={() => setRejecting(false)}
+          onReject={onReject}
         />
       )}
       {assign && (
@@ -101,61 +89,6 @@ export function BulkBar({
       )}
     </>,
     document.body,
-  );
-}
-
-function ReasonDialog({
-  open,
-  title,
-  confirmLabel,
-  onCancel,
-  onConfirm,
-}: {
-  open: boolean;
-  title: string;
-  confirmLabel: string;
-  onCancel: () => void;
-  onConfirm: (reason: string) => void;
-}) {
-  const [reason, setReason] = useState("");
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        if (!o) onCancel();
-        setReason("");
-      }}
-    >
-      <DialogContent className="max-w-[480px] rounded-2xl p-7">
-        <DialogTitle className="text-lg font-semibold">{title}</DialogTitle>
-        <DialogDescription className="text-sm text-neutral-muted">
-          This reason is saved with each applicant.
-        </DialogDescription>
-        <textarea
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          placeholder="Short reason"
-          rows={3}
-          className="w-full rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm outline-none focus:border-primary"
-        />
-        <div className="grid grid-cols-2 gap-3">
-          <Button variant="neutral" type="button" onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button
-            variant="danger"
-            type="button"
-            disabled={!reason.trim()}
-            onClick={() => {
-              onConfirm(reason.trim());
-              setReason("");
-            }}
-          >
-            {confirmLabel}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -186,46 +119,38 @@ function AssignDialog({
     })),
   ];
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onCancel()}>
-      <DialogContent className="max-w-[480px] rounded-2xl p-7">
-        <DialogTitle className="text-lg font-semibold">
-          Assign {count} {count === 1 ? "person" : "people"} to a zone
-        </DialogTitle>
-        <DialogDescription className="text-sm text-neutral-muted">
-          People whose role the zone doesn't need are skipped.
-        </DialogDescription>
-        <div className="flex max-h-72 flex-col gap-2 overflow-y-auto">
-          {options.map((o) => (
-            <label
-              key={o.id}
-              className={cn(
-                "flex cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-2.5 text-sm",
-                pick === o.id ? "border-primary bg-primary-subtle/60" : "border-border",
-              )}
-            >
-              <input
-                type="radio"
-                name="assign-zone"
-                checked={pick === o.id}
-                onChange={() => setPick(o.id)}
-                className="mt-0.5 h-4 w-4 accent-primary"
-              />
-              <span>
-                <span className="block font-medium">{o.label}</span>
-                <span className="text-xs text-neutral-muted">{o.sub}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Button variant="neutral" type="button" onClick={onCancel}>
-            Cancel
-          </Button>
-          <Button variant="brand" type="button" disabled={!pick} onClick={() => onConfirm(pick)}>
-            Assign
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+    <PopupModal
+      open={open}
+      onClose={onCancel}
+      title={`Assign ${count} ${count === 1 ? "applicant" : "applicants"} to a zone`}
+      description="Applicants whose role the zone doesn't need are skipped."
+      confirmLabel="Assign"
+      confirmDisabled={!pick}
+      onConfirm={() => onConfirm(pick)}
+    >
+      <div className="flex max-h-72 flex-col gap-2 overflow-y-auto">
+        {options.map((o) => (
+          <label
+            key={o.id}
+            className={cn(
+              "flex cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-2.5 text-sm",
+              pick === o.id ? "border-primary bg-primary-subtle/60" : "border-border",
+            )}
+          >
+            <input
+              type="radio"
+              name="assign-zone"
+              checked={pick === o.id}
+              onChange={() => setPick(o.id)}
+              className="mt-0.5 h-4 w-4 accent-primary"
+            />
+            <span>
+              <span className="block font-medium">{o.label}</span>
+              <span className="text-xs text-neutral-muted">{o.sub}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </PopupModal>
   );
 }

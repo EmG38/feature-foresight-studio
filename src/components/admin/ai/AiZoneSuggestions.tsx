@@ -6,6 +6,7 @@ import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { TierChip } from "@/components/admin/TierChip";
 import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
+import { ApproveDialog } from "./ApproveDialog";
 import { BulkBar } from "./BulkBar";
 import {
   initials,
@@ -14,6 +15,7 @@ import {
   zoneQuota,
   type Candidate,
   type JoinedEntry,
+  type Role,
   type ZoneGroup,
 } from "@/lib/crew-match/data";
 
@@ -25,7 +27,7 @@ interface Props {
 
 interface Suggestion {
   c: Candidate;
-  role: string;
+  role: Role;
   groupId: string;
 }
 
@@ -34,6 +36,30 @@ interface Suggestion {
  * suggests for it. Nothing moves until the admin confirms. Empty states point to Zones.
  */
 export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
+  const [placing, setPlacing] = useState<Suggestion[]>([]);
+  return (
+    <>
+      <Suggestions groups={groups} joined={joined} onConfirm={setPlacing} />
+      {/* Kept out here so the success state survives the last suggestion leaving the list. */}
+      <ApproveDialog
+        variant="place"
+        targets={placing.map((s) => ({
+          c: s.c,
+          role: s.role,
+          zone: groups.find((g) => g.id === s.groupId)?.zone,
+        }))}
+        onClose={() => setPlacing([])}
+        onApprove={() => onPlace(placing.map((s) => ({ id: s.c.id, groupId: s.groupId })))}
+      />
+    </>
+  );
+}
+
+function Suggestions({
+  groups,
+  joined,
+  onConfirm,
+}: Omit<Props, "onPlace"> & { onConfirm: (items: Suggestion[]) => void }) {
   const navigate = useNavigate();
   const { assignZone, removeJoined } = useCrewMatch();
   const hasZones = groups.some((g) => g.roles.some((r) => r.quota > 0));
@@ -43,7 +69,10 @@ export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
     for (const p of preview.placed) {
       const g = groups.find((x) => x.zone === p.zone);
       if (!g) continue;
-      m.set(g.id, [...(m.get(g.id) ?? []), { c: p.candidate, role: p.role, groupId: g.id }]);
+      m.set(g.id, [
+        ...(m.get(g.id) ?? []),
+        { c: p.candidate, role: p.role as Role, groupId: g.id },
+      ]);
     }
     return m;
   }, [preview, groups]);
@@ -53,14 +82,6 @@ export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
   const [open, setOpen] = useState<Set<string>>(() => new Set(zones[0] ? [zones[0].id] : []));
   const picked = all.filter((s) => selected.has(s.c.id));
 
-  const place = (items: Suggestion[]) => {
-    onPlace(items.map((s) => ({ id: s.c.id, groupId: s.groupId })));
-    setSelected((cur) => {
-      const n = new Set(cur);
-      for (const s of items) n.delete(s.c.id);
-      return n;
-    });
-  };
   const toggle = (id: string) =>
     setSelected((s) => {
       const n = new Set(s);
@@ -115,7 +136,7 @@ export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
         onClear={() => setSelected(new Set())}
         assign={{
           groups,
-          suggested: () => place(picked),
+          suggested: () => onConfirm(picked),
           onAssign: (gid) => {
             assignZone(
               picked.map((s) => s.c.id),
@@ -139,7 +160,12 @@ export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
           Nothing changes until you confirm.
         </p>
         {picked.length > 0 && (
-          <Button variant="brand-outline" size="ds-sm" type="button" onClick={() => place(picked)}>
+          <Button
+            variant="brand-outline"
+            size="ds-sm"
+            type="button"
+            onClick={() => onConfirm(picked)}
+          >
             Confirm selected ({picked.length})
           </Button>
         )}
@@ -147,7 +173,7 @@ export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
           variant="brand"
           size="ds-sm"
           type="button"
-          onClick={() => place(all)}
+          onClick={() => onConfirm(all)}
           className="ai-accept-btn"
         >
           <ScoringSpark className="h-3.5 w-3.5" /> Confirm all and notify ({all.length})
@@ -186,9 +212,7 @@ export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
                 />
                 <MapPin className="h-4 w-4" />
                 <span className="text-base font-semibold">{g.zone}</span>
-                <span className="text-sm text-white/75">
-                  {g.area} · {g.shift}
-                </span>
+                <span className="text-sm text-white/75">{g.area}</span>
               </button>
               <span className="text-xs text-white/75">
                 {roles.length} {roles.length === 1 ? "role" : "roles"} · {items.length} suggested
@@ -200,7 +224,7 @@ export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
                 variant="brand-outline"
                 size="ds-sm"
                 type="button"
-                onClick={() => place(items)}
+                onClick={() => onConfirm(items)}
                 className="border-white bg-white text-primary-hover hover:bg-white/90"
               >
                 Confirm zone ({items.length})
@@ -260,9 +284,9 @@ export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
                               />
                             </th>
                             <th className="px-3 py-3 font-medium">ID</th>
-                            <th className="px-3 py-3 font-medium">Staff / Applicant</th>
+                            <th className="px-3 py-3 font-medium">Applicant</th>
                             <th className="px-3 py-3 font-medium">Score</th>
-                            <th className="px-3 py-3 text-right font-medium">Actions</th>
+                            <th className="w-48 px-3 py-3 font-medium">Actions</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-border">
@@ -295,12 +319,12 @@ export function AiZoneSuggestions({ groups, joined, onPlace }: Props) {
                               <td className="px-3 py-3">
                                 <TierChip c={s.c} />
                               </td>
-                              <td className="px-3 py-3 text-right">
+                              <td className="px-3 py-3">
                                 <Button
                                   variant="brand-outline"
                                   size="ds-sm"
                                   type="button"
-                                  onClick={() => place([s])}
+                                  onClick={() => onConfirm([s])}
                                 >
                                   Confirm
                                 </Button>
