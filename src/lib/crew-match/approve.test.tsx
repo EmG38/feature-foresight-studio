@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { CrewMatchProvider } from "./store";
 import { useCrewMatch } from "./context";
 import { MOCK_GROUPS, MOCK_PENDING, ONE_ZONE_GROUPS, pendingByZone } from "./data";
-import { draftPlan, nextBackup } from "./plan";
 
 afterEach(cleanup);
 const setup = () => renderHook(() => useCrewMatch(), { wrapper: CrewMatchProvider });
@@ -161,27 +160,5 @@ describe("Who accepted them", () => {
     expect(via("c1")).toBe("ai");
     act(() => result.current.unassignZone(["c1"]));
     expect(via("c1")).toBe("ai");
-  });
-});
-
-describe("Staffing plan in the app", () => {
-  it("publishes once, and offers a declined place to the next backup", () => {
-    const { result } = setup();
-    act(() => result.current.setPlan(draftPlan(result.current)));
-    act(() => result.current.publishPlan());
-    expect(result.current.plan).toBeNull();
-    const no = result.current.placed.find(
-      (e) => e.contract === "declined" && nextBackup(result.current.pending, e.role),
-    )!;
-    const next = nextBackup(result.current.pending, no.role)!;
-    const n = result.current.placed.length;
-    act(() => result.current.offerToBackup([no.candidate.id]));
-    expect(result.current.placed).toHaveLength(n);
-    expect(result.current.placed.find((e) => e.candidate.id === next.id)).toMatchObject({
-      zone: no.zone,
-      role: no.role,
-      contract: "sent",
-    });
-    expect(result.current.removed[0]).toMatchObject({ reason: "Declined the contract" });
   });
 });

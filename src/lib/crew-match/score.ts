@@ -137,18 +137,3 @@ export function whyZone(c: Candidate, zone: ZoneGroup): string {
     ? `${zone.area} has an open place for this role · chose ${shift}`
     : `Worked ${zone.area} at ${times(n)} · chose ${shift}`;
 }
-
-export type ContractStatus = "sent" | "accepted" | "declined" | "noReply";
-
-/** Mock answer to a contract, stable per person. */
-export function mockContract(id: string, manyDeclines: boolean): ContractStatus {
-  const n = hash(`contract:${id}`) % 100;
-  const [declined, accepted, noReply] = manyDeclines ? [35, 75, 88] : [8, 72, 86];
-  return n < declined!
-    ? "declined"
-    : n < accepted!
-      ? "accepted"
-      : n < noReply!
-        ? "noReply"
-        : "sent";
-}

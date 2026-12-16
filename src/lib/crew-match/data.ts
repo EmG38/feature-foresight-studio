@@ -1,5 +1,3 @@
-import type { ContractStatus } from "./score";
-
 /** Fixed staffing roles used across the whole product. */
 export const ROLES = [
   "Traffic",
@@ -41,9 +39,8 @@ export interface Accepted {
 /** Goes along with a person between Joined and the zones. */
 export interface Carried {
   accepted?: Accepted | undefined;
-  contract?: ContractStatus | undefined;
 }
-export const carried = (e: Carried): Carried => ({ accepted: e.accepted, contract: e.contract });
+export const carried = (e: Carried): Carried => ({ accepted: e.accepted });
 
 /** Who rejected or removed someone. Always a person. */
 export type RejectionSource = "admin" | "superAdmin";

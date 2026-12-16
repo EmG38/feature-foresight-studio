@@ -11,8 +11,8 @@ export interface BoardCell {
   quota: number;
   /** In place already. */
   filled: number;
-  /** Suggested on top of them. Leave out when the count already includes everyone. */
-  suggested?: number;
+  /** Suggested on top of them. */
+  suggested: number;
   /** Open places no one is suggested for, because joined people without a zone cover them. */
   kept?: number;
   /** People in this cell worth a second look: the amber count in the corner. */

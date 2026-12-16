@@ -1,6 +1,5 @@
 import { createContext, useContext } from "react";
 import type { ScenarioId } from "./scenarios";
-import type { Plan } from "./plan";
 import type { JoinedEntry, MovedEntry, PendingRoleGroup, Role, ZoneGroup } from "./data";
 
 export interface CrewMatchState {
@@ -53,12 +52,6 @@ export interface CrewMatchState {
   editRole: (ids: string[], change: { role: Role; shift: string }) => void;
   /** Joined: leave these people without a zone on purpose. They stop counting as over capacity. */
   keepWithoutZone: (ids: string[]) => void;
-  /** Proposal 3: the draft staffing plan, or null. It survives leaving the page (Create zone). */
-  plan: Plan | null;
-  setPlan: (plan: Plan | null) => void;
-  publishPlan: () => void;
-  /** Proposal 3: give these declined people's places to the next backups. */
-  offerToBackup: (ids: string[]) => void;
   /** Prototype only: which situation is loaded. Picking one (even the same one) resets the data. */
   scenario: ScenarioId;
   setScenario: (id: ScenarioId) => void;

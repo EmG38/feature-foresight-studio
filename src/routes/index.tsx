@@ -2,7 +2,6 @@ import { Button } from "@/components/ui/button";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
-import { toast } from "sonner";
 import { X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ChevronRight, Pencil } from "lucide-react";
@@ -12,8 +11,7 @@ import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
 import { isZoneFull, overCapacity } from "@/lib/crew-match/data";
-import { draftPlan } from "@/lib/crew-match/plan";
-import { NO_RESULTS_QUERY, scenarioData, type ScenarioOption } from "@/lib/crew-match/scenarios";
+import { NO_RESULTS_QUERY, type ScenarioOption } from "@/lib/crew-match/scenarios";
 import { ZONES } from "@/lib/crew-match/zones";
 import { AiTriggerButton } from "@/components/admin/ai/AiTriggerButton";
 import { AiModeFrame } from "@/components/admin/ai/AiModeFrame";
@@ -24,8 +22,6 @@ import { ManualJoinedTable } from "@/components/admin/ai/ManualJoinedTable";
 import { SuggestSetupDialog, type SuggestMode } from "@/components/admin/ai/SuggestSetupDialog";
 import { OneZoneBanner } from "@/components/admin/ai/OneZoneBanner";
 import { OverCapacityBanner } from "@/components/admin/ai/OverCapacityBanner";
-import { PlanMode } from "@/components/admin/plan/PlanMode";
-import { PublishDialog } from "@/components/admin/plan/PublishDialog";
 import { ViewSwitch } from "@/components/admin/ai/ViewSwitch";
 import { useAiView } from "@/components/admin/ai/useAiView";
 import { PrototypeBar } from "@/components/admin/ai/PrototypeBar";
@@ -50,8 +46,8 @@ export const Route = createFileRoute("/")({
   validateSearch: zodValidator(
     z.object({
       zone: z.string().optional().catch(undefined),
-      /** Which design proposal to show: 1 (default), 2 or 3. */
-      p: z.coerce.number().int().min(1).max(3).optional().catch(undefined),
+      /** Which design proposal to show: 1 (default) or 2. Anything else falls back to 1. */
+      p: z.coerce.number().int().min(1).max(2).optional().catch(undefined),
     }),
   ),
   component: CrewMatchPage,
@@ -76,7 +72,7 @@ type AiState = null | { tab: "Pending"; mode: SuggestMode } | { tab: "Joined" };
 
 function CrewMatchPage() {
   const { zone, p } = Route.useSearch();
-  const proposal: 1 | 2 | 3 = p === 2 || p === 3 ? p : 1;
+  const proposal: 1 | 2 = p === 2 ? 2 : 1;
   const navigate = useNavigate({ from: "/" });
   const [tab, setTabRaw] = useState<Tab>(zone ? "Joined" : "Pending");
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -95,20 +91,13 @@ function CrewMatchPage() {
     rejected,
     removed,
     placeInZones,
-    plan,
-    setPlan,
     scenario,
     setScenario,
   } = useCrewMatch();
   const [view, setView] = useAiView();
   const viewSwitch = <ViewSwitch view={view} onChange={setView} />;
-  const [publishing, setPublishing] = useState(false);
-  const switchProposal = (next: 1 | 2 | 3) => {
+  const switchProposal = (next: 1 | 2) => {
     setAi(null);
-    if (plan) {
-      toast.dismiss();
-      setPlan(null);
-    }
     navigate({ search: (s) => ({ ...s, p: next === 1 ? undefined : next }) });
   };
   const oneZone = proposal === 2 && groups.length === 1;
@@ -124,12 +113,6 @@ function CrewMatchPage() {
     setScenario(s.id);
     setEventRun((n) => n + 1);
     setOnlyOver(false);
-    if (s.tab) setTabRaw(s.tab);
-    if (proposal === 3 && tab === "Pending") {
-      setAi(null);
-      if (s.opens === "ai") setPlan(draftPlan(scenarioData(s.id)));
-      return;
-    }
     if (s.opens === "table") setAi(null);
     else if (s.opens === "ai" && tab === "Pending") setAi({ tab, mode: "zones" });
     else if (s.opens === "ai" && tab === "Joined") setAi({ tab });
@@ -165,7 +148,6 @@ function CrewMatchPage() {
   const filterGroup = zone ? groups.find((g) => g.id === zone) : undefined;
   const filterZone = zone ? ZONES.find((item) => item.id === zone) : undefined;
   const placedRows = zone ? placed.filter((e) => e.zone === filterGroup?.zone) : placed;
-  const planning = proposal === 3 && plan !== null;
   const aiOn = ai !== null && ai.tab === tab;
 
   return (
@@ -250,15 +232,7 @@ function CrewMatchPage() {
             ))}
           </div>
           <div className="ml-auto">
-            {tab === "Pending" && proposal === 3 && !plan && (
-              <AiTriggerButton
-                onClick={() => setPlan(draftPlan({ groups, pending, joined }))}
-                disabled={pendingCount === 0 && unzoned === 0}
-              >
-                Build staffing plan with AI
-              </AiTriggerButton>
-            )}
-            {tab === "Pending" && proposal !== 3 && !aiOn && (
+            {tab === "Pending" && !aiOn && (
               <AiTriggerButton
                 onClick={() =>
                   proposal === 2 ? setAi({ tab: "Pending", mode: "zones" }) : setSetupOpen(true)
@@ -268,7 +242,7 @@ function CrewMatchPage() {
                 Suggest with AI
               </AiTriggerButton>
             )}
-            {tab === "Joined" && !aiOn && (proposal !== 3 || unzoned > 0) && (
+            {tab === "Joined" && !aiOn && (
               <AiTriggerButton
                 onClick={() => setAi({ tab: "Joined" })}
                 disabled={counts.Joined === 0}
@@ -279,10 +253,7 @@ function CrewMatchPage() {
           </div>
         </div>
         <div className="mt-6">
-          {tab === "Pending" && planning && (
-            <PlanMode key={eventRun} plan={plan} onPublish={() => setPublishing(true)} />
-          )}
-          {tab === "Pending" && !aiOn && !planning && (
+          {tab === "Pending" && !aiOn && (
             <ManualPendingTable key={eventRun} pending={pending} initialQuery={initialQuery} />
           )}
           {tab === "Pending" && ai?.tab === "Pending" && (
@@ -363,7 +334,6 @@ function CrewMatchPage() {
                 joined={joined}
                 placed={placedRows}
                 only={showOver ? over.ids : undefined}
-                contracts={proposal === 3 && [...joined, ...placed].some((e) => e.contract)}
               />
             </>
           )}
@@ -415,13 +385,6 @@ function CrewMatchPage() {
         onSuggest={(mode) => {
           setSetupOpen(false);
           setAi({ tab: "Pending", mode });
-        }}
-      />
-      <PublishDialog
-        open={publishing}
-        onClose={(published) => {
-          setPublishing(false);
-          if (published) setTab("Joined");
         }}
       />
       <ScoringRulesDialog open={rulesOpen} onOpenChange={setRulesOpen} />

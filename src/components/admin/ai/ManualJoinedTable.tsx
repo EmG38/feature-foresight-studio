@@ -4,30 +4,23 @@ import { Search, Users } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { acceptedLabel } from "@/lib/crew-match/data";
 import { useCrewMatch } from "@/lib/crew-match/context";
-import { Button } from "@/components/ui/button";
-import { ContractCell, ContractFilter } from "@/components/admin/plan/ContractStatus";
-import { nextBackup } from "@/lib/crew-match/plan";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { cn } from "@/lib/utils";
 import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
 import { initials, type JoinedEntry, type MovedEntry, type Role } from "@/lib/crew-match/data";
-import { applicantMeta, type ContractStatus } from "@/lib/crew-match/score";
+import { applicantMeta } from "@/lib/crew-match/score";
 
 interface Props {
   joined: JoinedEntry[];
   placed: MovedEntry[];
   /** Show only these people (the over-capacity banner's "Show them"). */
   only?: Set<string> | undefined;
-  /** Proposal 3, once a plan is published: show each contract's answer. */
-  contracts?: boolean;
 }
 
 /** Manual Joined table: everyone accepted, with their zone or a "No zone" chip (RS 9.4). */
-export function ManualJoinedTable({ joined, placed, only, contracts = false }: Props) {
+export function ManualJoinedTable({ joined, placed, only }: Props) {
   const navigate = useNavigate();
-  const { groups, pending, assignZone, unassignZone, removeJoined, editRole, offerToBackup } =
-    useCrewMatch();
-  const [answer, setAnswer] = useState<ContractStatus | null>(null);
+  const { groups, assignZone, unassignZone, removeJoined, editRole } = useCrewMatch();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
   const all = [
@@ -39,7 +32,6 @@ export function ManualJoinedTable({ joined, placed, only, contracts = false }: P
       shift: j.shift,
       date: j.date,
       accepted: j.accepted,
-      contract: j.contract,
     })),
     ...placed.map((p) => ({
       c: p.candidate,
@@ -49,18 +41,10 @@ export function ManualJoinedTable({ joined, placed, only, contracts = false }: P
       shift: p.shift,
       date: p.date,
       accepted: p.accepted,
-      contract: p.contract,
     })),
   ];
   const needle = q.trim().toLowerCase();
-  const tally = { declined: 0, noReply: 0, sent: 0, accepted: 0 };
-  for (const r of all) if (r.contract) tally[r.contract]++;
-  const listed = all
-    .filter((r) => (!only || only.has(r.c.id)) && (!contracts || !answer || r.contract === answer))
-    // Declined contracts need the admin, so they come first.
-    .sort((a, b) =>
-      contracts ? Number(b.contract === "declined") - Number(a.contract === "declined") : 0,
-    );
+  const listed = only ? all.filter((r) => only.has(r.c.id)) : all;
   const rows = needle
     ? listed.filter(({ c }) => c.name.toLowerCase().includes(needle) || c.staffId.includes(needle))
     : listed;
@@ -75,8 +59,6 @@ export function ManualJoinedTable({ joined, placed, only, contracts = false }: P
         body="Accept applicants from Pending and they'll appear here, ready for a zone."
       />
     );
-  const declined = all.filter((r) => r.contract === "declined");
-  const offerable = declined.filter((r) => nextBackup(pending, r.role)).length;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -89,25 +71,6 @@ export function ManualJoinedTable({ joined, placed, only, contracts = false }: P
             className="flex-1 bg-transparent outline-none"
           />
         </label>
-        {contracts && (
-          <>
-            <ContractFilter counts={tally} active={answer} onChange={setAnswer} />
-            {offerable > 1 && (
-              <Button
-                variant="brand-outline"
-                size="ds-md"
-                type="button"
-                className="ml-auto"
-                onClick={() => {
-                  offerToBackup(declined.map((r) => r.c.id));
-                  setAnswer(null);
-                }}
-              >
-                Offer declined places to backups
-              </Button>
-            )}
-          </>
-        )}
       </div>
       <BulkToolbar
         kind="joined"
@@ -136,18 +99,10 @@ export function ManualJoinedTable({ joined, placed, only, contracts = false }: P
         }}
       />
       {rows.length === 0 ? (
-        needle ? (
-          <NoMatches query={q} onClear={() => setQ("")} />
-        ) : (
-          <EmptyState
-            icon={Users}
-            title="No contracts with this answer"
-            body="Pick All to see everyone who joined."
-          />
-        )
+        <NoMatches query={q} onClear={() => setQ("")} />
       ) : (
         <div className="overflow-x-auto rounded-card border border-border bg-background">
-          <table className={cn("w-full text-sm", contracts ? "min-w-[1100px]" : "min-w-[800px]")}>
+          <table className="w-full min-w-[800px] text-sm">
             <thead className="bg-muted text-xs text-neutral-muted">
               <tr className="text-left">
                 <th className="w-12 px-4 py-3">
@@ -169,11 +124,10 @@ export function ManualJoinedTable({ joined, placed, only, contracts = false }: P
                 <th className="px-3 py-3 font-medium">Shift</th>
                 <th className="px-3 py-3 font-medium">Zone</th>
                 <th className="px-3 py-3 font-medium">Joined</th>
-                {contracts && <th className="px-3 py-3 font-medium">Contract status</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {rows.map(({ c, role, zone, kept, shift, date, accepted, contract }) => (
+              {rows.map(({ c, role, zone, kept, shift, date, accepted }) => (
                 <tr
                   key={c.id}
                   className={cn("hover:bg-muted/60", selected.has(c.id) && "bg-primary-subtle")}
@@ -226,15 +180,6 @@ export function ManualJoinedTable({ joined, placed, only, contracts = false }: P
                   <td className="px-3 py-3 text-neutral-muted">
                     <JoinedDate date={date} label={accepted ? acceptedLabel(accepted) : null} />
                   </td>
-                  {contracts && (
-                    <td className="px-3 py-3">
-                      <ContractCell
-                        status={contract}
-                        backup={nextBackup(pending, role)?.name}
-                        onOffer={() => offerToBackup([c.id])}
-                      />
-                    </td>
-                  )}
                 </tr>
               ))}
             </tbody>
