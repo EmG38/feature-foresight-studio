@@ -1,9 +1,10 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, CircleCheck, Inbox, Search, UserSearch } from "lucide-react";
+import { CircleCheck, Inbox, Search, UserSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
+import { Chip } from "@/components/admin/Chip";
 import { cn } from "@/lib/utils";
 import {
   isZoneFull,
@@ -22,6 +23,7 @@ import { ApplicantTable } from "./ApplicantTable";
 import { BulkToolbar } from "./BulkToolbar";
 import { CoverageStrip, type CoverageFilter } from "./CoverageStrip";
 import { BulkRejectButton, RejectDialog, type BulkScope } from "./RejectDialog";
+import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
 import { UnassignedBar } from "./UnassignedBar";
 import type { AiView } from "./useAiView";
@@ -50,9 +52,12 @@ interface Block {
   spare?: boolean;
 }
 
+/** "1 applicant", "3 applicants", "no applicants". */
+const people = (n: number, one: string, many: string) => `${n || "no"} ${n === 1 ? one : many}`;
+
 /**
  * AI mode on Pending, drawn in the manual table layout. By role: the original flow (role sections,
- * Accept All Ready, Accept / Reject). By zone: the same role sections, grouped under each zone.
+ * Accept all ready, Accept / Reject). By zone: the same role sections, grouped under each zone.
  * Every section gets exactly the people it still needs; the rest are in the unassigned bar. The
  * suggestions are made once: a place someone leaves stays open until the AI runs again.
  * A row's Accept opens the Approve Request pop-up; bulk accepts open the AI confirmation.
@@ -186,13 +191,13 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
     <>
       <Button
         variant="brand-outline"
-        size="ds-sm"
+        size="ds-36"
         type="button"
         onClick={() => askApprove([c.id], "row")}
       >
         Accept
       </Button>
-      <Button variant="neutral" size="ds-sm" type="button" onClick={() => setRejecting([c.id])}>
+      <Button variant="neutral" size="ds-36" type="button" onClick={() => setRejecting([c.id])}>
         Reject
       </Button>
     </>
@@ -229,9 +234,13 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
       >
         <RoleHeader
           role={b.role}
-          quota={b.quota}
-          filled={b.filled}
-          gap={{ n: gap, short: left === 0 }}
+          needed={need}
+          shortage={
+            gap > 0 && left === 0
+              ? people(b.candidates.length, "applicant", "applicants")
+              : undefined
+          }
+          bare={!panel && (!isOpen || (nested && need === 0))}
           panel={
             panel
               ? {
@@ -245,35 +254,21 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
           {ready.length > 0 && (
             <Button
               variant="brand-outline"
-              size="ds-sm"
+              size="ds-36"
               type="button"
               onClick={() => askApprove(ready, "ready")}
             >
-              Accept All Ready
+              Accept all ready
             </Button>
           )}
         </RoleHeader>
         {nobody && (
-          <p className="border-t border-border px-1 pt-4 text-sm text-neutral-muted">
+          <p className="px-4 py-4 text-sm text-neutral-muted">
             No one here matches the {needle ? "search" : "filter"}. Clear it to see everyone.
           </p>
         )}
-        {isOpen && !narrowed && rows.length > 0 && gap > 0 && (
-          <p
-            className={cn(
-              "flex items-center gap-2 border-b px-5 py-2 text-sm",
-              left > 0 ? "border-warning-300 bg-warning-0" : "border-error-200 bg-error-0",
-            )}
-          >
-            <AlertTriangle
-              className={cn("h-4 w-4 shrink-0", left > 0 ? "text-warning-500" : "text-error-500")}
-            />
-            {left > 0
-              ? `${gap} ${gap === 1 ? "place is" : "places are"} open. Pick someone from Unassigned below, or use Suggest again.`
-              : `${need} more needed · only ${b.candidates.length} ${b.candidates.length === 1 ? "applicant" : "applicants"}`}
-          </p>
-        )}
-        {isOpen && rows.length === 0 && !narrowed && (
+        {isOpen && !narrowed && rows.length > 0 && gap > 0 && left > 0 && <OpenPlaces n={gap} />}
+        {isOpen && rows.length === 0 && !narrowed && (panel || !nested || need > 0) && (
           <EmptyState
             nested
             icon={UserSearch}
@@ -294,8 +289,8 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
                 : left > 0
                   ? "No one is suggested here now. Pick someone from Unassigned below, or use Suggest again."
                   : elsewhere
-                    ? `${need} more needed here. Everyone who applied is suggested for other zones.`
-                    : `It still needs ${need} ${need === 1 ? "person" : "people"}. New applicants will show here.`
+                    ? `${need} needed here. Everyone who applied is suggested for other zones.`
+                    : `${need} needed. New applicants will show here.`
             }
           />
         )}
@@ -316,7 +311,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
 
   const renderZone = (z: (typeof zones)[number]) => {
     const list = zoneBlocks(z);
-    const people = list.reduce((n, b) => n + b.candidates.length, 0);
+    const anyone = list.some((b) => b.candidates.length > 0);
     const shown = list.map((b) => renderBlock(b, true)).filter(Boolean);
     if ((needle || filter) && shown.length === 0) return null;
     const isOpen = open.has(z.group.id) || !!needle || !!filter;
@@ -327,23 +322,21 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
     return (
       <section
         key={z.group.id}
-        className="overflow-hidden rounded-card border border-border bg-background"
+        className="overflow-hidden rounded-card border border-[#E9E3FF] bg-background"
       >
         <ZoneHeader
           zone={z.group}
           open={isOpen}
           onToggle={() => flip(z.group.id)}
-          meta={`${list.length} ${list.length === 1 ? "role" : "roles"} · ${people} suggested`}
           count={`${filled}/${quota} filled`}
           action={
             <>
               {ready.length > 0 && (
                 <Button
                   variant="brand-outline"
-                  size="ds-sm"
+                  size="ds-36"
                   type="button"
                   onClick={() => askApprove(ready, "ready")}
-                  className="h-9"
                 >
                   Accept all ready in zone
                 </Button>
@@ -352,7 +345,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
           }
         />
         {isOpen &&
-          (people > 0 ? (
+          (anyone ? (
             <div className="flex flex-col gap-3 p-3">{shown}</div>
           ) : isZoneFull(z.group) ? (
             <EmptyState
@@ -379,11 +372,10 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
               action={
                 <ul className="flex flex-wrap justify-center gap-1.5">
                   {list.map((b) => (
-                    <li
-                      key={b.key}
-                      className="rounded-pill bg-primary-subtle px-2.5 py-1 text-xs font-medium text-primary-hover"
-                    >
-                      {b.role} · {Math.max(b.quota - b.filled, 0)} more needed · 0 suggested
+                    <li key={b.key}>
+                      <Chip>
+                        {b.role} · {Math.max(b.quota - b.filled, 0)} needed
+                      </Chip>
                     </li>
                   ))}
                 </ul>
@@ -406,6 +398,11 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
         suggested: b.candidates.length,
         review: b.candidates.filter((c) => c.tier !== "ready").length,
         status: b.filled >= b.quota ? "full" : isShort(b) ? "short" : "partial",
+        // Nobody in place and nobody applied for the role.
+        none:
+          b.filled === 0 && !pending.some((p) => p.role === b.role && p.candidates.length > 0)
+            ? "No applicants"
+            : undefined,
         dim: (!!filter || !!needle) && !shown,
       };
     }),
@@ -431,7 +428,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
         title={zonesFull ? "All zones are fully staffed" : "Every role has enough people"}
         body={`No more places to fill. ${waiting} ${waiting === 1 ? "applicant has" : "applicants have"} no ${mode === "zones" ? "zone" : "open"} place. They're listed below.`}
         action={
-          <Button variant="brand-outline" size="ds-sm" type="button" onClick={onExit}>
+          <Button variant="brand-outline" size="ds-36" type="button" onClick={onExit}>
             Back to Pending table
           </Button>
         }
@@ -444,7 +441,6 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
         hint="Filled / needed in each place. Click one to see its people."
         groups={groups}
         cells={boardCells}
-        legend={{ full: "Filled", partial: "Suggested or open", short: "Still short" }}
         open={openCell}
         onOpen={setOpenCell}
         panel={(cell) => renderBlock(blockOf.get(cell.key)!, true, true)}
@@ -462,7 +458,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
           action={
             <Button
               variant="brand-outline"
-              size="ds-sm"
+              size="ds-36"
               type="button"
               onClick={() => setFilter(null)}
             >
@@ -499,7 +495,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
       )}
       {waiting > 0 && (
         <div className="flex flex-wrap items-center gap-3">
-          <label className="mr-auto flex h-10 w-72 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm">
+          <label className="mr-auto flex h-9 w-72 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm">
             <Search className="h-4 w-4 text-neutral-subtle" />
             <input
               value={q}
@@ -508,14 +504,11 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
               className="flex-1 bg-transparent outline-none"
             />
           </label>
-          <BulkRejectButton
-            size="ds-md"
-            onClick={() => setBulk({ people: inView, where: "this view" })}
-          />
+          <BulkRejectButton onClick={() => setBulk({ people: inView, where: "this view" })} />
           {allReady.length > 0 && (
             <Button
               variant="brand"
-              size="ds-md"
+              size="ds-36"
               type="button"
               onClick={() => askApprove(allReady, "ready")}
               className="ai-accept-btn"
@@ -556,10 +549,9 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
               {mode === "zones" && (
                 <Button
                   variant="brand-outline"
-                  size="ds-sm"
+                  size="ds-36"
                   type="button"
                   onClick={() => askApprove(leftoverIds, "ready")}
-                  className="h-9"
                 >
                   Accept without zone
                 </Button>

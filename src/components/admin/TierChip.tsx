@@ -1,15 +1,11 @@
 import { AlertTriangle, Info } from "lucide-react";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
+import { chipClass, type ChipTone } from "@/components/admin/Chip";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
 import type { Candidate } from "@/lib/crew-match/data";
 import { BANDS, bandOf, type Band } from "@/lib/crew-match/score";
 
-const BAND_CLASS: Record<Band, string> = {
-  ready: "bg-success-subtle text-success-hover",
-  review: "bg-neutral-100 text-neutral-700",
-  low: "border border-error-200 bg-error-0 text-error-500",
-};
+const BAND_TONE: Record<Band, ChipTone> = { ready: "success", review: "neutral", low: "error" };
 
 interface Props {
   c: Candidate;
@@ -20,11 +16,7 @@ interface Props {
 /** The applicant's score and its band ("88 · Ready"), with an amber icon beside it when there's something to check first. */
 export function TierChip({ c, onClick }: Props) {
   const band = c.score != null ? bandOf(c.score) : "review";
-  const cls = cn(
-    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-pill px-2.5 py-1 text-xs font-medium",
-    BAND_CLASS[band],
-    onClick && "score-chip-btn cursor-pointer",
-  );
+  const cls = chipClass(BAND_TONE[band], onClick && "score-chip-btn cursor-pointer");
   const body = (
     <>
       <ScoringSpark className="h-3 w-3" />
@@ -84,12 +76,7 @@ export function ScoreHeading() {
             <ul className="flex flex-col gap-2">
               {(["ready", "review", "low"] as const).map((b) => (
                 <li key={b} className="flex items-center gap-2">
-                  <span
-                    className={cn(
-                      "w-16 rounded-pill px-2 py-0.5 text-center text-xs font-medium",
-                      BAND_CLASS[b],
-                    )}
-                  >
+                  <span className={chipClass(BAND_TONE[b], "w-16 justify-center")}>
                     {BANDS[b].label}
                   </span>
                   <span>

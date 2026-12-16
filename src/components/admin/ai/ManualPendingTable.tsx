@@ -66,7 +66,7 @@ export function ManualPendingTable({ pending, initialQuery = "", pickZone = fals
     <div className="flex flex-col gap-4">
       {anyone && (
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex h-10 w-72 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm">
+          <label className="flex h-9 w-72 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm">
             <Search className="h-4 w-4 text-neutral-subtle" />
             <input
               value={q}

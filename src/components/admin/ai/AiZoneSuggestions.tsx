@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, CircleCheck, Ellipsis, MapPin, Pencil } from "lucide-react";
+import { CircleCheck, Ellipsis, MapPin, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { dsToast } from "@/components/ui/ds-toast";
 import {
@@ -28,6 +28,7 @@ import { ApplicantTable } from "./ApplicantTable";
 import { BulkToolbar } from "./BulkToolbar";
 import { CoverageStrip, type CoverageFilter } from "./CoverageStrip";
 import { BulkRejectButton, RejectDialog, type BulkScope } from "./RejectDialog";
+import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
 import { UnassignedBar } from "./UnassignedBar";
 import type { AiView } from "./useAiView";
@@ -155,7 +156,7 @@ function Suggestions({
   const edit = (c: Candidate, role: Role, groupId?: string) => (
     <Button
       variant="neutral"
-      size="ds-sm"
+      size="ds-36"
       type="button"
       aria-label={`Edit placement of ${c.name}`}
       onClick={() =>
@@ -198,7 +199,7 @@ function Suggestions({
         <>
           <Button
             variant="brand-outline"
-            size="ds-sm"
+            size="ds-36"
             type="button"
             onClick={() => onConfirm([{ c, role: r.role, groupId: g.id }])}
           >
@@ -209,10 +210,10 @@ function Suggestions({
             <DropdownMenuTrigger asChild>
               <Button
                 variant="neutral"
-                size="ds-sm"
+                size="ds-36"
                 type="button"
                 aria-label={`More actions for ${c.name}`}
-                className="px-2.5"
+                className="w-9 px-0"
               >
                 <Ellipsis className="!size-4" />
               </Button>
@@ -270,36 +271,20 @@ function Suggestions({
       >
         <RoleHeader
           role={r.role}
-          quota={r.quota}
-          filled={r.filled}
-          adding={here}
-          gap={{ n: gap, short: left === 0 }}
+          needed={openSlots(r)}
+          shortage={gap > 0 && left === 0 ? `${here || "no one"} joined` : undefined}
           panel={panel ? { zone: g.zone, onClose: () => setOpenCell(null) } : undefined}
-        >
-          <span className="text-[13px] tabular-nums">{here} suggested</span>
-        </RoleHeader>
-        {panel && people.length === 0 && gap === 0 && (
-          <p className="border-t border-border px-1 pt-4 text-sm text-neutral-muted">
+        />
+        {panel && people.length === 0 && !(gap > 0 && left > 0 && !filter) && (
+          <p className="px-4 py-4 text-sm text-neutral-muted">
             {filter
               ? "No one here matches the filter. Clear it to see everyone."
-              : "This role is fully staffed."}
+              : openSlots(r) === 0
+                ? "This role has everyone it needs."
+                : `No joined ${r.role} is waiting for a zone. Accept more people from Pending.`}
           </p>
         )}
-        {gap > 0 && !filter && (
-          <p
-            className={cn(
-              "flex items-center gap-2 border-b px-5 py-2 text-sm",
-              left > 0 ? "border-warning-300 bg-warning-0" : "border-error-200 bg-error-0",
-            )}
-          >
-            <AlertTriangle
-              className={cn("h-4 w-4 shrink-0", left > 0 ? "text-warning-500" : "text-error-500")}
-            />
-            {left > 0
-              ? `${gap} ${gap === 1 ? "place is" : "places are"} open. Pick someone from Unassigned below, or use Suggest again.`
-              : `${openSlots(r)} needed · ${here === 0 ? "no" : `only ${here}`} joined ${here === 1 ? "applicant" : "applicants"} to suggest here`}
-          </p>
-        )}
+        {gap > 0 && !filter && left > 0 && <OpenPlaces n={gap} />}
         <ApplicantTable
           label={`Select all suggested ${r.role} for ${g.zone}`}
           role={r.role}
@@ -308,6 +293,7 @@ function Suggestions({
           onSelected={setSelected}
           actions={actions}
           zone={g}
+          wideActions
         />
       </section>
     );
@@ -324,6 +310,8 @@ function Suggestions({
         suggested: here.length,
         review: here.filter((s) => s.c.tier !== "ready").length,
         status: openSlots(r) === 0 ? "full" : isShort(g, r) ? "short" : "partial",
+        none:
+          r.filled === 0 && !waiting.some((j) => j.role === r.role) ? "No one joined" : undefined,
         dim: !!filter && !here.some((s) => shows(s.c)),
       };
     }),
@@ -367,7 +355,7 @@ function Suggestions({
           {picked.length > 0 && (
             <Button
               variant="brand-outline"
-              size="ds-sm"
+              size="ds-36"
               type="button"
               onClick={() => onConfirm(picked)}
             >
@@ -387,13 +375,13 @@ function Suggestions({
           />
           <Button
             variant="brand"
-            size="ds-sm"
+            size="ds-36"
             type="button"
             disabled={all.length === 0}
             onClick={() => onConfirm(all)}
             className="ai-accept-btn"
           >
-            <ScoringSpark className="h-3.5 w-3.5" /> Confirm all and notify
+            <ScoringSpark className="h-4 w-4" /> Confirm all and notify
           </Button>
         </div>
       )}
@@ -424,7 +412,6 @@ function Suggestions({
           hint="Filled / needed in each place. Click one to see its people."
           groups={groups}
           cells={boardCells}
-          legend={{ full: "Filled", partial: "Suggested or open", short: "Still short" }}
           open={openCell}
           onOpen={setOpenCell}
           panel={(cell) =>
@@ -447,7 +434,7 @@ function Suggestions({
         return (
           <section
             key={g.id}
-            className="overflow-hidden rounded-card border border-border bg-background"
+            className="overflow-hidden rounded-card border border-[#E9E3FF] bg-background"
           >
             <ZoneHeader
               zone={g}
@@ -460,17 +447,15 @@ function Suggestions({
                   return n;
                 })
               }
-              meta={`${roles.length} ${roles.length === 1 ? "role" : "roles"} · ${items.length} suggested`}
-              count={`${filled} + ${items.length} / ${quota} filled`}
+              count={`${filled}/${quota} filled`}
               action={
                 <>
                   {items.length > 0 && (
                     <Button
                       variant="brand-outline"
-                      size="ds-sm"
+                      size="ds-36"
                       type="button"
                       onClick={() => onConfirm(items)}
-                      className="h-9"
                     >
                       Confirm zone
                     </Button>
@@ -498,19 +483,17 @@ function Suggestions({
             <>
               <Button
                 variant="danger-outline"
-                size="ds-sm"
+                size="ds-36"
                 type="button"
                 onClick={() => setLeaving(leftIds)}
-                className="h-9"
               >
                 Remove all
               </Button>
               <Button
                 variant="brand-outline"
-                size="ds-sm"
+                size="ds-36"
                 type="button"
                 onClick={() => keepWithoutZone(leftIds)}
-                className="h-9"
               >
                 Keep all without zone
               </Button>
@@ -522,7 +505,7 @@ function Suggestions({
               {edit(c, preview.left.find((j) => j.candidate.id === c.id)!.role)}
               <Button
                 variant="brand-outline"
-                size="ds-sm"
+                size="ds-36"
                 type="button"
                 onClick={() => keepWithoutZone([c.id])}
               >
@@ -530,7 +513,7 @@ function Suggestions({
               </Button>
               <Button
                 variant="danger-outline"
-                size="ds-sm"
+                size="ds-36"
                 type="button"
                 onClick={() => setLeaving([c.id])}
               >

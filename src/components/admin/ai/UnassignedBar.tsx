@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown, MapPinOff } from "lucide-react";
+import { Chip } from "@/components/admin/Chip";
 import { cn } from "@/lib/utils";
 import type { Candidate, Role } from "@/lib/crew-match/data";
 import { ApplicantTable } from "./ApplicantTable";
+import { RoleHeader } from "./RoleHeader";
 
 interface Props {
   byRole: { role: Role; candidates: Candidate[] }[];
@@ -62,13 +64,9 @@ export function UnassignedBar({
           />
           <MapPinOff className="mt-1 h-4 w-4 shrink-0 text-neutral-muted" />
           <span>
-            <span className="flex flex-wrap items-center gap-2 text-base font-semibold">
+            <span className="flex flex-wrap items-center gap-2 text-base font-bold">
               Unassigned · no {zones ? "zone" : "open"} place ({total})
-              {zones && (
-                <span className="rounded-pill bg-warning-100 px-2.5 py-0.5 text-xs font-medium text-warning-700">
-                  No zone
-                </span>
-              )}
+              {zones && <Chip tone="warning">No zone</Chip>}
             </span>
             <span className="block text-sm text-neutral-muted">{subtitle}</span>
           </span>
@@ -82,14 +80,7 @@ export function UnassignedBar({
               key={role}
               className="overflow-hidden rounded-lg border border-border bg-background"
             >
-              <div className="flex min-h-14 flex-wrap items-center gap-3 bg-primary-subtle px-5 py-3 text-primary-hover">
-                <span className="mr-auto text-base font-medium">
-                  {role}{" "}
-                  <span className="font-normal text-primary-hover/70">
-                    ({candidates.length} without a place)
-                  </span>
-                </span>
-              </div>
+              <RoleHeader role={role} note={`${candidates.length} without a place`} />
               <ApplicantTable
                 label={`Select all unassigned ${role}`}
                 role={role}

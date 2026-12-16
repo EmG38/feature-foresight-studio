@@ -4,6 +4,7 @@ import { Search, Users } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { acceptedLabel } from "@/lib/crew-match/data";
 import { useCrewMatch } from "@/lib/crew-match/context";
+import { Chip } from "@/components/admin/Chip";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { cn } from "@/lib/utils";
 import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
@@ -62,7 +63,7 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <label className="flex h-10 w-72 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm">
+        <label className="flex h-9 w-72 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm">
           <Search className="h-4 w-4 text-neutral-subtle" />
           <input
             value={q}
@@ -168,13 +169,9 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
                     {zone ? (
                       zone
                     ) : kept ? (
-                      <span className="rounded-pill bg-muted px-2.5 py-0.5 text-xs font-medium text-neutral-muted">
-                        Kept without zone
-                      </span>
+                      <Chip>Kept without zone</Chip>
                     ) : (
-                      <span className="rounded-pill bg-warning-100 px-2.5 py-0.5 text-xs font-medium text-warning-700">
-                        No zone
-                      </span>
+                      <Chip tone="warning">No zone</Chip>
                     )}
                   </td>
                   <td className="px-3 py-3 text-neutral-muted">

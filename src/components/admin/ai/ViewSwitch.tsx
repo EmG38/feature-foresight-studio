@@ -22,7 +22,7 @@ export function ViewSwitch({ view, onChange }: { view: AiView; onChange: (v: AiV
           aria-pressed={view === id}
           onClick={() => onChange(id)}
           className={cn(
-            "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors",
+            "inline-flex h-[30px] items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors",
             view === id ? "bg-white text-primary" : "text-white hover:bg-white/15",
           )}
         >

@@ -278,7 +278,7 @@ function CrewMatchPage() {
                     viewSwitch}
                   <Button
                     variant="brand-text"
-                    size="ds-sm"
+                    size="ds-36"
                     type="button"
                     onClick={() => setRulesOpen(true)}
                     className="text-white hover:text-white/80"
@@ -287,7 +287,7 @@ function CrewMatchPage() {
                   </Button>
                   <Button
                     variant="brand-outline"
-                    size="ds-sm"
+                    size="ds-36"
                     type="button"
                     onClick={() =>
                       proposal === 2 ? setAi({ tab: "Pending", mode: "zones" }) : setSetupOpen(true)
@@ -328,7 +328,7 @@ function CrewMatchPage() {
                   </span>
                   <Button
                     variant="brand-text"
-                    size="ds-sm"
+                    size="ds-36"
                     type="button"
                     onClick={() => setAi({ tab: "Joined" })}
                   >
@@ -347,14 +347,14 @@ function CrewMatchPage() {
           {tab === "Joined" && ai?.tab === "Joined" && (
             <AiModeFrame
               title="Split into zones with AI"
-              subtitle="Suggested zones for joined people without one, based on each zone's staffing needs. No one already in a zone moves."
+              subtitle="Suggested zones for joined people without one. No one already in a zone moves."
               actions={
                 unzoned > 0 && (
                   <>
                     {!showOver && viewSwitch}
                     <Button
                       variant="brand-outline"
-                      size="ds-sm"
+                      size="ds-36"
                       type="button"
                       onClick={() => setAi({ tab: "Joined" })}
                       className="border-white/60 bg-white/10 text-white hover:border-white hover:text-white"
@@ -370,7 +370,7 @@ function CrewMatchPage() {
                 <div className="mb-4">
                   <Button
                     variant="brand-outline"
-                    size="ds-sm"
+                    size="ds-36"
                     type="button"
                     onClick={() => navigate({ search: { zone: undefined } })}
                   >

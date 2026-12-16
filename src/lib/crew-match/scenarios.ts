@@ -130,6 +130,24 @@ function leaveOpen(groups: ZoneGroup[], r: Role, open: number): ZoneGroup[] {
   }));
 }
 
+/**
+ * The starting event shows every case of the board at once: filled, filled by suggestions, short
+ * with people in place, and needed with nobody at all. Made up for the design, not realistic.
+ */
+const SHOWCASE_FILLED: Record<string, Partial<Record<Role, number>>> = {
+  "z1-main": { Usher: 5, Cleaner: 6, Supervisor: 5 },
+  "z2-logistics": { Cleaner: 4 },
+  "z3-vip": { Usher: 4 },
+  "z4-media": { Photographer: 3, Supervisor: 6 },
+  "z5-food": { Cleaner: 5, Usher: 3 },
+};
+/** How many people applied, for the roles that run short. */
+const SHOWCASE_APPLIED: Partial<Record<Role, number>> = {
+  Traffic: 0,
+  Supervisor: 1,
+  Photographer: 0,
+};
+
 /** The empty-zone event: these roles are needed in Zone 1 only, and nobody applied for them. */
 const EMPTY_ZONE_ROLES: Role[] = ["Cleaner", "Supervisor"];
 /** The empty-role event: needed in the zones, but nobody applied. */
@@ -152,6 +170,16 @@ export function scenarioData(id: ScenarioId): ScenarioData {
   let placed: MovedEntry[] = [];
   let applicants: (pg: PendingRoleGroup, open: number) => Candidate[] = (pg) => pg.candidates;
 
+  if (id === "normal") {
+    groups = groups.map((g) => ({
+      ...g,
+      roles: g.roles.map((r) => ({
+        ...r,
+        filled: Math.min(SHOWCASE_FILLED[g.id]?.[r.role] ?? r.filled, r.quota),
+      })),
+    }));
+    applicants = (pg) => pg.candidates.slice(0, SHOWCASE_APPLIED[pg.role]);
+  }
   if (id === "overCapacity") {
     joined = OVER_JOINED;
     groups = leaveOpen(leaveOpen(groups, "Security", 8), "Usher", 5);

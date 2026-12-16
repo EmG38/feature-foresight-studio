@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ROLES, type Role, type ZoneGroup } from "@/lib/crew-match/data";
 
@@ -16,6 +17,8 @@ export interface BoardCell {
   /** People in this cell worth a second look: the amber count in the corner. */
   review: number;
   status: CellStatus;
+  /** Set when nobody is in place and nobody could be: what to say, like "No applicants". */
+  none?: string | undefined;
   /** The current filter or search finds nothing here. */
   dim?: boolean;
 }
@@ -25,7 +28,6 @@ interface Props {
   hint: ReactNode;
   groups: ZoneGroup[];
   cells: BoardCell[];
-  legend: Record<CellStatus, string>;
   /** Key of the open cell. */
   open: string | null;
   onOpen: (key: string | null) => void;
@@ -38,6 +40,11 @@ const CELL: Record<CellStatus, string> = {
   partial: "bg-[#FEF3C7] text-warning-800 hover:bg-[#FDE68A]",
   short: "bg-error-50 text-error-700 hover:bg-error-100",
 };
+const LEGEND: Record<CellStatus, string> = {
+  full: "Filled",
+  partial: "Suggestions fill it",
+  short: "Short",
+};
 /** Keep in step with the widths of the first and last column and the gap between cells. */
 const FIRST = 96;
 const LAST = 60;
@@ -48,7 +55,7 @@ const EXPAND_MS = 220;
  * Zones down, roles across. A cell opens its people in one panel right under the zone's row:
  * one at a time, and the board stays in view around it.
  */
-export function ZoneBoard({ title, hint, groups, cells, legend, open, onOpen, panel }: Props) {
+export function ZoneBoard({ title, hint, groups, cells, open, onOpen, panel }: Props) {
   const byKey = new Map(cells.map((c) => [c.key, c]));
   const roles = ROLES.filter((r) => cells.some((c) => c.role === r));
   const current = open ? byKey.get(open) : undefined;
@@ -71,21 +78,9 @@ export function ZoneBoard({ title, hint, groups, cells, legend, open, onOpen, pa
       aria-label="Coverage board"
       className="min-w-0 overflow-hidden rounded-card border border-border bg-background"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-border px-5 py-3.5">
-        <div>
-          <h2 className="text-base font-semibold">{title}</h2>
-          <p className="text-[13px] text-neutral-muted">{hint}</p>
-        </div>
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-neutral-muted">
-          {(["full", "partial", "short"] as const).map((s) => (
-            <li key={s} className="flex items-center gap-1.5">
-              <span className={cn("h-3 w-3 rounded", CELL[s].split(" ")[0])} /> {legend[s]}
-            </li>
-          ))}
-          <li className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-pill bg-warning-500" /> People to review
-          </li>
-        </ul>
+      <div className="border-b border-border px-5 py-3.5">
+        <h2 className="text-base font-bold">{title}</h2>
+        <p className="text-sm text-neutral-muted">{hint}</p>
       </div>
       <div className="overflow-x-auto p-3 [container-type:inline-size]">
         <table className="w-full min-w-[720px] table-fixed border-separate border-spacing-1 text-sm">
@@ -131,7 +126,7 @@ export function ZoneBoard({ title, hint, groups, cells, legend, open, onOpen, pa
                           key={r}
                           cell={cell}
                           active={open === cell.key}
-                          meaning={legend[cell.status]}
+                          meaning={LEGEND[cell.status]}
                           onClick={() => onOpen(open === cell.key ? null : cell.key)}
                         />
                       ) : (
@@ -140,7 +135,7 @@ export function ZoneBoard({ title, hint, groups, cells, legend, open, onOpen, pa
                           className="rounded-lg bg-muted text-center text-neutral-subtle"
                           aria-label={`${g.zone} doesn't need ${r}`}
                         >
-                          –
+                          -
                         </td>
                       );
                     })}
@@ -170,6 +165,23 @@ export function ZoneBoard({ title, hint, groups, cells, legend, open, onOpen, pa
           </tfoot>
         </table>
       </div>
+      <ul
+        aria-label="What the colours mean"
+        className="flex flex-wrap gap-x-5 gap-y-1.5 border-t border-border px-5 py-3 text-xs text-neutral-muted"
+      >
+        {(["full", "partial", "short"] as const).map((s) => (
+          <li key={s} className="flex items-center gap-1.5">
+            <span className={cn("h-3 w-3 rounded", CELL[s].split(" ")[0])} /> {LEGEND[s]}
+          </li>
+        ))}
+        <li className="flex items-center gap-1.5">
+          <span className="flex h-3 w-3 items-center justify-center rounded bg-muted">-</span> Not
+          needed
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-pill bg-warning-500" /> To review
+        </li>
+      </ul>
     </section>
   );
 }
@@ -185,8 +197,17 @@ function Cell({
   meaning: string;
   onClick: () => void;
 }) {
-  const { group, role, filled, quota, suggested, review } = cell;
+  const { group, role, filled, quota, suggested, review, status, none } = cell;
   const gap = Math.max(quota - filled - suggested, 0);
+  // One short line at most: what is still missing comes before what is suggested.
+  const line =
+    status === "full"
+      ? null
+      : status === "short"
+        ? (none ?? `${gap} short`)
+        : gap > 0
+          ? `${gap} open`
+          : `+${suggested} suggested`;
   return (
     <td className="p-0">
       <button
@@ -195,24 +216,23 @@ function Cell({
         aria-expanded={active}
         aria-label={`${group.zone}, ${role}: ${filled} of ${quota} filled${
           suggested ? `, ${suggested} suggested` : ""
-        }${gap ? `, ${gap} still open` : ""}${review ? `, ${review} to review` : ""}. ${meaning}`}
+        }${gap ? `, ${gap} still needed` : ""}${review ? `, ${review} to review` : ""}. ${meaning}`}
         onClick={onClick}
         className={cn(
-          "relative flex h-14 w-full flex-col items-center justify-center rounded-lg border-2 font-semibold leading-5 tabular-nums transition-[background-color,border-color,opacity]",
-          active
-            ? "border-primary bg-primary-subtle text-primary-hover"
-            : cn("border-transparent", CELL[cell.status]),
+          "relative flex h-14 w-full flex-col items-center justify-center rounded-lg border-2 text-base font-semibold leading-5 tabular-nums transition-[background-color,border-color,opacity]",
+          CELL[status],
+          active ? "border-primary" : "border-transparent",
           cell.dim && !active && "opacity-35",
         )}
       >
-        {filled}/{quota}
-        {!!suggested && (
+        <span className="inline-flex items-center gap-1">
+          {status === "full" && <Check aria-hidden="true" className="h-4 w-4" strokeWidth={2.5} />}
+          {Math.min(filled, quota)}/{quota}
+        </span>
+        {line && (
           <span className="whitespace-nowrap text-[11px] font-normal leading-4 tracking-tight">
-            {gap ? `+${suggested} · ${gap} open` : `+${suggested} suggested`}
+            {line}
           </span>
-        )}
-        {!suggested && gap > 0 && (
-          <span className="text-[11px] font-normal leading-4 tracking-tight">{gap} open</span>
         )}
         {review > 0 && (
           <span
@@ -328,7 +348,7 @@ function ExpandRow({
             )}
           >
             <div ref={content} className="scroll-mb-6 scroll-mt-32 pb-3 pt-2.5">
-              <div className="rounded-xl border border-border bg-background p-4 shadow-[0_4px_16px_rgba(16,24,40,0.08)]">
+              <div className="rounded-xl border border-border overflow-hidden bg-background shadow-[0_4px_16px_rgba(16,24,40,0.08)]">
                 <Fragment key={shown.key}>{shown.children}</Fragment>
               </div>
             </div>

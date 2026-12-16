@@ -49,7 +49,7 @@ export function ApplicantTable({
         <table
           className={cn(
             "w-full table-fixed text-sm",
-            wideActions ? "min-w-[800px]" : "min-w-[720px]",
+            wideActions ? "min-w-[820px]" : "min-w-[720px]",
           )}
         >
           <thead className="bg-muted text-xs text-neutral-muted">
@@ -67,7 +67,7 @@ export function ApplicantTable({
               <th className="w-[22%] px-3 py-3 font-medium">
                 <ScoreHeading />
               </th>
-              <th className={cn("px-3 py-3 font-medium", wideActions ? "w-84" : "w-64")}>
+              <th className={cn("px-3 py-3 font-medium", wideActions ? "w-[348px]" : "w-64")}>
                 Actions
               </th>
             </tr>

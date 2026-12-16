@@ -55,7 +55,7 @@ export function NoMatches({ query, onClear }: { query: string; onClear: () => vo
       title={`No applicants match '${query.trim()}'`}
       body="Check the spelling, or search by ID instead."
       action={
-        <Button variant="brand-outline" size="ds-sm" type="button" onClick={onClear}>
+        <Button variant="brand-outline" size="ds-36" type="button" onClick={onClear}>
           Clear search
         </Button>
       }

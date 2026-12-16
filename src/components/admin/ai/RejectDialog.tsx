@@ -5,30 +5,16 @@ import { LOW_SCORE, type Candidate } from "@/lib/crew-match/data";
 import { cn } from "@/lib/utils";
 import { Select } from "./Select";
 
-/** Everyone a "Bulk rejection" button covers, and how to name them: "this role", "this zone"... */
+/** Everyone a "Bulk rejection" button covers, and how to name them, like "this view". */
 export interface BulkScope {
   people: Candidate[];
   where: string;
 }
 
-/** Opens the bulk rejection of a page, zone, role or list. Always there, also when nobody matches. */
-export function BulkRejectButton({
-  size = "ds-sm",
-  className,
-  onClick,
-}: {
-  size?: "ds-sm" | "ds-md";
-  className?: string;
-  onClick: () => void;
-}) {
+/** Opens the bulk rejection of the view. Once per view, and always there, also when nobody matches. */
+export function BulkRejectButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button
-      variant="danger-outline"
-      size={size}
-      type="button"
-      onClick={onClick}
-      className={className}
-    >
+    <Button variant="danger-outline" size="ds-36" type="button" onClick={onClick}>
       Bulk rejection
     </Button>
   );

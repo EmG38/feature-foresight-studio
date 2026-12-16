@@ -1,65 +1,66 @@
 import type { ReactNode } from "react";
 import { ChevronDown, CircleCheck, X } from "lucide-react";
+import { Chip } from "@/components/admin/Chip";
 import { cn } from "@/lib/utils";
 
 interface Props {
   role: string;
-  quota: number;
-  filled: number;
-  /** Suggested for this role but not confirmed yet: drawn as a second colour in the bar. */
-  adding?: number;
-  /** Open places nobody is suggested for. short: nobody else applied either. */
-  gap?: { n: number; short: boolean } | undefined;
+  /** How many more people the role needs; 0 shows "Filled". Leave out where it doesn't apply. */
+  needed?: number;
+  /** In grey after the name, like "3 without a place". */
+  note?: string;
+  /** In amber: fewer people than needed, like "1 applicant". */
+  shortage?: string | undefined;
   /** Leave out when the section doesn't fold. */
   open?: boolean;
   onToggle?: () => void;
-  /** Inside the board's panel: plain white, says which zone, and can be closed. */
+  /** Nothing under the header: no line. */
+  bare?: boolean;
+  /** Inside the board's panel: says which zone, and can be closed. */
   panel?: { zone: string; onClose: () => void } | undefined;
   children?: ReactNode;
 }
 
-/** The lavender role header of every AI view: "Usher · 2 open of 5", or "Usher · Filled 5/5". */
+/** The plain role header of every AI view: "Usher  2 needed", or "Usher  ✓ Filled". */
 export function RoleHeader({
   role,
-  quota,
-  filled,
-  adding = 0,
-  gap,
+  needed,
+  note,
+  shortage,
   open,
   onToggle,
+  bare = false,
   panel,
   children,
 }: Props) {
-  const full = filled >= quota;
-  const pct = quota ? Math.min(filled / quota, 1) * 100 : 100;
-  const add = quota ? Math.min(adding / quota, 1 - pct / 100) * 100 : 0;
   const title = (
-    <>
-      {full && <CircleCheck className="h-4.5 w-4.5 shrink-0 text-success" />}
-      <span>
+    <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      <span className="text-[15px] font-semibold text-[#111827]">
         {panel && `${panel.zone} · `}
-        {role}{" "}
-        <span
-          className={cn(
-            "font-normal",
-            full ? "text-success-hover" : panel ? "text-neutral-muted" : "text-primary-hover/80",
-          )}
-        >
-          ·{" "}
-          {full
-            ? `Filled ${Math.min(filled, quota)}/${quota}`
-            : `${quota - filled} open of ${quota}`}
-        </span>
+        {role}
       </span>
-    </>
+      {needed === 0 ? (
+        <Chip tone="success">
+          <CircleCheck className="h-3.5 w-3.5" /> Filled
+        </Chip>
+      ) : (
+        <span className="text-sm text-neutral-muted">
+          {needed ? `${needed} needed` : note}
+          {shortage && (
+            <>
+              {" · "}
+              <span className="font-medium text-warning-700">{shortage}</span>
+            </>
+          )}
+        </span>
+      )}
+    </span>
   );
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-3",
-        panel
-          ? "min-h-9 pb-4 pl-1 text-foreground"
-          : "min-h-14 bg-primary-subtle px-5 py-3 text-primary-hover",
+        "flex min-h-14 flex-wrap items-center gap-3 bg-background px-4 py-2.5",
+        !bare && "border-b border-[#E5E7EB]",
       )}
     >
       {onToggle ? (
@@ -67,43 +68,16 @@ export function RoleHeader({
           type="button"
           onClick={onToggle}
           aria-expanded={open}
-          className="mr-auto flex items-center gap-2 text-left text-base font-medium"
+          className="mr-auto flex min-h-9 items-center gap-2 text-left"
         >
-          <ChevronDown className={cn("h-4 w-4 transition-transform", !open && "-rotate-90")} />
+          <ChevronDown
+            className={cn("h-4 w-4 text-neutral-muted transition-transform", !open && "-rotate-90")}
+          />
           {title}
         </button>
       ) : (
-        <span className="mr-auto flex items-center gap-2 text-base font-medium">{title}</span>
+        <div className="mr-auto">{title}</div>
       )}
-      {gap && gap.n > 0 && (
-        <span
-          className={cn(
-            "rounded-pill px-2.5 py-0.5 text-xs font-medium",
-            gap.short ? "bg-error-50 text-error-700" : "bg-warning-100 text-warning-700",
-          )}
-        >
-          {gap.n} {gap.short ? "short" : "open"}
-        </span>
-      )}
-      <div
-        role="img"
-        aria-label={`${Math.min(filled, quota)} of ${quota} filled${adding ? `, ${adding} suggested` : ""}`}
-        className="relative h-2 w-24 overflow-hidden rounded-pill bg-primary-soft"
-      >
-        <div
-          className={cn(
-            "absolute inset-y-0 left-0 rounded-pill transition-[width] duration-500",
-            full ? "bg-success" : "bg-primary",
-          )}
-          style={{ width: `${pct}%` }}
-        />
-        {add > 0 && (
-          <div
-            className="absolute inset-y-0 rounded-pill bg-fuchsia-400/70"
-            style={{ left: `${pct}%`, width: `${add}%` }}
-          />
-        )}
-      </div>
       {children}
       {panel && (
         <button
@@ -111,7 +85,7 @@ export function RoleHeader({
           aria-label="Close"
           title="Close (Esc)"
           onClick={panel.onClose}
-          className="rounded-lg p-1.5 text-neutral-muted hover:bg-muted hover:text-foreground"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-muted hover:bg-muted hover:text-foreground"
         >
           <X className="h-4.5 w-4.5" />
         </button>

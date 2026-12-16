@@ -30,7 +30,7 @@ export function AiModeFrame({ title, subtitle, onExit, actions, children }: Prop
           {actions}
           <Button
             variant="brand-outline"
-            size="ds-sm"
+            size="ds-36"
             type="button"
             onClick={onExit}
             className="border-white/60 bg-white/10 text-white hover:border-white hover:text-white"

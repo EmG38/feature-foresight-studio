@@ -37,7 +37,6 @@ interface JoinedActions {
 
 type Props = { count: number } & (PendingActions | JoinedActions);
 
-const SMALL = "rounded-md";
 const people = (n: number) => `${n} applicant${n === 1 ? "" : "s"}`;
 
 /** Figma's bulk toolbar: a white card between the search row and the table while rows are selected. */
@@ -54,20 +53,13 @@ export function BulkToolbar(props: Props) {
     >
       {props.kind === "pending" ? (
         <>
-          <Button
-            variant="success-outline"
-            size="ds-sm"
-            type="button"
-            className={SMALL}
-            onClick={props.onApprove}
-          >
+          <Button variant="success-outline" size="ds-36" type="button" onClick={props.onApprove}>
             Approve
           </Button>
           <Button
             variant="danger-outline"
-            size="ds-sm"
+            size="ds-36"
             type="button"
-            className={SMALL}
             onClick={() => setPopup("reject")}
           >
             Reject
@@ -77,9 +69,8 @@ export function BulkToolbar(props: Props) {
         <>
           <Button
             variant="neutral"
-            size="ds-sm"
+            size="ds-36"
             type="button"
-            className={SMALL}
             disabled={!props.onUnassign}
             onClick={props.onUnassign}
           >
@@ -87,9 +78,8 @@ export function BulkToolbar(props: Props) {
           </Button>
           <Button
             variant="neutral"
-            size="ds-sm"
+            size="ds-36"
             type="button"
-            className={SMALL}
             disabled={props.groups.length === 0}
             onClick={() => setPopup("allocate")}
           >
@@ -97,27 +87,19 @@ export function BulkToolbar(props: Props) {
           </Button>
           <Button
             variant="neutral"
-            size="ds-sm"
+            size="ds-36"
             type="button"
-            className={SMALL}
             onClick={() => dsToast("success", `${people(count)} exported.`)}
           >
             Export
           </Button>
-          <Button
-            variant="neutral"
-            size="ds-sm"
-            type="button"
-            className={SMALL}
-            onClick={() => setPopup("role")}
-          >
+          <Button variant="neutral" size="ds-36" type="button" onClick={() => setPopup("role")}>
             Edit Role
           </Button>
           <Button
             variant="danger-outline"
-            size="ds-sm"
+            size="ds-36"
             type="button"
-            className={SMALL}
             onClick={() => setPopup("reject")}
           >
             Remove
@@ -126,13 +108,7 @@ export function BulkToolbar(props: Props) {
       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button
-            variant="neutral"
-            size="ds-sm"
-            type="button"
-            aria-label="Tag actions"
-            className={SMALL}
-          >
+          <Button variant="neutral" size="ds-36" type="button" aria-label="Tag actions">
             <Pencil className="!size-3.5" />
           </Button>
         </DropdownMenuTrigger>

@@ -46,6 +46,7 @@ const buttonVariants = cva(
         icon: "h-10 w-10",
         "icon-sm": "h-8 w-8",
         "ds-sm": "h-8 px-3 text-xs leading-4 font-medium",
+        "ds-36": "h-9 px-3.5 text-[13px] leading-5 font-medium",
         "ds-md": "h-10 px-4 text-sm leading-5 font-medium",
         "ds-lg": "h-12 px-6 text-base leading-6 font-medium",
       },

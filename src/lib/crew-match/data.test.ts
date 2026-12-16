@@ -238,6 +238,19 @@ describe("scenarios", () => {
       expect(splitIntoZones(d.groups, d.joined, now).joined).toEqual([]);
     }
   });
+  it("the starting event shows every case of the board", () => {
+    const d = scenarioData("normal");
+    const { zones, unassigned } = pendingByZone(d.groups, d.pending);
+    const cells = zones.flatMap((z) => z.roles);
+    const gap = (r: (typeof cells)[number]) => r.quota - r.filled - r.candidates.length;
+    const spare = (role: string) => unassigned.some((u) => u.role === role);
+    const short = cells.filter((r) => gap(r) > 0 && !spare(r.role));
+    expect(cells.some((r) => r.filled === r.quota)).toBe(true);
+    expect(cells.some((r) => r.filled > 0 && r.candidates.length > 0 && gap(r) === 0)).toBe(true);
+    expect(short.some((r) => r.filled > 0)).toBe(true);
+    expect(short.some((r) => r.filled === 0 && r.candidates.length === 0)).toBe(true);
+    expect(cells.some((r) => r.candidates.some((c) => c.tier === "review"))).toBe(true);
+  });
   it("every scenario has a zone, and only the two over-capacity ones are over capacity", () => {
     for (const id of ALL) {
       const d = scenarioData(id);
