@@ -7,6 +7,8 @@ import { ApplicantTable } from "./ApplicantTable";
 interface Props {
   byRole: { role: Role; candidates: Candidate[] }[];
   subtitle: string;
+  /** Off where the view has no zones: people are left over from a role, not from a zone. */
+  zones?: boolean;
   defaultOpen: boolean;
   /** A search is on: always show the people it found. */
   forceOpen?: boolean;
@@ -18,10 +20,11 @@ interface Props {
   onSelected: (next: Set<string>) => void;
 }
 
-/** Last section of every zone view: people no zone has a place for, so nobody gets lost. */
+/** Last section of every AI view: people there is no place for, so nobody gets lost. */
 export function UnassignedBar({
   byRole,
   subtitle,
+  zones = true,
   defaultOpen,
   forceOpen = false,
   actions,
@@ -59,10 +62,12 @@ export function UnassignedBar({
           <MapPinOff className="mt-1 h-4 w-4 shrink-0 text-neutral-muted" />
           <span>
             <span className="flex flex-wrap items-center gap-2 text-base font-semibold">
-              Unassigned · no zone place ({total})
-              <span className="rounded-pill bg-warning-100 px-2.5 py-0.5 text-xs font-medium text-warning-700">
-                No zone
-              </span>
+              Unassigned · no {zones ? "zone" : "open"} place ({total})
+              {zones && (
+                <span className="rounded-pill bg-warning-100 px-2.5 py-0.5 text-xs font-medium text-warning-700">
+                  No zone
+                </span>
+              )}
             </span>
             <span className="block text-sm text-neutral-muted">{subtitle}</span>
           </span>

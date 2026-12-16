@@ -826,10 +826,35 @@ export const countFilled = (
 /** Best score first. */
 export const byScore = (a: Candidate, b: Candidate) => (b.score ?? 0) - (a.score ?? 0);
 
-/** The cut line: as many people as the role still needs are suggested, the rest are ranked backups. */
-export function cutLine(pg: PendingRoleGroup): { suggested: Candidate[]; backups: Candidate[] } {
-  const ranked = [...pg.candidates].sort(byScore);
-  return { suggested: ranked.slice(0, pendingOpen(pg)), backups: ranked.slice(pendingOpen(pg)) };
+/** Who the AI suggested when it last ran: person id → the zone id (or the role) it picked them for. */
+export type Plan = ReadonlyMap<string, string>;
+
+/** Exactly as many people as each role still needs, best score first. */
+export const suggestForRoles = (pending: PendingRoleGroup[]): Plan =>
+  new Map(
+    pending.flatMap((pg) =>
+      [...pg.candidates]
+        .sort(byScore)
+        .slice(0, pendingOpen(pg))
+        .map((c) => [c.id, pg.role] as const),
+    ),
+  );
+
+/**
+ * The per-role view of a plan. Someone who leaves is never replaced by the next in line: their
+ * place stays open until the AI runs again. Everyone not suggested is unassigned.
+ */
+export function pendingByRole(pending: PendingRoleGroup[], plan: Plan) {
+  const roles: PendingRoleGroup[] = [];
+  const unassigned: PendingPlan["unassigned"] = [];
+  for (const pg of pending) {
+    const ranked = [...pg.candidates].sort(byScore);
+    const suggested = ranked.filter((c) => plan.has(c.id)).slice(0, pendingOpen(pg));
+    const rest = ranked.filter((c) => !suggested.includes(c));
+    roles.push({ ...pg, candidates: suggested });
+    if (rest.length > 0) unassigned.push({ role: pg.role, candidates: rest });
+  }
+  return { roles, unassigned };
 }
 
 /**
@@ -1014,11 +1039,16 @@ export interface PendingPlan {
 }
 
 /**
- * AI "Pick and place them in zones" preview. Each role gets exactly the number of people it still
- * needs: best score first, each to the zone with the most open places left for the role. Places
- * already claimed by joined people without a zone aren't offered again. Everyone else is unassigned.
+ * AI "Pick and place them in zones" preview. Every zone role gets exactly the number of people it
+ * still needs: best score first, each to the zone with the most open places left for the role.
+ * Everyone else is unassigned. With a plan, people stay in the zone it picked for them, and a
+ * place someone left stays open.
  */
-export function pendingByZone(groups: ZoneGroup[], pending: PendingRoleGroup[]): PendingPlan {
+export function pendingByZone(
+  groups: ZoneGroup[],
+  pending: PendingRoleGroup[],
+  plan?: Plan,
+): PendingPlan {
   const zones: ZonePending[] = groups.map((g) => ({
     group: g,
     roles: g.roles.map((r) => ({ role: r.role, quota: r.quota, filled: r.filled, candidates: [] })),
@@ -1026,19 +1056,49 @@ export function pendingByZone(groups: ZoneGroup[], pending: PendingRoleGroup[]):
   const unassigned: PendingPlan["unassigned"] = [];
   for (const pg of pending) {
     const open = (r: ZonePendingRole) => r.quota - r.filled - r.candidates.length;
-    const slots = zones.flatMap((z) => z.roles.filter((r) => r.role === pg.role));
+    const slots = zones.flatMap((z) =>
+      z.roles.filter((r) => r.role === pg.role).map((r) => ({ id: z.group.id, r })),
+    );
     const rest: Candidate[] = [];
-    let need = pendingOpen(pg);
-    for (const c of [...pg.candidates].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))) {
-      const target = slots.filter((r) => open(r) > 0).sort((a, b) => open(b) - open(a))[0];
-      if (need > 0 && target) {
-        target.candidates.push(c);
-        need--;
-      } else rest.push(c);
+    for (const c of [...pg.candidates].sort(byScore)) {
+      const target = slots
+        .filter((s) => open(s.r) > 0 && (!plan || plan.get(c.id) === s.id))
+        .sort((a, b) => open(b.r) - open(a.r))[0];
+      if (target) target.r.candidates.push(c);
+      else rest.push(c);
     }
     if (rest.length > 0) unassigned.push({ role: pg.role, candidates: rest });
   }
   return { zones, unassigned };
+}
+
+export const suggestForZones = (groups: ZoneGroup[], pending: PendingRoleGroup[]): Plan =>
+  new Map(
+    pendingByZone(groups, pending).zones.flatMap((z) =>
+      z.roles.flatMap((r) => r.candidates.map((c) => [c.id, z.group.id] as const)),
+    ),
+  );
+
+/** The same for people who joined without a zone (the Joined tab's split). */
+export const suggestForJoined = (groups: ZoneGroup[], joined: JoinedEntry[]): Plan =>
+  new Map(
+    splitIntoZones(groups, joined, new Date()).placed.map(
+      (p) => [p.candidate.id, groups.find((g) => g.zone === p.zone)!.id] as const,
+    ),
+  );
+
+/** Splits joined people by the plan: who goes where, and who has no place. */
+export function joinedByZone(groups: ZoneGroup[], joined: JoinedEntry[], plan: Plan) {
+  const placed: { entry: JoinedEntry; groupId: string }[] = [];
+  const left: JoinedEntry[] = [];
+  for (const entry of [...joined].sort((a, b) => byScore(a.candidate, b.candidate))) {
+    const groupId = plan.get(entry.candidate.id);
+    const r = groups.find((g) => g.id === groupId)?.roles.find((x) => x.role === entry.role);
+    const taken = placed.filter((p) => p.groupId === groupId && p.entry.role === entry.role).length;
+    if (groupId && r && openSlots(r) > taken) placed.push({ entry, groupId });
+    else left.push(entry);
+  }
+  return { placed, left };
 }
 
 /**
@@ -1139,23 +1199,15 @@ export interface ReadyBlock {
 
 /**
  * Who "accept all ready" takes, per section: ready people only, best score first, up to the
- * section's open places. Sections sharing a role also share that role's event-wide places, so
- * accepting every zone at once never takes more people than the event needs.
+ * section's open places.
  */
-export function readyPicks(
-  blocks: ReadyBlock[],
-  pending: PendingRoleGroup[],
-): Map<string, Candidate[]> {
-  const left = new Map(pending.map((pg) => [pg.role, pendingOpen(pg)]));
-  return new Map(
-    blocks.map((b) => {
-      const room = Math.min(Math.max(b.quota - b.filled, 0), left.get(b.role) ?? 0);
-      const picks = b.candidates
+export const readyPicks = (blocks: ReadyBlock[]): Map<string, Candidate[]> =>
+  new Map(
+    blocks.map((b) => [
+      b.key,
+      b.candidates
         .filter((c) => c.tier === "ready")
-        .sort((x, y) => (y.score ?? 0) - (x.score ?? 0))
-        .slice(0, room);
-      left.set(b.role, (left.get(b.role) ?? 0) - picks.length);
-      return [b.key, picks];
-    }),
+        .sort(byScore)
+        .slice(0, Math.max(b.quota - b.filled, 0)),
+    ]),
   );
-}

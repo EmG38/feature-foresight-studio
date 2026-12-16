@@ -8,6 +8,8 @@ interface Props {
   filled: number;
   /** Suggested for this role but not confirmed yet: drawn as a second colour in the bar. */
   adding?: number;
+  /** Open places nobody is suggested for. short: nobody else applied either. */
+  gap?: { n: number; short: boolean } | undefined;
   /** Leave out when the section doesn't fold. */
   open?: boolean;
   onToggle?: () => void;
@@ -22,6 +24,7 @@ export function RoleHeader({
   quota,
   filled,
   adding = 0,
+  gap,
   open,
   onToggle,
   panel,
@@ -71,6 +74,16 @@ export function RoleHeader({
         </button>
       ) : (
         <span className="mr-auto flex items-center gap-2 text-base font-medium">{title}</span>
+      )}
+      {gap && gap.n > 0 && (
+        <span
+          className={cn(
+            "rounded-pill px-2.5 py-0.5 text-xs font-medium",
+            gap.short ? "bg-error-50 text-error-700" : "bg-warning-100 text-warning-700",
+          )}
+        >
+          {gap.n} {gap.short ? "short" : "open"}
+        </span>
       )}
       <div
         role="img"

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { MOCK_PENDING, cutLine, pendingOpen } from "./data";
 import { READY_SCORE, scoreFactors } from "./score";
 import { SCENARIOS, scenarioData, type ScenarioId } from "./scenarios";
 
@@ -43,17 +42,5 @@ describe("why this score", () => {
         expect(f.attendance).toBeLessThanOrEqual(100);
         expect(f.rating).toBeLessThanOrEqual(5);
       }
-  });
-});
-
-describe("cut line", () => {
-  it("suggests the best N, N being the open places, and ranks the rest", () => {
-    for (const pg of MOCK_PENDING) {
-      const { suggested, backups } = cutLine(pg);
-      expect(suggested.length).toBe(Math.min(pendingOpen(pg), pg.candidates.length));
-      expect(suggested.length + backups.length).toBe(pg.candidates.length);
-      const scores = [...suggested, ...backups].map((c) => c.score!);
-      expect(scores).toEqual([...scores].sort((a, b) => b - a));
-    }
   });
 });

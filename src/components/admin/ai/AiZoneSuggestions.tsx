@@ -13,14 +13,14 @@ import { RejectDialog } from "./RejectDialog";
 import { RoleHeader } from "./RoleHeader";
 import { UnassignedBar } from "./UnassignedBar";
 import type { AiView } from "./useAiView";
-import { useMovedUp } from "./useMovedUp";
 import { ZoneBoard, type BoardCell } from "./ZoneBoard";
 import { ZoneHeader } from "./ZoneHeader";
 import {
   ROLES,
   isLowScore,
   openSlots,
-  splitIntoZones,
+  joinedByZone,
+  suggestForJoined,
   zoneFilled,
   zoneQuota,
   type Candidate,
@@ -85,19 +85,18 @@ function Suggestions({
 }: Omit<Props, "onPlace"> & { onConfirm: (items: Suggestion[]) => void }) {
   const { assignZone, removeJoined, rejectJoined, editRole, keepWithoutZone } = useCrewMatch();
   const waiting = useMemo(() => joined.filter((j) => !j.keptWithoutZone), [joined]);
-  const preview = useMemo(() => splitIntoZones(groups, waiting, new Date()), [groups, waiting]);
+  // Made once: a place someone leaves stays open until the AI runs again.
+  const [plan] = useState(() => suggestForJoined(groups, waiting));
+  const preview = useMemo(() => joinedByZone(groups, waiting, plan), [groups, waiting, plan]);
   const byZone = useMemo(() => {
     const m = new Map<string, Suggestion[]>();
-    for (const p of preview.placed) {
-      const g = groups.find((x) => x.zone === p.zone);
-      if (!g) continue;
-      m.set(g.id, [
-        ...(m.get(g.id) ?? []),
-        { c: p.candidate, role: p.role as Role, groupId: g.id },
+    for (const { entry, groupId } of preview.placed)
+      m.set(groupId, [
+        ...(m.get(groupId) ?? []),
+        { c: entry.candidate, role: entry.role, groupId },
       ]);
-    }
     return m;
-  }, [preview, groups]);
+  }, [preview]);
   const zones = groups.filter((g) => byZone.has(g.id));
   const all = zones.flatMap((g) => byZone.get(g.id)!);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -108,23 +107,22 @@ function Suggestions({
   const [leaving, setLeaving] = useState<{ ids: string[]; low: boolean }>({ ids: [], low: false });
   const lowOf = (people: Candidate[]) => people.filter(isLowScore).map((c) => c.id);
   const rejectLow = (ids: string[]) => setLeaving({ ids, low: true });
-  const leftIds = preview.joined.map((j) => j.candidate.id);
+  const leftIds = preview.left.map((j) => j.candidate.id);
   const unassigned = ROLES.map((role) => ({
     role,
-    candidates: preview.joined.filter((j) => j.role === role).map((j) => j.candidate),
+    candidates: preview.left.filter((j) => j.role === role).map((j) => j.candidate),
   })).filter((g) => g.candidates.length > 0);
   const [openCell, setOpenCell] = useState<string | null>(null);
   const [filter, setFilter] = useState<CoverageFilter>(null);
-  const movedUp = useMovedUp(
-    all.map((s) => s.c.id),
-    leftIds,
-  );
   const shows = (c: Candidate) =>
     filter === "ready" ? c.tier === "ready" : filter === "review" ? c.tier !== "ready" : true;
   const suggestedIn = (g: ZoneGroup, role: Role) =>
     (byZone.get(g.id) ?? []).filter((s) => s.role === role);
+  const spareIn = (role: Role) => unassigned.find((u) => u.role === role)?.candidates.length ?? 0;
+  const gapIn = (g: ZoneGroup, r: ZoneGroup["roles"][number]) =>
+    Math.max(openSlots(r) - suggestedIn(g, r.role).length, 0);
   const isShort = (g: ZoneGroup, r: ZoneGroup["roles"][number]) =>
-    openSlots(r) > suggestedIn(g, r.role).length;
+    gapIn(g, r) > 0 && spareIn(r.role) === 0;
   const shortRoles = new Set(
     groups.flatMap((g) => g.roles.filter((r) => isShort(g, r)).map((r) => r.role)),
   );
@@ -157,10 +155,8 @@ function Suggestions({
       .filter(shows);
     const roleLow = lowOf(people);
     const here = suggestedIn(g, r.role).length;
-    const spare =
-      filter === "ready" || filter === "review" || openSlots(r) === 0
-        ? []
-        : (unassigned.find((u) => u.role === r.role)?.candidates ?? []);
+    const gap = gapIn(g, r);
+    const left = spareIn(r.role);
     const confirm = (c: Candidate) => (
       <>
         <Button
@@ -184,23 +180,32 @@ function Suggestions({
           quota={r.quota}
           filled={r.filled}
           adding={here}
+          gap={{ n: gap, short: left === 0 }}
           panel={panel ? { zone: g.zone, onClose: () => setOpenCell(null) } : undefined}
         >
           <span className="text-[13px] tabular-nums">{here} suggested</span>
           <LowScoreButton count={roleLow.length} onClick={() => rejectLow(roleLow)} />
         </RoleHeader>
-        {panel && people.length === 0 && !isShort(g, r) && (
+        {panel && people.length === 0 && gap === 0 && (
           <p className="border-t border-border px-1 pt-4 text-sm text-neutral-muted">
             {filter === "ready" || filter === "review"
               ? "No one here matches the filter. Clear it to see everyone."
               : "This role is fully staffed."}
           </p>
         )}
-        {isShort(g, r) && (filter === null || filter === "short") && (
-          <p className="flex items-center gap-2 border-b border-warning-300 bg-warning-0 px-5 py-2 text-sm">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-warning-500" />
-            {openSlots(r)} needed · {here === 0 ? "no" : `only ${here}`} joined{" "}
-            {here === 1 ? "applicant" : "applicants"} to suggest here
+        {gap > 0 && (filter === null || filter === "short") && (
+          <p
+            className={cn(
+              "flex items-center gap-2 border-b px-5 py-2 text-sm",
+              left > 0 ? "border-warning-300 bg-warning-0" : "border-error-200 bg-error-0",
+            )}
+          >
+            <AlertTriangle
+              className={cn("h-4 w-4 shrink-0", left > 0 ? "text-warning-500" : "text-error-500")}
+            />
+            {left > 0
+              ? `${gap} ${gap === 1 ? "place is" : "places are"} open. Pick someone from Unassigned below, or use Suggest again.`
+              : `${openSlots(r)} needed · ${here === 0 ? "no" : `only ${here}`} joined ${here === 1 ? "applicant" : "applicants"} to suggest here`}
           </p>
         )}
         <ApplicantTable
@@ -212,13 +217,6 @@ function Suggestions({
           actions={confirm}
           wideActions={panel}
           zone={g}
-          movedUp={movedUp}
-          backups={{
-            people: spare,
-            actions: confirm,
-            note: groups.length > 1 ? `shared by every zone that needs ${r.role}` : undefined,
-            selectable: false,
-          }}
         />
       </section>
     );
@@ -399,15 +397,15 @@ function Suggestions({
       {unassigned.length > 0 && !filter && (
         <UnassignedBar
           byRole={unassigned}
-          subtitle="All zone places for these roles are filled or already suggested, so they're the backups for their role. You can keep them without a zone and assign them later."
+          subtitle="Not suggested for any zone. You can keep them without a zone and assign them later."
           defaultOpen
           selected={selected}
           onSelected={setSelected}
           actions={
             <>
               <LowScoreButton
-                count={lowOf(preview.joined.map((j) => j.candidate)).length}
-                onClick={() => rejectLow(lowOf(preview.joined.map((j) => j.candidate)))}
+                count={lowOf(preview.left.map((j) => j.candidate)).length}
+                onClick={() => rejectLow(lowOf(preview.left.map((j) => j.candidate)))}
                 className="h-9"
               />
               <Button

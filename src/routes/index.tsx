@@ -341,7 +341,22 @@ function CrewMatchPage() {
             <AiModeFrame
               title="Split into zones with AI"
               subtitle="Suggested zones for joined people without one, based on each zone's staffing needs. No one already in a zone moves."
-              actions={unzoned > 0 && !showOver && viewSwitch}
+              actions={
+                unzoned > 0 && (
+                  <>
+                    {!showOver && viewSwitch}
+                    <Button
+                      variant="brand-outline"
+                      size="ds-sm"
+                      type="button"
+                      onClick={() => setAi({ tab: "Joined" })}
+                      className="border-white/60 bg-white/10 text-white hover:border-white hover:text-white"
+                    >
+                      Suggest again
+                    </Button>
+                  </>
+                )
+              }
               onExit={() => setAi(null)}
             >
               {zone && (
@@ -366,7 +381,7 @@ function CrewMatchPage() {
               {overBanner}
               {oneZone && joined.length > 0 && <OneZoneBanner />}
               <AiZoneSuggestions
-                key={eventRun}
+                key={`${aiRun}-${eventRun}`}
                 groups={groups}
                 joined={joined}
                 onPlace={placeInZones}

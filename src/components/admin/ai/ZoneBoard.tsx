@@ -13,8 +13,6 @@ export interface BoardCell {
   filled: number;
   /** Suggested on top of them. */
   suggested: number;
-  /** Open places no one is suggested for, because joined people without a zone cover them. */
-  kept?: number;
   /** People in this cell worth a second look: the amber count in the corner. */
   review: number;
   status: CellStatus;
@@ -187,7 +185,8 @@ function Cell({
   meaning: string;
   onClick: () => void;
 }) {
-  const { group, role, filled, quota, suggested, kept, review } = cell;
+  const { group, role, filled, quota, suggested, review } = cell;
+  const gap = Math.max(quota - filled - suggested, 0);
   return (
     <td className="p-0">
       <button
@@ -196,7 +195,7 @@ function Cell({
         aria-expanded={active}
         aria-label={`${group.zone}, ${role}: ${filled} of ${quota} filled${
           suggested ? `, ${suggested} suggested` : ""
-        }${kept ? `, ${kept} kept for joined people` : ""}${review ? `, ${review} to review` : ""}. ${meaning}`}
+        }${gap ? `, ${gap} still open` : ""}${review ? `, ${review} to review` : ""}. ${meaning}`}
         onClick={onClick}
         className={cn(
           "relative flex h-14 w-full flex-col items-center justify-center rounded-lg border-2 font-semibold leading-5 tabular-nums transition-[background-color,border-color,opacity]",
@@ -209,16 +208,11 @@ function Cell({
         {filled}/{quota}
         {!!suggested && (
           <span className="whitespace-nowrap text-[11px] font-normal leading-4 tracking-tight">
-            +{suggested} suggested
+            {gap ? `+${suggested} · ${gap} open` : `+${suggested} suggested`}
           </span>
         )}
-        {!suggested && !!kept && (
-          <span
-            title="Kept for joined people who have no zone yet"
-            className="whitespace-nowrap text-[11px] font-normal leading-4 tracking-tight"
-          >
-            {kept} kept
-          </span>
+        {!suggested && gap > 0 && (
+          <span className="text-[11px] font-normal leading-4 tracking-tight">{gap} open</span>
         )}
         {review > 0 && (
           <span

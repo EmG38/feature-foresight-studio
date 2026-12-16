@@ -11,7 +11,12 @@ import {
   openSlots,
   overCapacity,
   pendingOpen,
+  joinedByZone,
+  pendingByRole,
   pendingByZone,
+  suggestForJoined,
+  suggestForRoles,
+  suggestForZones,
   pendingReadyIds,
   readyPicks,
   rejectPendingCandidate,
@@ -221,7 +226,7 @@ const picksByZone = (id: ScenarioId) => {
   const blocks = pendingByZone(d.groups, d.pending).zones.flatMap((z) =>
     z.roles.map((r) => ({ key: `${z.group.id}:${r.role}`, ...r })),
   );
-  return { d, blocks, picks: readyPicks(blocks, d.pending) };
+  return { d, blocks, picks: readyPicks(blocks) };
 };
 
 describe("scenarios", () => {
@@ -267,7 +272,7 @@ describe("scenarios", () => {
 });
 
 describe("zones get exactly what they need", () => {
-  it("Pending: never more than a role's open places, and everyone else is unassigned", () => {
+  it("Pending: exactly a role's open places, and everyone else is unassigned", () => {
     for (const id of ALL) {
       const d = scenarioData(id);
       const { zones, unassigned } = pendingByZone(d.groups, d.pending);
@@ -276,7 +281,8 @@ describe("zones get exactly what they need", () => {
         for (const r of inZones)
           expect(r.candidates.length).toBeLessThanOrEqual(Math.max(r.quota - r.filled, 0));
         const suggested = inZones.reduce((n, r) => n + r.candidates.length, 0);
-        expect(suggested).toBe(Math.min(pendingOpen(pg), pg.candidates.length));
+        const open = inZones.reduce((n, r) => n + Math.max(r.quota - r.filled, 0), 0);
+        expect(suggested).toBe(Math.min(open, pg.candidates.length));
         const rest = unassigned.find((u) => u.role === pg.role)?.candidates.length ?? 0;
         expect(suggested + rest).toBe(pg.candidates.length);
       }
@@ -299,6 +305,74 @@ describe("zones get exactly what they need", () => {
   });
 });
 
+describe("a place someone leaves stays open", () => {
+  const d = scenarioData("normal");
+  const without = (id: string) =>
+    d.pending.map((pg) => ({ ...pg, candidates: pg.candidates.filter((c) => c.id !== id) }));
+
+  it("Pending by zone: nobody moves up, and everyone else keeps their zone", () => {
+    const plan = suggestForZones(d.groups, d.pending);
+    const before = pendingByZone(d.groups, d.pending, plan);
+    expect(before).toEqual(pendingByZone(d.groups, d.pending));
+    const cell = before.zones[0]!.roles.find((r) => r.candidates.length > 1)!;
+    const gone = cell.candidates[0]!.id;
+    const after = pendingByZone(d.groups, without(gone), plan);
+    const ids = (p: typeof before) =>
+      p.zones.map((z) => z.roles.map((r) => r.candidates.map((c) => c.id)));
+    expect(ids(after)).toEqual(ids(before).map((z) => z.map((r) => r.filter((id) => id !== gone))));
+    expect(after.unassigned).toEqual(before.unassigned);
+  });
+
+  it("Pending by role: the same", () => {
+    const plan = suggestForRoles(d.pending);
+    const before = pendingByRole(d.pending, plan);
+    for (const r of before.roles) {
+      const pg = d.pending.find((x) => x.role === r.role)!;
+      expect(r.candidates.length).toBe(Math.min(pendingOpen(pg), pg.candidates.length));
+    }
+    const first = before.roles.find((r) => r.candidates.length > 1)!;
+    const after = pendingByRole(without(first.candidates[0]!.id), plan);
+    expect(after.roles.find((r) => r.role === first.role)!.candidates).toEqual(
+      first.candidates.slice(1),
+    );
+  });
+
+  it("Pending by zone: a place taken by hand drops the weakest suggestion, not the zone's need", () => {
+    const plan = suggestForZones(d.groups, d.pending);
+    const z = pendingByZone(d.groups, d.pending, plan).zones[0]!;
+    const cell = z.roles.find((r) => r.candidates.length > 1)!;
+    const groups = d.groups.map((g) =>
+      g.id !== z.group.id
+        ? g
+        : {
+            ...g,
+            roles: g.roles.map((r) => (r.role === cell.role ? { ...r, filled: r.filled + 1 } : r)),
+          },
+    );
+    const now = pendingByZone(groups, d.pending, plan).zones[0]!.roles.find(
+      (r) => r.role === cell.role,
+    )!;
+    expect(now.candidates.length).toBe(
+      Math.min(cell.candidates.length, cell.quota - cell.filled - 1),
+    );
+  });
+
+  it("Joined: everyone planned is in their zone, the rest have no place", () => {
+    const x = scenarioData("extraCrew");
+    const plan = suggestForJoined(x.groups, x.joined);
+    const { placed, left } = joinedByZone(x.groups, x.joined, plan);
+    expect(placed).toHaveLength(plan.size);
+    expect(left).toHaveLength(7);
+    const gone = placed[0]!.entry.candidate.id;
+    const again = joinedByZone(
+      x.groups,
+      x.joined.filter((j) => j.candidate.id !== gone),
+      plan,
+    );
+    expect([again.placed.length, again.left.length]).toEqual([plan.size - 1, 7]);
+  });
+});
+
 describe("low scores", () => {
   it("most roles have someone under 40, and nobody under 40 is Ready", () => {
     const withLow = MOCK_PENDING.filter((p) => p.candidates.some(isLowScore));
@@ -313,16 +387,12 @@ describe("low scores", () => {
 });
 
 describe("accept all ready", () => {
-  it("never takes more than a zone's open places or the role's event-wide need", () => {
+  it("never takes more than a zone's open places", () => {
     for (const id of ALL) {
-      const { d, blocks, picks } = picksByZone(id);
+      const { blocks, picks } = picksByZone(id);
       for (const b of blocks)
         expect(picks.get(b.key)!.length).toBeLessThanOrEqual(Math.max(b.quota - b.filled, 0));
-      for (const pg of d.pending) {
-        const taken = blocks.filter((b) => b.role === pg.role).flatMap((b) => picks.get(b.key)!);
-        expect(taken.length).toBeLessThanOrEqual(pendingOpen(pg));
-        expect(taken.every((c) => c.tier === "ready")).toBe(true);
-      }
+      expect([...picks.values()].flat().every((c) => c.tier === "ready")).toBe(true);
     }
   });
   it("offers nobody once every zone is filled", () => {
