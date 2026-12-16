@@ -31,7 +31,7 @@ export function SuggestSetupDialog({ open, onOpenChange, onSuggest }: Props) {
     {
       id: "zones",
       title: "Pick and place them in zones",
-      help: "Uses each zone's staffing needs and suggests a supervisor for each zone without one. One notification per applicant.",
+      help: "Uses each zone's staffing needs. One notification per applicant.",
     },
   ];
   return (

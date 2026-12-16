@@ -6,7 +6,8 @@ import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 interface Props {
   title: string;
   subtitle: string;
-  onExit: () => void;
+  /** Left out when the mode has its own way out, like "Discard draft". */
+  onExit?: () => void;
   actions?: ReactNode;
   children: ReactNode;
 }
@@ -26,17 +27,19 @@ export function AiModeFrame({ title, subtitle, onExit, actions, children }: Prop
           <p className="text-sm font-semibold">{title}</p>
           <p className="text-xs text-white/75">{subtitle}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {actions}
-          <Button
-            variant="brand-outline"
-            size="ds-sm"
-            type="button"
-            onClick={onExit}
-            className="border-white/60 bg-white/10 text-white hover:border-white hover:text-white"
-          >
-            <X className="h-3.5 w-3.5" /> Exit AI mode
-          </Button>
+          {onExit && (
+            <Button
+              variant="brand-outline"
+              size="ds-sm"
+              type="button"
+              onClick={onExit}
+              className="border-white/60 bg-white/10 text-white hover:border-white hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" /> Exit AI mode
+            </Button>
+          )}
         </div>
       </div>
       {children}

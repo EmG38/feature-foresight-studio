@@ -105,7 +105,7 @@ export function ApproveDialog({
           <div className="flex flex-col gap-3">
             <ProfileCard
               name={single.c.name}
-              sub={`${place ? "Role" : "Requested Role"}: ${single.role}${ai && single.zone ? ` · ${single.zone}` : noZone ? " · No zone" : ""}`}
+              sub={`${place ? "Role" : "Requested Role"}: ${single.role}${single.zone ? ` · ${single.zone}` : noZone ? " · No zone" : ""}`}
             />
             {single.c.headsUp && <HeadsUpNote>{single.c.headsUp}</HeadsUpNote>}
           </div>

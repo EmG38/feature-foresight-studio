@@ -10,8 +10,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
-  SCENARIOS,
   scenarioLabel,
+  scenariosFor,
   type ScenarioId,
   type ScenarioOption,
   type ScenarioTab,
@@ -21,8 +21,8 @@ import { cn } from "@/lib/utils";
 const STORAGE_KEY = "prototype-bar-collapsed";
 
 interface Props {
-  proposal: 1 | 2;
-  onProposal: (p: 1 | 2) => void;
+  proposal: 1 | 2 | 3;
+  onProposal: (p: 1 | 2 | 3) => void;
   tab: ScenarioTab;
   scenario: ScenarioId;
   onScenario: (s: ScenarioOption) => void;
@@ -71,12 +71,17 @@ export function PrototypeBar({ proposal, onProposal, tab, scenario, onScenario }
                   label: "Proposal 2",
                   tip: "One zone-first AI view, with a single-zone hint",
                 },
+                {
+                  value: 3,
+                  label: "Proposal 3",
+                  tip: "AI drafts the whole plan; you fix exceptions and publish once",
+                },
               ]}
             />
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger className="flex h-7 items-center gap-2 rounded-full bg-white/10 px-3 outline-none hover:bg-white/20 focus-visible:ring-1 focus-visible:ring-white">
                 <span className="text-white/60">Scenario</span>
-                {scenarioLabel(scenario, tab)}
+                {scenarioLabel(scenario, tab, proposal)}
                 <ChevronDown className="h-3.5 w-3.5 text-white/70" />
               </DropdownMenuTrigger>
               <DropdownMenuContent
@@ -87,7 +92,7 @@ export function PrototypeBar({ proposal, onProposal, tab, scenario, onScenario }
                 <DropdownMenuLabel className="text-xs font-medium text-white/50">
                   {tab} tab
                 </DropdownMenuLabel>
-                {SCENARIOS[tab].map((s) => (
+                {scenariosFor(proposal, tab).map((s) => (
                   <DropdownMenuItem
                     key={s.id}
                     onSelect={() => onScenario(s)}

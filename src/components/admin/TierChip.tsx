@@ -1,8 +1,15 @@
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Info } from "lucide-react";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { isLowScore, type Candidate } from "@/lib/crew-match/data";
+import type { Candidate } from "@/lib/crew-match/data";
+import { BANDS, bandOf, type Band } from "@/lib/crew-match/score";
+
+const BAND_CLASS: Record<Band, string> = {
+  ready: "bg-success-subtle text-success-hover",
+  review: "bg-neutral-100 text-neutral-700",
+  low: "border border-error-200 bg-error-0 text-error-500",
+};
 
 interface Props {
   c: Candidate;
@@ -10,22 +17,18 @@ interface Props {
   onClick?: (() => void) | undefined;
 }
 
-/** The applicant's score, with an amber icon beside it when there's something to check first. */
+/** The applicant's score and its band ("88 · Ready"), with an amber icon beside it when there's something to check first. */
 export function TierChip({ c, onClick }: Props) {
+  const band = c.score != null ? bandOf(c.score) : "review";
   const cls = cn(
     "inline-flex items-center gap-1.5 whitespace-nowrap rounded-pill px-2.5 py-1 text-xs font-medium",
-    isLowScore(c)
-      ? "border border-error-200 bg-error-0 text-error-500"
-      : c.tier === "ready"
-        ? "bg-success-subtle text-success-hover"
-        : "bg-warning-subtle text-warning",
+    BAND_CLASS[band],
     onClick && "score-chip-btn cursor-pointer",
   );
   const body = (
     <>
       <ScoringSpark className="h-3 w-3" />
-      {c.score ?? "–"}
-      {c.tier === "ready" && " · Ready"}
+      {c.score ?? "–"} · {BANDS[band].label}
     </>
   );
   return (
@@ -61,6 +64,43 @@ export function TierChip({ c, onClick }: Props) {
           </Tooltip>
         </TooltipProvider>
       )}
+    </span>
+  );
+}
+
+/** The Score column title, with the three bands explained behind the (i). */
+export function ScoreHeading() {
+  return (
+    <span className="inline-flex items-center gap-1">
+      Score
+      <TooltipProvider delayDuration={150}>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button type="button" aria-label="What the scores mean" className="rounded p-0.5">
+              <Info className="h-3.5 w-3.5" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent className="bg-neutral-950 px-3 py-2.5 text-white">
+            <ul className="flex flex-col gap-2">
+              {(["ready", "review", "low"] as const).map((b) => (
+                <li key={b} className="flex items-center gap-2">
+                  <span
+                    className={cn(
+                      "w-16 rounded-pill px-2 py-0.5 text-center text-xs font-medium",
+                      BAND_CLASS[b],
+                    )}
+                  >
+                    {BANDS[b].label}
+                  </span>
+                  <span>
+                    <strong className="font-medium">{BANDS[b].range}.</strong> {BANDS[b].help}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
     </span>
   );
 }

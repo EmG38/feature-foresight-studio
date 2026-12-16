@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { CrewMatchProvider } from "./store";
 import { useCrewMatch } from "./context";
 import { MOCK_GROUPS, MOCK_PENDING, ONE_ZONE_GROUPS, pendingByZone } from "./data";
+import { draftPlan, nextBackup } from "./plan";
 
 afterEach(cleanup);
 const setup = () => renderHook(() => useCrewMatch(), { wrapper: CrewMatchProvider });
@@ -144,5 +145,43 @@ describe("Edit Role on Joined", () => {
     expect(result.current.joined.find((j) => j.candidate.id === "c1")?.role).toBe(missing);
     // Back where it started: nobody extra is counted in the zone.
     expect(result.current.groups.find((g) => g.id === z.id)).toEqual(z);
+  });
+});
+
+describe("Who accepted them", () => {
+  it("records AI or manual, and keeps it when they get a zone", () => {
+    const { result } = setup();
+    act(() => result.current.approve(["c1", "c2"], { suggested: ["c1"] }));
+    const via = (id: string) =>
+      [...result.current.joined, ...result.current.placed].find((e) => e.candidate.id === id)
+        ?.accepted?.via;
+    expect([via("c1"), via("c2")]).toEqual(["ai", "manual"]);
+    const z = result.current.groups.find((g) => g.roles.some((r) => r.role === "Security"))!;
+    act(() => result.current.assignZone(["c1"], z.id));
+    expect(via("c1")).toBe("ai");
+    act(() => result.current.unassignZone(["c1"]));
+    expect(via("c1")).toBe("ai");
+  });
+});
+
+describe("Staffing plan in the app", () => {
+  it("publishes once, and offers a declined place to the next backup", () => {
+    const { result } = setup();
+    act(() => result.current.setPlan(draftPlan(result.current)));
+    act(() => result.current.publishPlan());
+    expect(result.current.plan).toBeNull();
+    const no = result.current.placed.find(
+      (e) => e.contract === "declined" && nextBackup(result.current.pending, e.role),
+    )!;
+    const next = nextBackup(result.current.pending, no.role)!;
+    const n = result.current.placed.length;
+    act(() => result.current.offerToBackup([no.candidate.id]));
+    expect(result.current.placed).toHaveLength(n);
+    expect(result.current.placed.find((e) => e.candidate.id === next.id)).toMatchObject({
+      zone: no.zone,
+      role: no.role,
+      contract: "sent",
+    });
+    expect(result.current.removed[0]).toMatchObject({ reason: "Declined the contract" });
   });
 });

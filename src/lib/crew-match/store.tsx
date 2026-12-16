@@ -7,7 +7,9 @@ import {
   countFilled,
   rejectPendingCandidate,
   removePlaced,
+  carried,
   CURRENT_ROLE,
+  CURRENT_USER,
   splitIntoZones as splitIntoZonesFn,
   type JoinedEntry,
   type MovedEntry,
@@ -16,6 +18,7 @@ import {
   type ZoneGroup,
 } from "./data";
 import { CrewMatchContext } from "./context";
+import { nextBackup, publishPlan as publishPlanFn, type Plan } from "./plan";
 import { scenarioData, type ScenarioId } from "./scenarios";
 
 interface Snapshot {
@@ -25,6 +28,7 @@ interface Snapshot {
   placed: MovedEntry[];
   rejected: MovedEntry[];
   removed: MovedEntry[];
+  plan?: Plan | null;
 }
 
 /** Single in-memory source of truth shared by Crew Match and Zones (resets on reload). */
@@ -42,6 +46,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
   const [placed, setPlaced] = useState<MovedEntry[]>(start.placed);
   const [rejected, setRejected] = useState<MovedEntry[]>(start.rejected);
   const [removed, setRemoved] = useState<MovedEntry[]>(start.removed);
+  const [plan, setPlan] = useState<Plan | null>(null);
   const setScenario = (id: ScenarioId) => {
     // An Undo left over from the previous event would bring its data back.
     toast.dismiss();
@@ -49,7 +54,15 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     restore(scenarioData(id));
   };
 
-  const snapshot = (): Snapshot => ({ groups, pending, joined, placed, rejected, removed });
+  const snapshot = (): Snapshot => ({
+    groups,
+    pending,
+    joined,
+    placed,
+    rejected,
+    removed,
+    plan,
+  });
   const restore = (s: Snapshot) => {
     setGroups(s.groups);
     setPending(s.pending);
@@ -57,6 +70,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setPlaced(s.placed);
     setRejected(s.rejected);
     setRemoved(s.removed);
+    setPlan(s.plan ?? null);
   };
   /** Every mutating action gets the same acknowledgment: a toast naming what happened, with a real Undo. */
   const notify = (message: string, prev: Snapshot, description?: string) =>
@@ -207,8 +221,9 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         candidate: entry.candidate,
         zone: g.zone,
         role: entry.role,
-        shift: g.shift,
+        shift: entry.shift ?? g.shift,
         date: now,
+        ...carried(entry),
       });
     }
     if (moved.length === 0) return;
@@ -244,6 +259,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
       shift?: string;
       groupId?: string;
       zoneOf?: Record<string, string | null>;
+      suggested?: string[];
     } = {},
   ) => {
     const prev = snapshot();
@@ -258,6 +274,11 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
           role: opts.role ?? pg.role,
           date: now,
           shift: opts.shift,
+          accepted: {
+            by: CURRENT_USER,
+            via: opts.suggested?.includes(c.id) ? "ai" : "manual",
+            at: now,
+          },
           ...(opts.zoneOf?.[c.id] === null ? { keptWithoutZone: true } : {}),
         });
       return taken.length
@@ -281,6 +302,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
           role: j.role,
           shift: j.shift ?? g.shift,
           date: now,
+          ...carried(j),
         });
       } else stay.push(j);
     }
@@ -377,6 +399,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
           role: j.role,
           shift: j.shift ?? g.shift,
           date: now,
+          ...carried(j),
         });
       }
     }
@@ -415,7 +438,12 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setGroups(gs);
     setPlaced((x) => x.filter((m) => !want.has(m.candidate.id)));
     setJoined((x) => [
-      ...back.map((m) => ({ candidate: m.candidate, role: m.role as Role, date: m.date })),
+      ...back.map((m) => ({
+        candidate: m.candidate,
+        role: m.role as Role,
+        date: m.date,
+        ...carried(m),
+      })),
       ...x,
     ]);
     notify(
@@ -423,6 +451,76 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         ? `${back[0]!.candidate.name} has no zone now`
         : `Unassigned ${back.length} people`,
       prev,
+    );
+  };
+
+  /** Proposal 3: every decision in the draft happens now, in one go. */
+  const publishPlan = () => {
+    if (!plan) return;
+    // An Undo of an earlier change would bring the draft back.
+    toast.dismiss();
+    const prev = snapshot();
+    const next = publishPlanFn(prev, plan, new Date());
+    const sent = applicants.reduce((n, pg) => n + pg.candidates.length, 0);
+    const left = next.pending.reduce((n, pg) => n + pg.candidates.length, 0);
+    const n = sent - left - (next.rejected.length - rejected.length);
+    restore({ ...next, plan: null });
+    notifyAfterPopup(
+      n > 0
+        ? `Plan published. ${n} ${n === 1 ? "contract" : "contracts"} sent.`
+        : "Plan published.",
+      prev,
+    );
+  };
+
+  /** Someone declined: they leave the event and the next backup for the role gets their place. */
+  const offerToBackup = (ids: string[]) => {
+    const prev = snapshot();
+    const now = new Date();
+    let queue = pending;
+    const swaps = new Map<string, MovedEntry["candidate"]>();
+    for (const e of [...placed, ...joined]) {
+      if (!ids.includes(e.candidate.id) || e.contract !== "declined") continue;
+      const c = nextBackup(queue, e.role);
+      if (!c) continue;
+      swaps.set(e.candidate.id, c);
+      queue = queue.map((pg) => ({
+        ...pg,
+        candidates: pg.candidates.filter((x) => x.id !== c.id),
+      }));
+    }
+    if (swaps.size === 0) return;
+    const offer = <T extends JoinedEntry | MovedEntry>(e: T): T => {
+      const c = swaps.get(e.candidate.id);
+      return c
+        ? {
+            ...e,
+            candidate: c,
+            date: now,
+            accepted: { by: CURRENT_USER, via: "ai", at: now },
+            contract: "sent",
+          }
+        : e;
+    };
+    const out = [...placed, ...joined]
+      .filter((e) => swaps.has(e.candidate.id))
+      .map((e) => ({
+        ...e,
+        date: now,
+        reason: "Declined the contract",
+        source: CURRENT_ROLE,
+      }));
+    setPending(queue);
+    setPlaced(placed.map(offer));
+    setJoined(joined.map(offer));
+    setRemoved([...out, ...removed]);
+    const names = [...swaps.values()].map((c) => c.name);
+    notify(
+      names.length === 1 ? `Offered to ${names[0]}` : `Offered to ${names.length} backups`,
+      prev,
+      names.length === 1
+        ? `${out[0]!.candidate.name} moved to Removed.`
+        : "Those who declined moved to Removed.",
     );
   };
 
@@ -457,7 +555,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         gs = bump(gs, m.zone, change.role, 1);
         return [{ ...m, ...change }];
       }
-      unzoned.push({ candidate: m.candidate, date: now, ...change });
+      unzoned.push({ candidate: m.candidate, date: now, ...carried(m), ...change });
       return [];
     });
     const nextJoined = joined.map((j) => {
@@ -502,6 +600,10 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         unassignZone,
         editRole,
         keepWithoutZone,
+        plan,
+        setPlan,
+        publishPlan,
+        offerToBackup,
         scenario,
         setScenario,
       }}

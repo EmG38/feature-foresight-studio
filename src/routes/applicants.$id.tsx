@@ -16,6 +16,7 @@ import {
 import { AdminShell } from "@/components/admin/AdminShell";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { initials, type Candidate } from "@/lib/crew-match/data";
+import { scoreFactors } from "@/lib/crew-match/score";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
@@ -74,6 +75,8 @@ function ProfilePage() {
       </AdminShell>
     );
   }
+  // The same numbers the score is built from.
+  const facts = c.score != null ? scoreFactors(c.id, c.score) : undefined;
   const v = (label: string, value: string, opts?: { error?: string }) => ({
     label,
     value,
@@ -112,14 +115,15 @@ function ProfilePage() {
               <span>Role: {role}</span>
               <span>·</span>
               <Star className="h-4 w-4 fill-current" />
-              <span className="font-medium text-primary-foreground">5.00</span>
-              <span>Excellent</span>
+              <span className="font-medium text-primary-foreground">
+                {facts ? facts.rating.toFixed(1) : "–"}
+              </span>
             </p>
             <div className="mt-2 flex gap-8">
               {[
-                ["5", "Events"],
+                [facts ? String(facts.pastRole) : "–", `Events as ${role}`],
                 ["0h 00m", "Working Hours"],
-                ["100%", "Attendance"],
+                [facts ? `${facts.attendance}%` : "–", "Attendance"],
               ].map(([n, l]) => (
                 <div key={l}>
                   <div className="text-xl font-semibold">{n}</div>

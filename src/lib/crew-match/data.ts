@@ -1,3 +1,5 @@
+import type { ContractStatus } from "./score";
+
 /** Fixed staffing roles used across the whole product. */
 export const ROLES = [
   "Traffic",
@@ -29,6 +31,20 @@ export interface Candidate {
   headsUp?: string;
 }
 
+/** Who accepted someone, how and when. Kept with them wherever they move. */
+export interface Accepted {
+  by: string;
+  /** ai: an AI suggestion the admin accepted. manual: the admin picked them. */
+  via: "ai" | "manual";
+  at: Date;
+}
+/** Goes along with a person between Joined and the zones. */
+export interface Carried {
+  accepted?: Accepted | undefined;
+  contract?: ContractStatus | undefined;
+}
+export const carried = (e: Carried): Carried => ({ accepted: e.accepted, contract: e.contract });
+
 /** Who rejected or removed someone. Always a person. */
 export type RejectionSource = "admin" | "superAdmin";
 export const SOURCE_LABEL: Record<RejectionSource, string> = {
@@ -37,6 +53,13 @@ export const SOURCE_LABEL: Record<RejectionSource, string> = {
 };
 /** Mock logged-in role used for every new manual rejection. */
 export const CURRENT_ROLE: RejectionSource = "superAdmin";
+export const CURRENT_USER = "Nora A.";
+
+export const acceptedLabel = (a: Accepted) => {
+  const day = a.at.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const time = a.at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return `${a.via === "ai" ? `Accepted by ${a.by} via AI suggestion` : `Accepted manually by ${a.by}`} · ${day}, ${time}`;
+};
 
 /**
  * A zone's staffing need for one role (quota) and how many are already placed there (filled).
@@ -60,12 +83,12 @@ export interface ZoneGroup {
 }
 
 /** Someone who has left Pending: joined into a zone, rejected (never joined), or removed after joining. */
-export interface MovedEntry {
+export interface MovedEntry extends Carried {
   candidate: Candidate;
   /** Set once they're placed in a zone (Split into zones, or Remove's source entry). Absent for a Pending-stage rejection — there's no zone yet to attach. */
   zone?: string;
   role: string;
-  shift?: string;
+  shift?: string | undefined;
   date: Date;
   reason?: string;
   source?: RejectionSource;
@@ -84,7 +107,7 @@ export interface PendingRoleGroup {
 }
 
 /** Accepted for a role, but not yet placed into a zone. Split into zones consumes this pool. */
-export interface JoinedEntry {
+export interface JoinedEntry extends Carried {
   candidate: Candidate;
   role: Role;
   date: Date;
@@ -564,40 +587,30 @@ const EXTRA_ROLES: Record<string, Role[]> = {
   "z4-media": ["Host", "Security"],
   "z5-food": ["Security"],
 };
-const FIRST = [
-  "Abdullah",
-  "Sara",
-  "Mohammed",
-  "Maha",
-  "Ali",
-  "Dana",
-  "Hamad",
-  "Nouf",
-  "Sultan",
-  "Rawan",
-  "Ibrahim",
-  "Ghada",
-  "Mansour",
-  "Lina",
-  "Waleed",
-  "Asma",
-  "Ziyad",
-  "Hind",
-  "Majid",
-  "Reema",
-];
-const LAST = [
-  "Al-Harbi",
-  "Al-Otaibi",
-  "Al-Qahtani",
-  "Al-Shehri",
-  "Al-Malki",
-  "Al-Zahrani",
-  "Al-Juhani",
-  "Al-Enezi",
-  "Al-Balawi",
-  "Al-Shammari",
-];
+const FIRST =
+  "Abdullah Sara Mohammed Maha Ali Dana Hamad Nouf Sultan Rawan Ibrahim Ghada Mansour Lina Waleed Asma Ziyad Hind Majid Reema Khalid Amal Saad Layla Fahad Mona Bandar Salma Yazeed Huda Nasser Areej".split(
+    " ",
+  );
+const LAST =
+  "Al-Harbi Al-Otaibi Al-Qahtani Al-Shehri Al-Malki Al-Zahrani Al-Juhani Al-Enezi Al-Balawi Al-Shammari Al-Dosari Al-Mutairi Al-Ghamdi Al-Rashidi Al-Subaie Al-Anazi Al-Tamimi Al-Amri Al-Khaldi Al-Yami".split(
+    " ",
+  );
+/** Every first and last name pair once, without the hand-written people's names. */
+const NAMES: string[] = (() => {
+  const taken = new Set([
+    "Hassan Mahmoud",
+    "Sara Haddad",
+    ...BASE_GROUPS.flatMap((g) => g.roles.flatMap((r) => r.candidates.map((c) => c.name))),
+  ]);
+  return Array.from(
+    { length: FIRST.length * LAST.length },
+    (_, k) =>
+      `${FIRST[k % FIRST.length]} ${LAST[(k + Math.floor(k / FIRST.length)) % LAST.length]}`,
+  ).filter((n) => !taken.has(n));
+})();
+/** Where each mock list starts taking names, so no two people ever share one. */
+const JOINED_NAMES = 220;
+export const REMOVED_NAMES = 500;
 const NAT = ["Saudi Arabia", "Saudi Arabia", "Saudi Arabia", "Yemen", "Egypt", "Jordan"];
 const REASONS: Record<Candidate["tier"], string[]> = {
   ready: [
@@ -647,7 +660,7 @@ function expand(base: GenZone[]): GenZone[] {
         id: `g${i}`,
         staffId: `#${115000 + i * 7}`,
         nationality: NAT[i % NAT.length]!,
-        name: `${FIRST[i % FIRST.length]} ${LAST[(i * 3) % LAST.length]}`,
+        name: NAMES[i]!,
         tier: t,
         score,
         reason: REASONS[t][i % 3]!,
@@ -674,7 +687,7 @@ function expand(base: GenZone[]): GenZone[] {
             id: `g${i}`,
             staffId: `#${115000 + i * 7}`,
             nationality: NAT[i % NAT.length]!,
-            name: `${FIRST[(i * 7) % FIRST.length]} ${LAST[(i * 3 + 1) % LAST.length]}`,
+            name: NAMES[i]!,
             tier: "ready",
             score: 80 + ((i * 7) % 18),
             reason: REASONS.ready[i % 3]!,
@@ -813,6 +826,15 @@ export const countFilled = (
       ) + joined.filter((j) => j.role === pg.role && !j.keptWithoutZone).length,
   }));
 
+/** Best score first. */
+export const byScore = (a: Candidate, b: Candidate) => (b.score ?? 0) - (a.score ?? 0);
+
+/** The cut line: as many people as the role still needs are suggested, the rest are ranked backups. */
+export function cutLine(pg: PendingRoleGroup): { suggested: Candidate[]; backups: Candidate[] } {
+  const ranked = [...pg.candidates].sort(byScore);
+  return { suggested: ranked.slice(0, pendingOpen(pg)), backups: ranked.slice(pendingOpen(pg)) };
+}
+
 /**
  * Ids "Accept All Ready" touches for one role: whoever is still Ready right now, best score
  * first, capped at the role's remaining event-wide open capacity.
@@ -918,8 +940,9 @@ export function splitIntoZones(
         candidate: entry.candidate,
         zone: target.g.zone,
         role: r,
-        shift: target.g.shift,
+        shift: entry.shift ?? target.g.shift,
         date: now,
+        ...carried(entry),
       });
     }
   }
@@ -1084,20 +1107,25 @@ export function overCapacity(
 }
 
 /** Mock people who already joined, so many per role. */
-export const joinedCrew = (counts: [Role, number][]): JoinedEntry[] =>
+export const joinedCrew = (counts: [Role, number][], firstName = JOINED_NAMES): JoinedEntry[] =>
   counts
     .flatMap(([r, n]) => Array.from({ length: n }, () => r))
     .map((r, i) => ({
       role: r,
       date: new Date(Date.UTC(2026, 10, 10 + (i % 6), 9)),
+      accepted: {
+        by: "Sara K.",
+        via: i % 3 === 2 ? "manual" : "ai",
+        at: new Date(Date.UTC(2026, 10, 10 + (i % 6), 6 + (i % 8), (i * 13) % 60)),
+      },
       candidate: {
         id: `j${i}`,
-        staffId: `#${113200 + i * 13}`,
+        staffId: `#${110800 + i * 13}`,
         nationality: NAT[(i * 2) % NAT.length]!,
-        name: `${FIRST[(i * 5 + 2) % FIRST.length]} ${LAST[(i * 7 + 4) % LAST.length]}`,
+        name: NAMES[firstName + i]!,
         tier: i % 4 === 3 ? "review" : "ready",
         // Every eighth person joined with a score under 40, for example through a manual approve.
-        score: i % 8 === 7 ? 31 + (i % 7) : i % 4 === 3 ? 66 + (i % 16) : 97 - (i % 16),
+        score: i % 8 === 7 ? 31 + (i % 7) : i % 4 === 3 ? 58 + (i % 16) : 97 - (i % 16),
         reason: REASONS[i % 4 === 3 ? "review" : "ready"][i % 3]!,
         scoredMinutesAgo: 1440 + i * 35,
       },

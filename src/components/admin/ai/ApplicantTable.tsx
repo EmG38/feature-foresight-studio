@@ -1,10 +1,19 @@
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { ArrowUp, ChevronDown } from "lucide-react";
 import { ApplicantDetailDialog } from "@/components/admin/ApplicantDetailDialog";
-import { TierChip } from "@/components/admin/TierChip";
+import { ScoreHeading, TierChip } from "@/components/admin/TierChip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { LOW_SCORE, initials, type Candidate, type Role } from "@/lib/crew-match/data";
+import {
+  LOW_SCORE,
+  initials,
+  type Candidate,
+  type Role,
+  type ZoneGroup,
+} from "@/lib/crew-match/data";
+import { whyPerson } from "@/lib/crew-match/score";
 import { SelectAllCheckbox } from "./BulkToolbar";
 
 interface Props {
@@ -15,10 +24,40 @@ interface Props {
   selected: Set<string>;
   onSelected: (next: Set<string>) => void;
   actions: (c: Candidate) => ReactNode;
+  /** Set when these people are in, or suggested for, one zone. */
+  zone?: ZoneGroup | undefined;
+  /** Just promoted after someone above the cut line left. */
+  movedUp?: Set<string> | undefined;
+  /** Under the cut line: ranked, folded away until asked for. */
+  backups?:
+    | {
+        people: Candidate[];
+        actions: (c: Candidate) => ReactNode;
+        /** Who else they could step in for, like "shared by 5 zones". */
+        note?: string | undefined;
+        /** A search found someone in here. */
+        forceOpen?: boolean | undefined;
+        /** Off where the same people are also listed, and can be ticked, further down. */
+        selectable?: boolean | undefined;
+      }
+    | undefined;
 }
 
-/** The one table of every AI view: checkbox, ID, Applicant, Score, Actions. */
-export function ApplicantTable({ label, role, people, selected, onSelected, actions }: Props) {
+/** The one table of every AI view: checkbox, ID, Applicant, Score, Actions, then the backups. */
+export function ApplicantTable({
+  label,
+  role,
+  people,
+  selected,
+  onSelected,
+  actions,
+  zone,
+  movedUp,
+  backups,
+}: Props) {
+  const [expanded, setExpanded] = useState(false);
+  const spare = backups?.people ?? [];
+  const open = expanded || !!backups?.forceOpen;
   const on = people.filter((c) => selected.has(c.id)).length;
   const set = (list: Candidate[], add: boolean) => {
     const n = new Set(selected);
@@ -28,37 +67,87 @@ export function ApplicantTable({ label, role, people, selected, onSelected, acti
     }
     onSelected(n);
   };
+  if (people.length === 0 && spare.length === 0) return null;
   return (
-    <table className="w-full text-sm">
-      <thead className="bg-muted text-xs text-neutral-muted">
-        <tr className="text-left">
-          <th className="w-12 px-4 py-3">
-            <SelectAllCheckbox
-              label={label}
-              selected={on}
-              total={people.length}
-              onChange={() => set(people, on < people.length)}
+    <TooltipProvider delayDuration={350}>
+      <table className="w-full table-fixed text-sm">
+        <thead
+          className={cn(
+            "bg-muted text-xs text-neutral-muted",
+            people.length === 0 && !open && "sr-only",
+          )}
+        >
+          <tr className="text-left">
+            <th className="w-12 px-4 py-3">
+              {people.length > 0 && (
+                <SelectAllCheckbox
+                  label={label}
+                  selected={on}
+                  total={people.length}
+                  onChange={() => set(people, on < people.length)}
+                />
+              )}
+            </th>
+            <th className="w-[16%] px-3 py-3 font-medium">ID</th>
+            <th className="px-3 py-3 font-medium">Applicant</th>
+            <th className="w-[22%] px-3 py-3 font-medium">
+              <ScoreHeading />
+            </th>
+            <th className="w-64 px-3 py-3 font-medium">Actions</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {people.map((c) => (
+            <Row
+              key={c.id}
+              c={c}
+              role={role}
+              selected={selected.has(c.id)}
+              onToggle={() => set([c], !selected.has(c.id))}
+              actions={actions(c)}
+              zone={zone}
+              movedUp={movedUp?.has(c.id)}
             />
-          </th>
-          <th className="w-[16%] px-3 py-3 font-medium">ID</th>
-          <th className="px-3 py-3 font-medium">Applicant</th>
-          <th className="w-[22%] px-3 py-3 font-medium">Score</th>
-          <th className="w-64 px-3 py-3 font-medium">Actions</th>
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-border">
-        {people.map((c) => (
-          <Row
-            key={c.id}
-            c={c}
-            role={role}
-            selected={selected.has(c.id)}
-            onToggle={() => set([c], !selected.has(c.id))}
-            actions={actions(c)}
-          />
-        ))}
-      </tbody>
-    </table>
+          ))}
+        </tbody>
+        {spare.length > 0 && (
+          <tbody className="divide-y divide-border border-t border-border">
+            <tr>
+              <td colSpan={5} className="p-0">
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => setExpanded(!open)}
+                  className="flex w-full items-center gap-2 bg-muted/70 px-4 py-2.5 text-left text-[13px] hover:bg-muted"
+                >
+                  <ChevronDown
+                    className={cn(
+                      "h-4 w-4 text-neutral-muted transition-transform",
+                      !open && "-rotate-90",
+                    )}
+                  />
+                  <span className="font-medium">Backups ({spare.length}), ranked</span>
+                  {backups?.note && <span className="text-neutral-muted">· {backups.note}</span>}
+                </button>
+              </td>
+            </tr>
+            {open &&
+              spare.map((c) => (
+                <Row
+                  key={c.id}
+                  c={c}
+                  role={role}
+                  selected={backups?.selectable !== false && selected.has(c.id)}
+                  onToggle={
+                    backups?.selectable === false ? undefined : () => set([c], !selected.has(c.id))
+                  }
+                  actions={backups!.actions(c)}
+                />
+              ))}
+          </tbody>
+        )}
+      </table>
+    </TooltipProvider>
   );
 }
 
@@ -68,38 +157,56 @@ function Row({
   selected,
   onToggle,
   actions,
+  zone,
+  movedUp = false,
 }: {
   c: Candidate;
   role: Role;
   selected: boolean;
-  onToggle: () => void;
+  onToggle?: (() => void) | undefined;
   actions: ReactNode;
+  zone?: ZoneGroup | undefined;
+  movedUp?: boolean | undefined;
 }) {
   const navigate = useNavigate();
   const [detailsOpen, setDetailsOpen] = useState(false);
   return (
     <tr className={cn("hover:bg-muted/60", selected && "bg-primary-subtle")}>
       <td className="px-4 py-3">
-        <input
-          type="checkbox"
-          aria-label={`Select ${c.name}`}
-          checked={selected}
-          onChange={onToggle}
-          className="h-4 w-4 accent-primary"
-        />
+        {onToggle && (
+          <input
+            type="checkbox"
+            aria-label={`Select ${c.name}`}
+            checked={selected}
+            onChange={onToggle}
+            className="h-4 w-4 accent-primary"
+          />
+        )}
       </td>
       <td className="px-3 py-3 text-neutral-muted">{c.staffId}</td>
       <td className="px-3 py-3">
-        <button
-          type="button"
-          onClick={() => navigate({ to: "/applicants/$id", params: { id: c.id } })}
-          className="flex items-center gap-2.5 font-medium hover:text-primary"
-        >
-          <span className="flex h-8 w-8 items-center justify-center rounded-pill bg-primary-subtle text-xs font-semibold text-primary">
-            {initials(c.name)}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={() => navigate({ to: "/applicants/$id", params: { id: c.id } })}
+              className="flex items-center gap-2.5 text-left font-medium hover:text-primary"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-primary-subtle text-xs font-semibold text-primary">
+                {initials(c.name)}
+              </span>
+              {c.name}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="top" align="start" className="bg-neutral-950 px-3 py-2 text-white">
+            {whyPerson(c, role)}
+          </TooltipContent>
+        </Tooltip>
+        {movedUp && (
+          <span className="ml-10.5 mt-0.5 flex items-center gap-1 text-xs text-primary">
+            <ArrowUp className="h-3 w-3" /> Moved up from backups
           </span>
-          {c.name}
-        </button>
+        )}
       </td>
       <td className="px-3 py-3">
         <TierChip c={c} onClick={c.score != null ? () => setDetailsOpen(true) : undefined} />
@@ -108,6 +215,7 @@ function Row({
           onOpenChange={setDetailsOpen}
           candidate={c}
           role={role}
+          zone={zone}
         />
       </td>
       <td className="px-3 py-3">

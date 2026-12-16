@@ -7,8 +7,11 @@ import { useCrewMatch } from "@/lib/crew-match/context";
 import { ApproveDialog } from "./ApproveDialog";
 import { ApplicantTable, LowScoreButton } from "./ApplicantTable";
 import { BulkToolbar } from "./BulkToolbar";
+import { CoverageStrip, type CoverageFilter } from "./CoverageStrip";
 import { RejectDialog } from "./RejectDialog";
+import { RoleHeader } from "./RoleHeader";
 import { UnassignedBar } from "./UnassignedBar";
+import { useMovedUp } from "./useMovedUp";
 import { ZoneHeader } from "./ZoneHeader";
 import {
   ROLES,
@@ -98,6 +101,24 @@ function Suggestions({
     role,
     candidates: preview.joined.filter((j) => j.role === role).map((j) => j.candidate),
   })).filter((g) => g.candidates.length > 0);
+  const [filter, setFilter] = useState<CoverageFilter>(null);
+  const movedUp = useMovedUp(
+    all.map((s) => s.c.id),
+    leftIds,
+  );
+  const shows = (c: Candidate) =>
+    filter === "ready" ? c.tier === "ready" : filter === "review" ? c.tier !== "ready" : true;
+  const suggestedIn = (g: ZoneGroup, role: Role) =>
+    (byZone.get(g.id) ?? []).filter((s) => s.role === role);
+  const isShort = (g: ZoneGroup, r: ZoneGroup["roles"][number]) =>
+    openSlots(r) > suggestedIn(g, r.role).length;
+  const shortRoles = new Set(
+    groups.flatMap((g) => g.roles.filter((r) => isShort(g, r)).map((r) => r.role)),
+  );
+  const shownZones =
+    filter === "short"
+      ? groups.filter((g) => g.roles.some((r) => isShort(g, r)))
+      : zones.filter((g) => byZone.get(g.id)!.some((s) => shows(s.c)));
   const barOnly = onlyOver && leftIds.length > 0;
   const allLow = lowOf(waiting.map((j) => j.candidate));
 
@@ -119,6 +140,17 @@ function Suggestions({
   }
   return (
     <div className="flex flex-col gap-4">
+      {!barOnly && (
+        <CoverageStrip
+          filled={groups.reduce((n, g) => n + zoneFilled(g), 0)}
+          quota={groups.reduce((n, g) => n + zoneQuota(g), 0)}
+          ready={all.filter((s) => s.c.tier === "ready").length}
+          review={all.filter((s) => s.c.tier !== "ready").length}
+          short={shortRoles.size}
+          active={filter}
+          onChange={setFilter}
+        />
+      )}
       {!barOnly && (
         <div className="flex flex-wrap items-center gap-3">
           <p className="mr-auto text-sm text-neutral-muted">
@@ -170,14 +202,14 @@ function Suggestions({
         }}
       />
 
-      {(barOnly ? [] : zones).map((g) => {
-        const items = byZone.get(g.id)!;
-        const isOpen = open.has(g.id);
+      {(barOnly ? [] : shownZones).map((g) => {
+        const items = byZone.get(g.id) ?? [];
+        const isOpen = open.has(g.id) || !!filter;
         const quota = zoneQuota(g);
         const filled = zoneFilled(g);
         const roles = g.roles
-          .map((r) => ({ r, list: items.filter((s) => s.role === r.role) }))
-          .filter((x) => x.list.length > 0);
+          .map((r) => ({ r, list: items.filter((s) => s.role === r.role && shows(s.c)) }))
+          .filter((x) => (filter === "short" ? isShort(g, x.r) : x.list.length > 0));
         const low = lowOf(items.map((s) => s.c));
         return (
           <section
@@ -204,15 +236,17 @@ function Suggestions({
                     onClick={() => rejectLow(low)}
                     className="h-9"
                   />
-                  <Button
-                    variant="brand-outline"
-                    size="ds-sm"
-                    type="button"
-                    onClick={() => onConfirm(items)}
-                    className="h-9"
-                  >
-                    Confirm zone ({items.length})
-                  </Button>
+                  {items.length > 0 && (
+                    <Button
+                      variant="brand-outline"
+                      size="ds-sm"
+                      type="button"
+                      onClick={() => onConfirm(items)}
+                      className="h-9"
+                    >
+                      Confirm zone ({items.length})
+                    </Button>
+                  )}
                 </>
               }
             />
@@ -221,41 +255,35 @@ function Suggestions({
                 {roles.map(({ r, list }) => {
                   const people = list.map((s) => s.c);
                   const roleLow = lowOf(people);
-                  const gap = openSlots(r) - list.length;
-                  const pct = r.quota ? Math.min(r.filled / r.quota, 1) * 100 : 100;
-                  const add = r.quota ? Math.min(list.length / r.quota, 1 - pct / 100) * 100 : 0;
+                  const here = suggestedIn(g, r.role).length;
+                  const spare =
+                    filter === "ready" || filter === "review" || openSlots(r) === 0
+                      ? []
+                      : (unassigned.find((u) => u.role === r.role)?.candidates ?? []);
+                  const confirm = (c: Candidate) => (
+                    <Button
+                      variant="brand-outline"
+                      size="ds-sm"
+                      type="button"
+                      onClick={() => onConfirm([{ c, role: r.role, groupId: g.id }])}
+                    >
+                      Confirm
+                    </Button>
+                  );
                   return (
                     <section
                       key={r.role}
                       className="overflow-hidden rounded-lg border border-border bg-background"
                     >
-                      <div className="flex flex-wrap items-center gap-3 bg-primary-subtle px-5 py-3 text-primary-hover">
-                        <span className="mr-auto text-base font-medium">
-                          {r.role}{" "}
-                          <span className="font-normal text-primary-hover/70">
-                            ({r.quota} needed)
-                          </span>
-                        </span>
-                        <div className="relative h-2 w-20 overflow-hidden rounded-pill bg-primary-soft">
-                          <div
-                            className="absolute inset-y-0 left-0 rounded-pill bg-primary"
-                            style={{ width: `${pct}%` }}
-                          />
-                          <div
-                            className="absolute inset-y-0 rounded-pill bg-fuchsia-400/70"
-                            style={{ left: `${pct}%`, width: `${add}%` }}
-                          />
-                        </div>
-                        <span className="inline-flex justify-center rounded-pill bg-primary-soft px-2.5 py-0.5 text-xs font-medium tabular-nums">
-                          {Math.min(r.filled, r.quota)} + {list.length} suggested / {r.quota}
-                        </span>
+                      <RoleHeader role={r.role} quota={r.quota} filled={r.filled} adding={here}>
+                        <span className="text-[13px] tabular-nums">{here} suggested</span>
                         <LowScoreButton count={roleLow.length} onClick={() => rejectLow(roleLow)} />
-                      </div>
-                      {gap > 0 && (
+                      </RoleHeader>
+                      {isShort(g, r) && (filter === null || filter === "short") && (
                         <p className="flex items-center gap-2 border-b border-warning-300 bg-warning-0 px-5 py-2 text-sm">
                           <AlertTriangle className="h-4 w-4 shrink-0 text-warning-500" />
-                          {openSlots(r)} needed · only {list.length} joined{" "}
-                          {list.length === 1 ? "applicant" : "applicants"} to suggest here
+                          {openSlots(r)} needed · {here === 0 ? "no" : `only ${here}`} joined{" "}
+                          {here === 1 ? "applicant" : "applicants"} to suggest here
                         </p>
                       )}
                       <ApplicantTable
@@ -264,16 +292,18 @@ function Suggestions({
                         people={people}
                         selected={selected}
                         onSelected={setSelected}
-                        actions={(c) => (
-                          <Button
-                            variant="brand-outline"
-                            size="ds-sm"
-                            type="button"
-                            onClick={() => onConfirm(list.filter((s) => s.c.id === c.id))}
-                          >
-                            Confirm
-                          </Button>
-                        )}
+                        actions={confirm}
+                        zone={g}
+                        movedUp={movedUp}
+                        backups={{
+                          people: spare,
+                          actions: confirm,
+                          note:
+                            groups.length > 1
+                              ? `shared by every zone that needs ${r.role}`
+                              : undefined,
+                          selectable: false,
+                        }}
                       />
                     </section>
                   );
@@ -284,10 +314,10 @@ function Suggestions({
         );
       })}
 
-      {unassigned.length > 0 && (
+      {unassigned.length > 0 && !filter && (
         <UnassignedBar
           byRole={unassigned}
-          subtitle="All zone places for these roles are filled or already suggested. You can keep them without a zone and assign them later."
+          subtitle="All zone places for these roles are filled or already suggested, so they're the backups for their role. You can keep them without a zone and assign them later."
           defaultOpen
           selected={selected}
           onSelected={setSelected}

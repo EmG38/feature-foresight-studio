@@ -5,7 +5,7 @@ import { useCrewMatch } from "@/lib/crew-match/context";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { cn } from "@/lib/utils";
 import { initials, type Candidate, type PendingRoleGroup, type Role } from "@/lib/crew-match/data";
-import { applicantMeta } from "./mockMeta";
+import { applicantMeta } from "@/lib/crew-match/score";
 import { ApproveDialog, type ApproveTarget } from "./ApproveDialog";
 import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
 

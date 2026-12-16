@@ -4,6 +4,7 @@ import {
   MOCK_PENDING,
   MOCK_REJECTED,
   ONE_ZONE_GROUPS,
+  REMOVED_NAMES,
   joinedCrew,
   openSlots,
   splitIntoZones,
@@ -15,6 +16,7 @@ import {
   type Role,
   type ZoneGroup,
 } from "./data";
+import { draftPlan, publishPlan } from "./plan";
 
 /** Every situation the prototype can show. "normal" is the starting event. */
 export type ScenarioId =
@@ -26,6 +28,8 @@ export type ScenarioId =
   | "oneZoneFilled"
   | "notEnough"
   | "noPending"
+  | "fullNoOneWaiting"
+  | "manyDeclines"
   | "noResults"
   | "headsUp"
   | "allZoned"
@@ -42,9 +46,11 @@ export interface ScenarioOption {
   label: string;
   /** Where the situation is visible. Left out: stay in the current view. */
   opens?: "table" | "ai";
+  /** Where to go first. */
+  tab?: ScenarioTab;
 }
 
-/** What the navigator offers on each tab. Both proposals support all of them. */
+/** What the navigator offers on each tab in Proposals 1 and 2. */
 export const SCENARIOS: Record<ScenarioTab, ScenarioOption[]> = {
   Pending: [
     { id: "normal", label: "Normal (5 zones)" },
@@ -76,9 +82,33 @@ export const SCENARIOS: Record<ScenarioTab, ScenarioOption[]> = {
   ],
 };
 
+/** Proposal 3 has its own short list on Pending and Joined. */
+const PLAN_SCENARIOS: Partial<Record<ScenarioTab, ScenarioOption[]>> = {
+  Pending: [
+    { id: "normal", label: "Normal (5 zones)" },
+    { id: "oneZone", label: "Event with 1 zone", opens: "ai" },
+    { id: "notEnough", label: "Roles short of applicants", opens: "ai" },
+    { id: "fullNoOneWaiting", label: "All roles filled", opens: "ai" },
+    { id: "allFilled", label: "All roles filled, extra applicants", opens: "ai" },
+    { id: "overCapacity", label: "More joined crew than places", opens: "ai" },
+    { id: "manyDeclines", label: "Published, many declines", tab: "Joined" },
+  ],
+  Joined: [
+    { id: "normal", label: "Before publishing" },
+    { id: "manyDeclines", label: "Published, many declines" },
+    { id: "noJoined", label: "No one joined yet" },
+  ],
+};
+export const scenariosFor = (proposal: 1 | 2 | 3, tab: ScenarioTab): ScenarioOption[] =>
+  (proposal === 3 && PLAN_SCENARIOS[tab]) || SCENARIOS[tab];
+
 /** The name to show for a scenario: this tab's wording first, as "normal" reads differently per tab. */
-export const scenarioLabel = (id: ScenarioId, tab: ScenarioTab) =>
-  [...SCENARIOS[tab], ...Object.values(SCENARIOS).flat()].find((s) => s.id === id)!.label;
+export const scenarioLabel = (id: ScenarioId, tab: ScenarioTab, proposal: 1 | 2 | 3) =>
+  [
+    ...scenariosFor(proposal, tab),
+    ...Object.values(SCENARIOS).flat(),
+    ...Object.values(PLAN_SCENARIOS).flat(),
+  ].find((s) => s.id === id)!.label;
 
 /** What "Search with no results" types into the search box. */
 export const NO_RESULTS_QUERY = "Layan Qureshi";
@@ -99,10 +129,13 @@ const OVER_JOINED = joinedCrew([
   ["Host", 3],
 ]);
 
-const MOCK_REMOVED: MovedEntry[] = joinedCrew([
-  ["Usher", 1],
-  ["Security", 2],
-]).map((j, i) => ({
+const MOCK_REMOVED: MovedEntry[] = joinedCrew(
+  [
+    ["Usher", 1],
+    ["Security", 2],
+  ],
+  REMOVED_NAMES,
+).map((j, i) => ({
   candidate: { ...j.candidate, id: `x${i}`, staffId: `#${112900 + i * 17}` },
   role: j.role,
   date: j.date,
@@ -173,7 +206,7 @@ export function scenarioData(id: ScenarioId): ScenarioData {
     applicants = (pg) => (only(pg) ? [] : pg.candidates);
   }
   if (id === "emptyRole") applicants = (pg) => (pg.role === EMPTY_ROLE ? [] : pg.candidates);
-  if (id === "noPending") applicants = () => [];
+  if (id === "noPending" || id === "fullNoOneWaiting") applicants = () => [];
   if (id === "notEnough")
     applicants = (pg, open) => pg.candidates.slice(0, Math.max(1, Math.floor(open * 0.6)));
   if (id === "headsUp")
@@ -181,7 +214,7 @@ export function scenarioData(id: ScenarioId): ScenarioData {
       pg.candidates.map((c, i) =>
         i % 2 ? c : { ...c, tier: "review", headsUp: c.headsUp ?? HEADS_UP[(i / 2) % 3]! },
       );
-  const full = id === "allFilled" || id === "oneZoneFilled";
+  const full = id === "allFilled" || id === "fullNoOneWaiting" || id === "oneZoneFilled";
   if (id === "allZoned" || full)
     ({ groups, joined, placed } = splitIntoZones(groups, joined, new Date()));
   if (full)
@@ -190,7 +223,7 @@ export function scenarioData(id: ScenarioId): ScenarioData {
       roles: g.roles.map((r) => ({ ...r, filled: Math.max(r.filled, r.quota) })),
     }));
 
-  return {
+  const data: ScenarioData = {
     groups,
     joined,
     placed,
@@ -206,4 +239,5 @@ export function scenarioData(id: ScenarioId): ScenarioData {
     rejected: id === "noRejected" ? [] : MOCK_REJECTED,
     removed: id === "someRemoved" ? MOCK_REMOVED : [],
   };
+  return id === "manyDeclines" ? publishPlan(data, draftPlan(data), new Date(), true) : data;
 }
