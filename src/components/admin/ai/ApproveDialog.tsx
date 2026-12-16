@@ -1,23 +1,28 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
 import { PopupModal, ProfileCard } from "@/components/ui/popup-modal";
 import { HeadsUpNote } from "@/components/admin/TierChip";
-import { cn } from "@/lib/utils";
 import { fireConfetti } from "@/lib/confetti";
 import {
   LOW_SCORE,
   ROLES,
   SHIFTS,
   isLowScore,
+  openSlots,
   type Candidate,
   type Role,
+  type ZoneGroup,
 } from "@/lib/crew-match/data";
+import { applicantMeta } from "@/lib/crew-match/score";
+import { Select, type Option } from "./Select";
 
 export interface ApproveTarget {
   c: Candidate;
   role: Role;
   /** Zone name, when this person is going straight into a zone. */
   zone?: string | undefined;
+  /** Id of that zone: what the zone picker starts on. */
+  groupId?: string | undefined;
   /** No zone has a place for them: they join without one. */
   noZone?: boolean | undefined;
 }
@@ -34,11 +39,30 @@ interface Props {
   variant?: "approve" | "accept" | "place";
   /** Offer "Change role before approving". Always on for approve. */
   allowChange?: boolean;
+  /** approve only: lets the admin choose the zone, starting on the one the person is shown in. */
+  zones?: ZoneGroup[] | undefined;
   /** Cancelled, or the success state has finished. */
   onClose: () => void;
   /** Runs at once on confirm; the pop-up then shows the success check and calls onClose. */
-  onApprove: (change: RoleChange | null) => void;
+  /** zone: the picked zone's id, null for "No zone yet", undefined when there was nothing to pick. */
+  onApprove: (change: RoleChange | null, zone?: string | null) => void;
 }
+
+const NO_ZONE = "none";
+/** Every zone with its open places for a role. Zones that can't take `n` more are listed, disabled. */
+const zoneOptions = (groups: ZoneGroup[], role: Role, n = 1): Option[] =>
+  groups.map((g) => {
+    const r = g.roles.find((x) => x.role === role);
+    const open = r ? openSlots(r) : 0;
+    const state = !r
+      ? `no ${role} needed`
+      : open === 0
+        ? "full"
+        : open < n
+          ? `only ${open} open`
+          : `${open} open`;
+    return { value: g.id, label: `${g.zone} · ${g.area} (${state})`, disabled: open < n };
+  });
 
 const people = (n: number) => `${n} applicant${n === 1 ? "" : "s"}`;
 
@@ -47,6 +71,7 @@ export function ApproveDialog({
   targets,
   variant = "approve",
   allowChange = variant === "approve",
+  zones,
   onClose,
   onApprove,
 }: Props) {
@@ -61,24 +86,46 @@ export function ApproveDialog({
   const [mode, setMode] = useState<"same" | "change">("same");
   const [role, setRole] = useState<Role | "">("");
   const [shift, setShift] = useState("");
+  const [zone, setZone] = useState(NO_ZONE);
   const [done, setDone] = useState(false);
+  const firstZone = single?.groupId ?? NO_ZONE;
   useLayoutEffect(() => {
     if (open) {
       setMode("same");
       setRole("");
       setShift("");
+      setZone(firstZone);
       setDone(false);
     }
+    // Only when it opens: the targets are a new list on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const roles = [...new Set(shown.targets.map((t) => t.role))];
   const change = mode === "change" && role && shift ? { role, shift } : null;
-  const ready = mode === "same" || change !== null;
+  // People with different roles don't share one zone choice, unless they all get the same new role.
+  const zoneRole = (mode === "change" && role) || (roles.length === 1 ? roles[0] : undefined);
+  const choices =
+    zones && shown.variant === "approve" && zoneRole ? zoneOptions(zones, zoneRole, n) : null;
+  const zoneOk =
+    !choices || zone === NO_ZONE || choices.some((o) => o.value === zone && !o.disabled);
+  // Frozen once approved: the groups have moved on by then.
+  const zoneName = choices && zones?.find((g) => g.id === zone)?.zone;
+  const ready = (mode === "same" || change !== null) && zoneOk;
   const flagged = shown.targets.filter((t) => t.c.headsUp).length;
   const ai = shown.variant !== "approve";
   const place = shown.variant === "place";
   const noZone = n > 0 && shown.targets.every((t) => t.noZone);
   const low = shown.targets.filter((t) => isLowScore(t.c)).length;
+  const zoneField = choices && (
+    <Select
+      label="Zone"
+      showLabel
+      value={zoneOk ? zone : ""}
+      options={[...choices, { value: NO_ZONE, label: "No zone yet" }]}
+      onChange={setZone}
+    />
+  );
   const title = place
     ? `Confirm zones for ${people(n)}?`
     : ai
@@ -86,7 +133,7 @@ export function ApproveDialog({
       : "Approve Request";
   const description = place
     ? "They'll be notified of their zone. You can still change it in the Joined list."
-    : noZone
+    : noZone && !choices
       ? "They'll move to the Joined list without a zone. You can assign one there later."
       : ai
         ? "They'll move to the Joined list. You can still edit their role and zone there."
@@ -105,7 +152,7 @@ export function ApproveDialog({
           <div className="flex flex-col gap-3">
             <ProfileCard
               name={single.c.name}
-              sub={`${place ? "Role" : "Requested Role"}: ${single.role}${single.zone ? ` · ${single.zone}` : noZone ? " · No zone" : ""}`}
+              sub={`${place ? "Role" : "Requested Role"}: ${single.role}${choices ? "" : single.zone ? ` · ${single.zone}` : noZone ? " · No zone" : ""}`}
             />
             {single.c.headsUp && <HeadsUpNote>{single.c.headsUp}</HeadsUpNote>}
           </div>
@@ -116,10 +163,10 @@ export function ApproveDialog({
         )
       }
       description={description}
-      confirmLabel={place ? `Confirm ${n}` : ai ? `Accept ${n}` : "Approve"}
+      confirmLabel={place ? "Confirm" : ai ? "Accept" : "Approve"}
       confirmDisabled={!ready}
       onConfirm={() => {
-        onApprove(change);
+        onApprove(change, choices ? (zone === NO_ZONE ? null : zone) : undefined);
         setDone(true);
         fireConfetti();
       }}
@@ -133,9 +180,11 @@ export function ApproveDialog({
               }
             : {
                 title: `${people(n)} accepted. ${n === 1 ? "Contract" : "Contracts"} sent.`,
-                text: noZone
-                  ? "They're now in the Joined list, without a zone."
-                  : "They're now in the Joined list.",
+                text: zoneName
+                  ? `They're now in the Joined list, in ${zoneName}.`
+                  : noZone
+                    ? "They're now in the Joined list, without a zone."
+                    : "They're now in the Joined list.",
               }
       }
     >
@@ -183,8 +232,11 @@ export function ApproveDialog({
               shift={shift}
               onRole={setRole}
               onShift={setShift}
+              zoneField={zoneField}
+              zone={zoneOk ? zoneName : undefined}
             />
           )}
+          {mode === "same" && zoneField}
         </div>
       )}
     </PopupModal>
@@ -258,6 +310,8 @@ function RoleFields({
   shift,
   onRole,
   onShift,
+  zoneField,
+  zone,
 }: {
   from: Role[];
   count: number;
@@ -265,6 +319,10 @@ function RoleFields({
   shift: string;
   onRole: (r: Role) => void;
   onShift: (s: string) => void;
+  /** The zone picker, after role and shift. */
+  zoneField?: ReactNode;
+  /** Its choice, for the summary. */
+  zone?: string | null | undefined;
 }) {
   return (
     <div className="flex flex-col gap-4">
@@ -275,12 +333,15 @@ function RoleFields({
         onChange={(v) => onRole(v as Role)}
       />
       <Select label="Select shift" value={shift} options={SHIFTS} onChange={onShift} />
+      {zoneField}
       {role && shift && (
         <div className="rounded-xl bg-primary-subtle/70 p-3">
           <p className="flex flex-wrap items-center gap-2 font-medium">
             {from.length === 1 ? from[0] : "Current roles"}
             <ChevronRight className="h-4 w-4 text-neutral-muted" /> {role}
-            <span>--{shift} Shift--</span>
+            <span>
+              --{shift} Shift--{zone && ` · ${zone}`}
+            </span>
           </p>
           <p className="mt-1 text-neutral-muted">
             {count === 1 ? "Applicant" : "Applicants"} will be notified of the role &amp; shift
@@ -342,38 +403,99 @@ export function EditRoleDialog({
   );
 }
 
-function Select({
-  label,
-  value,
-  options,
-  onChange,
+export interface Placement {
+  groupId: string;
+  role: Role;
+  shift: string;
+}
+
+/** Who "Edit placement" is about. groupId: the suggested zone, if there is one. */
+export interface PlacementTarget {
+  c: Candidate;
+  role: Role;
+  shift?: string | undefined;
+  groupId?: string | undefined;
+}
+
+/** Joined split: change where the AI put someone. Saving also confirms them. */
+export function EditPlacementDialog({
+  target,
+  groups,
+  onClose,
+  onSave,
 }: {
-  label: string;
-  value: string;
-  options: readonly string[];
-  onChange: (v: string) => void;
+  /** null closes the pop-up. */
+  target: PlacementTarget | null;
+  groups: ZoneGroup[];
+  onClose: () => void;
+  onSave: (to: Placement) => void;
 }) {
+  const last = useRef(target);
+  if (target) last.current = target;
+  const shown = last.current;
+  const open = target !== null;
+  const [zone, setZone] = useState("");
+  const [role, setRole] = useState<Role>("Usher");
+  const [shift, setShift] = useState("");
+  const [done, setDone] = useState(false);
+  useLayoutEffect(() => {
+    if (!target) return;
+    setZone(target.groupId ?? "");
+    setRole(target.role);
+    setShift(target.shift ?? applicantMeta(target.c.id, target.c.score).shift);
+    setDone(false);
+    // Only when it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  if (!shown) return null;
+  const options = zoneOptions(groups, role);
+  const zoneOk = options.some((o) => o.value === zone && !o.disabled);
+  const nameOf = (id: string | undefined) => groups.find((g) => g.id === id)?.zone;
   return (
-    <label className="relative block">
-      <span className="sr-only">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={cn(
-          "h-10 w-full appearance-none rounded-lg border border-border bg-background px-4 pr-9 text-sm outline-none focus:border-primary",
-          !value && "text-neutral-subtle",
-        )}
-      >
-        <option value="" disabled>
-          {label}
-        </option>
-        {options.map((o) => (
-          <option key={o} value={o} className="text-foreground">
-            {o}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-subtle" />
-    </label>
+    <PopupModal
+      open={open}
+      onClose={onClose}
+      title="Edit placement"
+      lead={
+        <ProfileCard
+          name={shown.c.name}
+          sub={`Role: ${shown.role} · ${shown.groupId ? `Suggested: ${nameOf(shown.groupId)}` : "No zone"}`}
+        />
+      }
+      description="They'll be notified of their zone, role and shift."
+      confirmLabel="Confirm with changes"
+      confirmDisabled={!zoneOk || !shift}
+      onConfirm={() => {
+        onSave({ groupId: zone, role, shift });
+        setDone(true);
+        fireConfetti();
+      }}
+      success={
+        done
+          ? {
+              title: `${shown.c.name} placed in ${nameOf(zone)}.`,
+              text: `${role} · ${shift} shift`,
+            }
+          : null
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <Select
+          label="Zone"
+          showLabel
+          value={zoneOk ? zone : ""}
+          options={options}
+          onChange={setZone}
+        />
+        <Select
+          label="Role"
+          showLabel
+          value={role}
+          options={ROLES}
+          onChange={(v) => setRole(v as Role)}
+        />
+        <Select label="Shift" showLabel value={shift} options={SHIFTS} onChange={setShift} />
+      </div>
+    </PopupModal>
   );
 }

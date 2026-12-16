@@ -12,6 +12,8 @@ import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
 interface Props {
   pending: PendingRoleGroup[];
   initialQuery?: string;
+  /** Choose the zone in the Approve Request pop-up too. */
+  pickZone?: boolean;
 }
 
 const PAGE = 10;
@@ -20,8 +22,8 @@ const PAGE = 10;
  * The original manual Pending table, as in Figma: select rows, then use the bulk bar to accept
  * (Approve Request pop-up, with an optional role and shift change) or reject.
  */
-export function ManualPendingTable({ pending, initialQuery = "" }: Props) {
-  const { approve, rejectMany } = useCrewMatch();
+export function ManualPendingTable({ pending, initialQuery = "", pickZone = false }: Props) {
+  const { groups, approve, rejectMany } = useCrewMatch();
   const [approving, setApproving] = useState<ApproveTarget[]>([]);
   const navigate = useNavigate();
   const [q, setQ] = useState(initialQuery);
@@ -199,10 +201,11 @@ export function ManualPendingTable({ pending, initialQuery = "" }: Props) {
       <ApproveDialog
         targets={approving}
         onClose={() => setApproving([])}
-        onApprove={(change) => {
+        zones={pickZone ? groups : undefined}
+        onApprove={(change, zone) => {
           approve(
             approving.map((t) => t.c.id),
-            change ?? {},
+            { ...change, ...(zone ? { groupId: zone } : {}) },
           );
           setSelected(new Set());
         }}

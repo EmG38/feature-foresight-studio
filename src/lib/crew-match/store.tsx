@@ -197,16 +197,20 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
       });
   };
 
-  const placeInZones = (placements: { id: string; groupId: string }[]) => {
+  const placeInZones = (
+    placements: { id: string; groupId: string; role?: Role; shift?: string }[],
+  ) => {
     const prev = snapshot();
     const now = new Date();
     const nextGroups = groups.map((g) => ({ ...g, roles: g.roles.map((r) => ({ ...r })) }));
-    const target = new Map(placements.map((p) => [p.id, p.groupId]));
+    const target = new Map(placements.map((p) => [p.id, p]));
     const stay: JoinedEntry[] = [];
     const moved: MovedEntry[] = [];
     for (const entry of joined) {
-      const g = nextGroups.find((x) => x.id === target.get(entry.candidate.id));
-      const r = g?.roles.find((x) => x.role === entry.role);
+      const to = target.get(entry.candidate.id);
+      const role = to?.role ?? entry.role;
+      const g = nextGroups.find((x) => x.id === to?.groupId);
+      const r = g?.roles.find((x) => x.role === role);
       if (!g || !r || r.filled >= r.quota) {
         stay.push(entry);
         continue;
@@ -215,8 +219,8 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
       moved.push({
         candidate: entry.candidate,
         zone: g.zone,
-        role: entry.role,
-        shift: entry.shift ?? g.shift,
+        role,
+        shift: to?.shift ?? entry.shift ?? g.shift,
         date: now,
         ...carried(entry),
       });

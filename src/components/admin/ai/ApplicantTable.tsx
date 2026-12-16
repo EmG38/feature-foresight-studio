@@ -3,15 +3,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { ApplicantDetailDialog } from "@/components/admin/ApplicantDetailDialog";
 import { ScoreHeading, TierChip } from "@/components/admin/TierChip";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import {
-  LOW_SCORE,
-  initials,
-  type Candidate,
-  type Role,
-  type ZoneGroup,
-} from "@/lib/crew-match/data";
+import { initials, type Candidate, type Role, type ZoneGroup } from "@/lib/crew-match/data";
 import { whyPerson } from "@/lib/crew-match/score";
 import { SelectAllCheckbox } from "./BulkToolbar";
 
@@ -160,31 +153,5 @@ function Row({
         <div className="flex gap-2">{actions}</div>
       </td>
     </tr>
-  );
-}
-
-/** "Reject all below 40% (N)" for a page, zone, role or the unassigned bar. Hidden when nobody is. */
-export function LowScoreButton({
-  count,
-  size = "ds-sm",
-  className,
-  onClick,
-}: {
-  count: number;
-  size?: "ds-sm" | "ds-md";
-  className?: string;
-  onClick: () => void;
-}) {
-  if (count === 0) return null;
-  return (
-    <Button
-      variant="danger-outline"
-      size={size}
-      type="button"
-      onClick={onClick}
-      className={className}
-    >
-      Reject all below {LOW_SCORE}% ({count})
-    </Button>
   );
 }

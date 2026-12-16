@@ -19,8 +19,10 @@ export interface CrewMatchState {
   remove: (id: string, reason: string) => void;
   /** Split into zones: place everyone currently Joined with no zone (optionally scoped to one role). */
   splitIntoZones: (role?: Role) => void;
-  /** AI Joined: place these joined people into the zones the admin confirmed (person id → zone group id). */
-  placeInZones: (placements: { id: string; groupId: string }[]) => void;
+  /** AI Joined: place these joined people into the zones the admin confirmed, in another role or shift if they changed it. */
+  placeInZones: (
+    placements: { id: string; groupId: string; role?: Role; shift?: string }[],
+  ) => void;
   /**
    * Manual Approve (the Approve Request pop-up): accept these Pending ids, optionally into another
    * role and shift, and optionally straight into one zone. A manual approve is an admin override,
@@ -42,7 +44,7 @@ export interface CrewMatchState {
   rejectMany: (ids: string[], reason: string) => void;
   /** Joined: take people off the event (zoned or not) with a reason; their place reopens. */
   removeJoined: (ids: string[], reason: string) => void;
-  /** Joined: like removeJoined, but they go to Rejected ("Reject all below 40%"). */
+  /** Joined: like removeJoined, but they go to Rejected (Bulk rejection). */
   rejectJoined: (ids: string[], reason: string) => void;
   /** Joined: put these people in this zone (moves them if they already have one). */
   assignZone: (ids: string[], groupId: string) => void;

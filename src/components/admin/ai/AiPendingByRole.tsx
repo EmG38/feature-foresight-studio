@@ -6,7 +6,6 @@ import { useCrewMatch } from "@/lib/crew-match/context";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { cn } from "@/lib/utils";
 import {
-  isLowScore,
   isZoneFull,
   pendingByRole,
   pendingByZone,
@@ -19,10 +18,10 @@ import {
   type Role,
 } from "@/lib/crew-match/data";
 import { ApproveDialog, type ApproveTarget } from "./ApproveDialog";
-import { ApplicantTable, LowScoreButton } from "./ApplicantTable";
+import { ApplicantTable } from "./ApplicantTable";
 import { BulkToolbar } from "./BulkToolbar";
 import { CoverageStrip, type CoverageFilter } from "./CoverageStrip";
-import { RejectDialog } from "./RejectDialog";
+import { BulkRejectButton, RejectDialog, type BulkScope } from "./RejectDialog";
 import { RoleHeader } from "./RoleHeader";
 import { UnassignedBar } from "./UnassignedBar";
 import type { AiView } from "./useAiView";
@@ -70,10 +69,8 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
     /** row: one person, by hand. ready: Accept All Ready. bulk: the selection bar. */
     from: "row" | "ready" | "bulk";
   }>({ targets: [], from: "row" });
-  const [rejecting, setRejecting] = useState<{ ids: string[]; low: boolean }>({
-    ids: [],
-    low: false,
-  });
+  const [rejecting, setRejecting] = useState<string[]>([]);
+  const [bulk, setBulk] = useState<BulkScope | null>(null);
 
   const [plan] = useState(() =>
     mode === "zones" ? suggestForZones(groups, pending) : suggestForRoles(pending),
@@ -137,9 +134,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
     !needle ||
     c.name.toLowerCase().includes(needle) ||
     c.staffId.toLowerCase().replace(/^#/, "").includes(needle);
-  const match = (c: Candidate) =>
-    found(c) &&
-    (filter === "ready" ? c.tier === "ready" : filter === "review" ? c.tier !== "ready" : true);
+  const match = (c: Candidate) => found(c) && (filter !== "review" || c.tier !== "ready");
 
   const blocks = [...(mode === "zones" ? zones.flatMap(zoneBlocks) : roleBlocks), ...noPlace];
   // Where each person sits in this view (role, and zone in zones mode).
@@ -186,10 +181,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
         .map((c) => c.id),
     );
   const allReady = readyIn(blocks);
-  const lowIn = (list: Block[]) =>
-    list.flatMap((b) => b.candidates.filter((c) => isLowScore(c) && match(c)).map((c) => c.id));
-  const allLow = lowIn(blocks);
-  const rejectLow = (who: string[]) => setRejecting({ ids: who, low: true });
+  const visible = (list: Block[]) => list.flatMap((b) => b.candidates.filter(match));
   const acceptRejectRow = (c: Candidate) => (
     <>
       <Button
@@ -200,12 +192,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
       >
         Accept
       </Button>
-      <Button
-        variant="neutral"
-        size="ds-sm"
-        type="button"
-        onClick={() => setRejecting({ ids: [c.id], low: false })}
-      >
+      <Button variant="neutral" size="ds-sm" type="button" onClick={() => setRejecting([c.id])}>
         Reject
       </Button>
     </>
@@ -219,13 +206,10 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
 
   const isShort = (b: Block) =>
     !b.spare && b.quota - b.filled > b.candidates.length && spareIn(b.role) === 0;
-  const shortRoles = new Set(placesFor.filter(isShort).map((b) => b.role));
-
   /** panel: opened from the board, which draws the box around it. */
   const renderBlock = (b: Block, nested: boolean, panel = false) => {
-    if (!panel && filter === "short" && !isShort(b)) return null;
     const rows = b.candidates.filter(match);
-    const narrowed = !!needle || filter === "ready" || filter === "review";
+    const narrowed = !!needle || !!filter;
     const nobody = narrowed && rows.length === 0;
     if (nobody && !panel) return null;
     const isOpen = nested || open.has(b.key) || !!needle || !!filter;
@@ -235,7 +219,6 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
     const elsewhere = nested && pending.some((p) => p.role === b.role && p.candidates.length > 0);
     const gap = need - b.candidates.length;
     const left = spareIn(b.role);
-    const low = lowIn([b]);
     return (
       <section
         key={b.key}
@@ -259,7 +242,17 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
           }
           {...(nested ? {} : { open: isOpen, onToggle: () => flip(b.key) })}
         >
-          <LowScoreButton count={low.length} onClick={() => rejectLow(low)} />
+          <BulkRejectButton
+            onClick={() =>
+              setBulk({
+                // Without zones, a role's section stands for everyone who applied for it.
+                people: visible(
+                  nested || filter ? [b] : [b, ...noPlace.filter((x) => x.role === b.role)],
+                ),
+                where: "this role",
+              })
+            }
+          />
           {ready.length > 0 && (
             <Button
               variant="brand-outline"
@@ -267,7 +260,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
               type="button"
               onClick={() => askApprove(ready, "ready")}
             >
-              Accept All Ready ({ready.length})
+              Accept All Ready
             </Button>
           )}
         </RoleHeader>
@@ -341,7 +334,6 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
     const quota = list.reduce((n, b) => n + b.quota, 0);
     const filled = list.reduce((n, b) => n + Math.min(b.filled, b.quota), 0);
     const ready = readyIn(list);
-    const low = lowIn(list);
     const refill = list.some((b) => b.filled < b.quota && spareIn(b.role) > 0);
     return (
       <section
@@ -356,7 +348,10 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
           count={`${filled}/${quota} filled`}
           action={
             <>
-              <LowScoreButton count={low.length} onClick={() => rejectLow(low)} className="h-9" />
+              <BulkRejectButton
+                onClick={() => setBulk({ people: visible(list), where: "this zone" })}
+                className="h-9"
+              />
               {ready.length > 0 && (
                 <Button
                   variant="brand-outline"
@@ -365,7 +360,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
                   onClick={() => askApprove(ready, "ready")}
                   className="h-9"
                 >
-                  Accept all ready in zone ({ready.length})
+                  Accept all ready in zone
                 </Button>
               )}
             </>
@@ -426,7 +421,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
         suggested: b.candidates.length,
         review: b.candidates.filter((c) => c.tier !== "ready").length,
         status: b.filled >= b.quota ? "full" : isShort(b) ? "short" : "partial",
-        dim: (filter === "short" ? !isShort(b) : !!filter && !shown) || (!!needle && !shown),
+        dim: (!!filter || !!needle) && !shown,
       };
     }),
   );
@@ -464,7 +459,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
         hint="Filled / needed in each place. Click one to see its people."
         groups={groups}
         cells={boardCells}
-        legend={{ full: "Filled", partial: "Suggestions fill it", short: "Still short" }}
+        legend={{ full: "Filled", partial: "Suggested or open", short: "Still short" }}
         open={openCell}
         onOpen={setOpenCell}
         panel={(cell) => renderBlock(blockOf.get(cell.key)!, true, true)}
@@ -500,18 +495,19 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
     .map((b) => ({ role: b.role, candidates: b.candidates.filter(match) }))
     .filter((b) => b.candidates.length > 0);
   const leftoverIds = leftovers.flatMap((b) => b.candidates.map((c) => c.id));
-  const leftoverLow = lowIn(noPlace);
+  const inView = [...visible(placesFor), ...leftovers.flatMap((b) => b.candidates)];
+  const filledNow = placesFor.reduce((n, b) => n + Math.min(b.filled, b.quota), 0);
+  const needed = placesFor.reduce((n, b) => n + b.quota, 0);
 
   return (
     <div className="flex flex-col gap-4">
       {waiting > 0 && !staffed && (
         <CoverageStrip
-          filled={placesFor.reduce((n, b) => n + Math.min(b.filled, b.quota), 0)}
-          quota={placesFor.reduce((n, b) => n + b.quota, 0)}
-          waiting={mode === "zones" ? joined.filter((j) => !j.keptWithoutZone).length : 0}
-          ready={suggestedNow.filter((c) => c.tier === "ready").length}
+          filled={filledNow}
+          quota={needed}
+          label={`${filledNow} of ${needed} places filled`}
+          suggested={suggestedNow.length}
           review={suggestedNow.filter((c) => c.tier !== "ready").length}
-          short={shortRoles.size}
           active={filter}
           onChange={setFilter}
         />
@@ -527,7 +523,10 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
               className="flex-1 bg-transparent outline-none"
             />
           </label>
-          <LowScoreButton size="ds-md" count={allLow.length} onClick={() => rejectLow(allLow)} />
+          <BulkRejectButton
+            size="ds-md"
+            onClick={() => setBulk({ people: inView, where: "this view" })}
+          />
           {allReady.length > 0 && (
             <Button
               variant="brand"
@@ -536,7 +535,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
               onClick={() => askApprove(allReady, "ready")}
               className="ai-accept-btn"
             >
-              <ScoringSpark className="h-4 w-4" /> Accept all ready ({allReady.length})
+              <ScoringSpark className="h-4 w-4" /> Accept all ready
             </Button>
           )}
         </div>
@@ -569,9 +568,10 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
           onSelected={setSelected}
           actions={
             <>
-              <LowScoreButton
-                count={leftoverLow.length}
-                onClick={() => rejectLow(leftoverLow)}
+              <BulkRejectButton
+                onClick={() =>
+                  setBulk({ people: leftovers.flatMap((b) => b.candidates), where: "this list" })
+                }
                 className="h-9"
               />
               {mode === "zones" && (
@@ -582,35 +582,41 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
                   onClick={() => askApprove(leftoverIds, "ready")}
                   className="h-9"
                 >
-                  Accept without zone ({leftoverIds.length})
+                  Accept without zone
                 </Button>
               )}
             </>
           }
-          roleActions={(people) => {
-            const low = people.filter(isLowScore).map((c) => c.id);
-            return <LowScoreButton count={low.length} onClick={() => rejectLow(low)} />;
-          }}
+          roleActions={(people) => (
+            <BulkRejectButton onClick={() => setBulk({ people, where: "this list" })} />
+          )}
           rowActions={(c) => acceptRejectRow(c)}
         />
       )}
 
       <RejectDialog
-        open={rejecting.ids.length > 0}
-        count={rejecting.ids.length}
-        lowScore={rejecting.low}
-        onClose={() => setRejecting((r) => ({ ...r, ids: [] }))}
-        onReject={(reason) => rejectMany(rejecting.ids, reason)}
+        open={rejecting.length > 0}
+        count={rejecting.length}
+        onClose={() => setRejecting([])}
+        onReject={(reason) => rejectMany(rejecting, reason)}
+      />
+      <RejectDialog
+        open={bulk !== null}
+        bulk={bulk}
+        onClose={() => setBulk(null)}
+        onReject={(reason, ids) => rejectMany(ids, reason)}
       />
       <ApproveDialog
         targets={approving.targets}
         variant={approving.from === "row" ? "approve" : "accept"}
         allowChange={approving.from !== "ready"}
+        zones={mode === "zones" ? groups : undefined}
         onClose={() => setApproving((a) => ({ ...a, targets: [] }))}
-        onApprove={(change) => {
+        onApprove={(change, zone) => {
           const zoneOf: Record<string, string | null> = {};
           for (const t of approving.targets) {
-            if (t.groupId) zoneOf[t.c.id] = t.groupId;
+            if (zone !== undefined) zoneOf[t.c.id] = zone;
+            else if (t.groupId) zoneOf[t.c.id] = t.groupId;
             // Moved to another role, they may fit a zone after all: leave them waiting for one.
             else if (t.noZone && !change) zoneOf[t.c.id] = null;
           }

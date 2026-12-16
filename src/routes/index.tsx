@@ -4,7 +4,7 @@ import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { ChevronRight, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { ScoringRulesDialog } from "@/components/admin/ScoringRulesDialog";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { cn } from "@/lib/utils";
@@ -100,7 +100,7 @@ function CrewMatchPage() {
     setAi(null);
     navigate({ search: (s) => ({ ...s, p: next === 1 ? undefined : next }) });
   };
-  const oneZone = proposal === 2 && groups.length === 1;
+  const onlyZone = groups.length === 1 ? groups[0] : undefined;
   const setTab = (t: Tab) => {
     setTabRaw(t);
     setOnlyOver(false);
@@ -254,7 +254,12 @@ function CrewMatchPage() {
         </div>
         <div className="mt-6">
           {tab === "Pending" && !aiOn && (
-            <ManualPendingTable key={eventRun} pending={pending} initialQuery={initialQuery} />
+            <ManualPendingTable
+              key={eventRun}
+              pending={pending}
+              initialQuery={initialQuery}
+              pickZone={proposal === 2}
+            />
           )}
           {tab === "Pending" && ai?.tab === "Pending" && (
             <AiModeFrame
@@ -294,7 +299,9 @@ function CrewMatchPage() {
                 </>
               }
             >
-              {oneZone && pendingCount > 0 && <OneZoneBanner />}
+              {ai.mode === "zones" && onlyZone && pendingCount > 0 && (
+                <OneZoneBanner zone={onlyZone} />
+              )}
               <AiPendingByRole
                 key={`${aiRun}-${ai.mode}-${eventRun}`}
                 mode={ai.mode}
@@ -379,7 +386,7 @@ function CrewMatchPage() {
                 </div>
               )}
               {overBanner}
-              {oneZone && joined.length > 0 && <OneZoneBanner />}
+              {onlyZone && joined.length > 0 && <OneZoneBanner zone={onlyZone} />}
               <AiZoneSuggestions
                 key={`${aiRun}-${eventRun}`}
                 groups={groups}

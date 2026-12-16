@@ -743,7 +743,7 @@ export const MOCK_PENDING: PendingRoleGroup[] = ROLES.map((r) => {
   return { role: r, quota, filled, candidates };
 }).filter((g) => g.quota > 0 || g.candidates.length > 0);
 
-/** Scores under this show in red, and "Reject all below 40%" takes exactly these people. */
+/** Scores under this show in red. Bulk rejection starts on it. */
 export const LOW_SCORE = 40;
 export const isLowScore = (c: Candidate) => c.score != null && c.score < LOW_SCORE;
 

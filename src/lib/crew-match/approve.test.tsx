@@ -162,3 +162,42 @@ describe("Who accepted them", () => {
     expect(via("c1")).toBe("ai");
   });
 });
+
+describe("Choosing the zone", () => {
+  it("approves into the picked zone with the new role and shift", () => {
+    const { result } = setup();
+    const g = result.current.groups.find((x) => x.roles.some((r) => r.role === "Host"))!;
+    act(() =>
+      result.current.approve(["c1"], { role: "Host", shift: "Night", zoneOf: { c1: g.id } }),
+    );
+    expect(result.current.placed.find((m) => m.candidate.id === "c1")).toMatchObject({
+      zone: g.zone,
+      role: "Host",
+      shift: "Night",
+    });
+  });
+
+  it("Edit placement confirms a joined person into another zone, role and shift", () => {
+    const { result } = setup();
+    const j = result.current.joined[0]!;
+    const g = result.current.groups.find((x) =>
+      x.roles.some((r) => r.role === "Guard" && r.filled < r.quota),
+    )!;
+    const filled = () =>
+      result.current.groups.find((x) => x.id === g.id)!.roles.find((r) => r.role === "Guard")!
+        .filled;
+    const before = filled();
+    act(() =>
+      result.current.placeInZones([
+        { id: j.candidate.id, groupId: g.id, role: "Guard", shift: "Night" },
+      ]),
+    );
+    expect(filled()).toBe(before + 1);
+    expect(result.current.joined.some((x) => x.candidate.id === j.candidate.id)).toBe(false);
+    expect(result.current.placed.find((m) => m.candidate.id === j.candidate.id)).toMatchObject({
+      zone: g.zone,
+      role: "Guard",
+      shift: "Night",
+    });
+  });
+});

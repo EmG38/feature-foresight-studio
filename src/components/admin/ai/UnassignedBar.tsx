@@ -16,6 +16,8 @@ interface Props {
   actions: ReactNode;
   roleActions: (people: Candidate[]) => ReactNode;
   rowActions: (c: Candidate) => ReactNode;
+  /** Room for three buttons per row. */
+  wideActions?: boolean;
   selected: Set<string>;
   onSelected: (next: Set<string>) => void;
 }
@@ -30,6 +32,7 @@ export function UnassignedBar({
   actions,
   roleActions,
   rowActions,
+  wideActions = false,
   selected,
   onSelected,
 }: Props) {
@@ -97,6 +100,7 @@ export function UnassignedBar({
                 selected={selected}
                 onSelected={onSelected}
                 actions={rowActions}
+                wideActions={wideActions}
               />
             </section>
           ))}

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, X } from "lucide-react";
+import type { ZoneGroup } from "@/lib/crew-match/data";
 
-/** Proposal 2: yellow, dismissible hint shown at the top of the AI section when the event has one zone. */
-export function OneZoneBanner() {
+/** Yellow, dismissible hint at the top of every zone view of an event with a single zone. */
+export function OneZoneBanner({ zone }: { zone: ZoneGroup }) {
   const [hidden, setHidden] = useState(false);
   if (hidden) return null;
   return (
@@ -12,12 +13,16 @@ export function OneZoneBanner() {
       className="mb-4 flex items-start gap-3 rounded-card border border-warning-300 bg-warning-0 px-4 py-3 text-sm"
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-500" />
-      <p className="flex-1">
-        This event has only 1 zone. To let AI assign applicants across zones, create another zone.{" "}
-        <Link to="/zones" className="font-medium text-primary hover:underline">
-          Create zone
-        </Link>
-      </p>
+      <div className="flex-1">
+        <p className="font-semibold">This event has one zone</p>
+        <p className="mt-0.5">
+          AI will place everyone in {zone.zone} · {zone.area}. If you want to split staff across
+          more areas, create more zones.{" "}
+          <Link to="/zones" className="font-medium text-primary hover:underline">
+            Create zone
+          </Link>
+        </p>
+      </div>
       <button
         type="button"
         aria-label="Dismiss"
