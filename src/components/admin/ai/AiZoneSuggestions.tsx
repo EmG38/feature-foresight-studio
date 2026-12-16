@@ -277,7 +277,6 @@ function Suggestions({
           panel={panel ? { zone: g.zone, onClose: () => setOpenCell(null) } : undefined}
         >
           <span className="text-[13px] tabular-nums">{here} suggested</span>
-          <BulkRejectButton onClick={() => setBulk({ people, where: "this role" })} />
         </RoleHeader>
         {panel && people.length === 0 && gap === 0 && (
           <p className="border-t border-border px-1 pt-4 text-sm text-neutral-muted">
@@ -465,12 +464,6 @@ function Suggestions({
               count={`${filled} + ${items.length} / ${quota} filled`}
               action={
                 <>
-                  <BulkRejectButton
-                    onClick={() =>
-                      setBulk({ people: items.map((s) => s.c).filter(shows), where: "this zone" })
-                    }
-                    className="h-9"
-                  />
                   {items.length > 0 && (
                     <Button
                       variant="brand-outline"
@@ -503,12 +496,6 @@ function Suggestions({
           onSelected={setSelected}
           actions={
             <>
-              <BulkRejectButton
-                onClick={() =>
-                  setBulk({ people: preview.left.map((j) => j.candidate), where: "this list" })
-                }
-                className="h-9"
-              />
               <Button
                 variant="danger-outline"
                 size="ds-sm"
@@ -529,9 +516,6 @@ function Suggestions({
               </Button>
             </>
           }
-          roleActions={(people) => (
-            <BulkRejectButton onClick={() => setBulk({ people, where: "this list" })} />
-          )}
           wideActions
           rowActions={(c) => (
             <>

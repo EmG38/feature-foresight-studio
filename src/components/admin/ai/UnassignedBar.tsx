@@ -14,7 +14,6 @@ interface Props {
   forceOpen?: boolean;
   /** Bulk buttons for everyone in the bar. */
   actions: ReactNode;
-  roleActions: (people: Candidate[]) => ReactNode;
   rowActions: (c: Candidate) => ReactNode;
   /** Room for three buttons per row. */
   wideActions?: boolean;
@@ -30,7 +29,6 @@ export function UnassignedBar({
   defaultOpen,
   forceOpen = false,
   actions,
-  roleActions,
   rowActions,
   wideActions = false,
   selected,
@@ -91,7 +89,6 @@ export function UnassignedBar({
                     ({candidates.length} without a place)
                   </span>
                 </span>
-                {roleActions(candidates)}
               </div>
               <ApplicantTable
                 label={`Select all unassigned ${role}`}

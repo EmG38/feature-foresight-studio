@@ -242,17 +242,6 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
           }
           {...(nested ? {} : { open: isOpen, onToggle: () => flip(b.key) })}
         >
-          <BulkRejectButton
-            onClick={() =>
-              setBulk({
-                // Without zones, a role's section stands for everyone who applied for it.
-                people: visible(
-                  nested || filter ? [b] : [b, ...noPlace.filter((x) => x.role === b.role)],
-                ),
-                where: "this role",
-              })
-            }
-          />
           {ready.length > 0 && (
             <Button
               variant="brand-outline"
@@ -348,10 +337,6 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
           count={`${filled}/${quota} filled`}
           action={
             <>
-              <BulkRejectButton
-                onClick={() => setBulk({ people: visible(list), where: "this zone" })}
-                className="h-9"
-              />
               {ready.length > 0 && (
                 <Button
                   variant="brand-outline"
@@ -568,12 +553,6 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
           onSelected={setSelected}
           actions={
             <>
-              <BulkRejectButton
-                onClick={() =>
-                  setBulk({ people: leftovers.flatMap((b) => b.candidates), where: "this list" })
-                }
-                className="h-9"
-              />
               {mode === "zones" && (
                 <Button
                   variant="brand-outline"
@@ -587,9 +566,6 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
               )}
             </>
           }
-          roleActions={(people) => (
-            <BulkRejectButton onClick={() => setBulk({ people, where: "this list" })} />
-          )}
           rowActions={(c) => acceptRejectRow(c)}
         />
       )}
