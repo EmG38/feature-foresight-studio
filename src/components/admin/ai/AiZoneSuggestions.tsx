@@ -3,6 +3,7 @@ import { AlertTriangle, CircleCheck, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { EmptyState } from "@/components/admin/EmptyState";
+import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { ApproveDialog } from "./ApproveDialog";
 import { ApplicantTable, LowScoreButton } from "./ApplicantTable";
@@ -11,7 +12,9 @@ import { CoverageStrip, type CoverageFilter } from "./CoverageStrip";
 import { RejectDialog } from "./RejectDialog";
 import { RoleHeader } from "./RoleHeader";
 import { UnassignedBar } from "./UnassignedBar";
+import type { AiView } from "./useAiView";
 import { useMovedUp } from "./useMovedUp";
+import { ZoneBoard, type BoardCell } from "./ZoneBoard";
 import { ZoneHeader } from "./ZoneHeader";
 import {
   ROLES,
@@ -32,6 +35,8 @@ interface Props {
   onPlace: (placements: { id: string; groupId: string }[]) => void;
   /** Show only the unassigned bar (the banner's "Show them"). */
   onlyOver: boolean;
+  /** The same suggestions as a list of zones, or on a board. */
+  view?: AiView;
 }
 
 interface Suggestion {
@@ -45,11 +50,17 @@ interface Suggestion {
  * suggests for it, never more than each role still needs. Nothing moves until the admin confirms.
  * People no zone has a place for are in the unassigned bar at the end.
  */
-export function AiZoneSuggestions({ groups, joined, onPlace, onlyOver }: Props) {
+export function AiZoneSuggestions({ groups, joined, onPlace, onlyOver, view = "list" }: Props) {
   const [placing, setPlacing] = useState<Suggestion[]>([]);
   return (
     <>
-      <Suggestions groups={groups} joined={joined} onlyOver={onlyOver} onConfirm={setPlacing} />
+      <Suggestions
+        groups={groups}
+        joined={joined}
+        onlyOver={onlyOver}
+        view={view}
+        onConfirm={setPlacing}
+      />
       {/* Kept out here so the success state survives the last suggestion leaving the list. */}
       <ApproveDialog
         variant="place"
@@ -69,6 +80,7 @@ function Suggestions({
   groups,
   joined,
   onlyOver,
+  view,
   onConfirm,
 }: Omit<Props, "onPlace"> & { onConfirm: (items: Suggestion[]) => void }) {
   const { assignZone, removeJoined, rejectJoined, editRole, keepWithoutZone } = useCrewMatch();
@@ -101,6 +113,7 @@ function Suggestions({
     role,
     candidates: preview.joined.filter((j) => j.role === role).map((j) => j.candidate),
   })).filter((g) => g.candidates.length > 0);
+  const [openCell, setOpenCell] = useState<string | null>(null);
   const [filter, setFilter] = useState<CoverageFilter>(null);
   const movedUp = useMovedUp(
     all.map((s) => s.c.id),
@@ -121,6 +134,112 @@ function Suggestions({
       : zones.filter((g) => byZone.get(g.id)!.some((s) => shows(s.c)));
   const barOnly = onlyOver && leftIds.length > 0;
   const allLow = lowOf(waiting.map((j) => j.candidate));
+
+  const keepOrRemove = (c: Candidate) => (
+    <>
+      <Button variant="neutral" size="ds-sm" type="button" onClick={() => keepWithoutZone([c.id])}>
+        Keep without zone
+      </Button>
+      <Button
+        variant="danger-outline"
+        size="ds-sm"
+        type="button"
+        onClick={() => setLeaving({ ids: [c.id], low: false })}
+      >
+        Remove
+      </Button>
+    </>
+  );
+  /** panel: opened from the board, which draws the box around it and has room for more actions. */
+  const renderRole = (g: ZoneGroup, r: ZoneGroup["roles"][number], panel = false) => {
+    const people = suggestedIn(g, r.role)
+      .map((s) => s.c)
+      .filter(shows);
+    const roleLow = lowOf(people);
+    const here = suggestedIn(g, r.role).length;
+    const spare =
+      filter === "ready" || filter === "review" || openSlots(r) === 0
+        ? []
+        : (unassigned.find((u) => u.role === r.role)?.candidates ?? []);
+    const confirm = (c: Candidate) => (
+      <>
+        <Button
+          variant="brand-outline"
+          size="ds-sm"
+          type="button"
+          onClick={() => onConfirm([{ c, role: r.role, groupId: g.id }])}
+        >
+          Confirm
+        </Button>
+        {panel && keepOrRemove(c)}
+      </>
+    );
+    return (
+      <section
+        key={r.role}
+        className={cn(!panel && "overflow-hidden rounded-lg border border-border bg-background")}
+      >
+        <RoleHeader
+          role={r.role}
+          quota={r.quota}
+          filled={r.filled}
+          adding={here}
+          panel={panel ? { zone: g.zone, onClose: () => setOpenCell(null) } : undefined}
+        >
+          <span className="text-[13px] tabular-nums">{here} suggested</span>
+          <LowScoreButton count={roleLow.length} onClick={() => rejectLow(roleLow)} />
+        </RoleHeader>
+        {panel && people.length === 0 && !isShort(g, r) && (
+          <p className="border-t border-border px-1 pt-4 text-sm text-neutral-muted">
+            {filter === "ready" || filter === "review"
+              ? "No one here matches the filter. Clear it to see everyone."
+              : "This role is fully staffed."}
+          </p>
+        )}
+        {isShort(g, r) && (filter === null || filter === "short") && (
+          <p className="flex items-center gap-2 border-b border-warning-300 bg-warning-0 px-5 py-2 text-sm">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-warning-500" />
+            {openSlots(r)} needed · {here === 0 ? "no" : `only ${here}`} joined{" "}
+            {here === 1 ? "applicant" : "applicants"} to suggest here
+          </p>
+        )}
+        <ApplicantTable
+          label={`Select all suggested ${r.role} for ${g.zone}`}
+          role={r.role}
+          people={people}
+          selected={selected}
+          onSelected={setSelected}
+          actions={confirm}
+          wideActions={panel}
+          zone={g}
+          movedUp={movedUp}
+          backups={{
+            people: spare,
+            actions: confirm,
+            note: groups.length > 1 ? `shared by every zone that needs ${r.role}` : undefined,
+            selectable: false,
+          }}
+        />
+      </section>
+    );
+  };
+  const boardCells: BoardCell[] = groups.flatMap((g) =>
+    g.roles.map((r) => {
+      const here = suggestedIn(g, r.role);
+      return {
+        key: `${g.id}:${r.role}`,
+        group: g,
+        role: r.role,
+        quota: r.quota,
+        filled: r.filled,
+        suggested: here.length,
+        review: here.filter((s) => s.c.tier !== "ready").length,
+        status: openSlots(r) === 0 ? "full" : isShort(g, r) ? "short" : "partial",
+        dim: filter === "short" ? !isShort(g, r) : !!filter && !here.some((s) => shows(s.c)),
+      };
+    }),
+  );
+  const board = view === "board" && !barOnly;
 
   if (waiting.length === 0) {
     return joined.length > 0 ? (
@@ -202,7 +321,25 @@ function Suggestions({
         }}
       />
 
-      {(barOnly ? [] : shownZones).map((g) => {
+      {board && (
+        <ZoneBoard
+          title="Zones and roles"
+          hint="Filled / needed in each place. Click one to see its people."
+          groups={groups}
+          cells={boardCells}
+          legend={{ full: "Filled", partial: "Suggestions fill it", short: "Still short" }}
+          open={openCell}
+          onOpen={setOpenCell}
+          panel={(cell) =>
+            renderRole(
+              cell.group,
+              cell.group.roles.find((r) => r.role === cell.role)!,
+              true,
+            )
+          }
+        />
+      )}
+      {(barOnly || board ? [] : shownZones).map((g) => {
         const items = byZone.get(g.id) ?? [];
         const isOpen = open.has(g.id) || !!filter;
         const quota = zoneQuota(g);
@@ -252,62 +389,7 @@ function Suggestions({
             />
             {isOpen && (
               <div className="flex flex-col gap-3 p-3">
-                {roles.map(({ r, list }) => {
-                  const people = list.map((s) => s.c);
-                  const roleLow = lowOf(people);
-                  const here = suggestedIn(g, r.role).length;
-                  const spare =
-                    filter === "ready" || filter === "review" || openSlots(r) === 0
-                      ? []
-                      : (unassigned.find((u) => u.role === r.role)?.candidates ?? []);
-                  const confirm = (c: Candidate) => (
-                    <Button
-                      variant="brand-outline"
-                      size="ds-sm"
-                      type="button"
-                      onClick={() => onConfirm([{ c, role: r.role, groupId: g.id }])}
-                    >
-                      Confirm
-                    </Button>
-                  );
-                  return (
-                    <section
-                      key={r.role}
-                      className="overflow-hidden rounded-lg border border-border bg-background"
-                    >
-                      <RoleHeader role={r.role} quota={r.quota} filled={r.filled} adding={here}>
-                        <span className="text-[13px] tabular-nums">{here} suggested</span>
-                        <LowScoreButton count={roleLow.length} onClick={() => rejectLow(roleLow)} />
-                      </RoleHeader>
-                      {isShort(g, r) && (filter === null || filter === "short") && (
-                        <p className="flex items-center gap-2 border-b border-warning-300 bg-warning-0 px-5 py-2 text-sm">
-                          <AlertTriangle className="h-4 w-4 shrink-0 text-warning-500" />
-                          {openSlots(r)} needed · {here === 0 ? "no" : `only ${here}`} joined{" "}
-                          {here === 1 ? "applicant" : "applicants"} to suggest here
-                        </p>
-                      )}
-                      <ApplicantTable
-                        label={`Select all suggested ${r.role} for ${g.zone}`}
-                        role={r.role}
-                        people={people}
-                        selected={selected}
-                        onSelected={setSelected}
-                        actions={confirm}
-                        zone={g}
-                        movedUp={movedUp}
-                        backups={{
-                          people: spare,
-                          actions: confirm,
-                          note:
-                            groups.length > 1
-                              ? `shared by every zone that needs ${r.role}`
-                              : undefined,
-                          selectable: false,
-                        }}
-                      />
-                    </section>
-                  );
-                })}
+                {roles.map(({ r }) => renderRole(g, r))}
               </div>
             )}
           </section>

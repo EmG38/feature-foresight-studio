@@ -23,12 +23,16 @@ import { CoverageStrip, type CoverageFilter } from "./CoverageStrip";
 import { RejectDialog } from "./RejectDialog";
 import { RoleHeader } from "./RoleHeader";
 import { UnassignedBar } from "./UnassignedBar";
+import type { AiView } from "./useAiView";
 import { useMovedUp } from "./useMovedUp";
+import { ZoneBoard, type BoardCell } from "./ZoneBoard";
 import { ZoneHeader } from "./ZoneHeader";
 
 interface Props {
   /** "role": one section per role. "zones": one section per zone, its roles inside. */
   mode: "role" | "zones";
+  /** Zones mode only: the same suggestions as a list of zones, or on a board. */
+  view?: AiView;
   initialQuery?: string;
   /** Leave the AI view (from the "fully staffed" state). */
   onExit: () => void;
@@ -55,11 +59,12 @@ interface Block {
  * with everyone who has no zone place in the unassigned bar at the end.
  * A row's Accept opens the Approve Request pop-up; bulk accepts open the AI confirmation.
  */
-export function AiPendingByRole({ mode, initialQuery = "", onExit }: Props) {
+export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit }: Props) {
   const { pending, groups, joined, placed, rejected, removed, approve, rejectMany } =
     useCrewMatch();
   const [q, setQ] = useState(initialQuery);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [openCell, setOpenCell] = useState<string | null>(null);
   const [filter, setFilter] = useState<CoverageFilter>(null);
   const [approving, setApproving] = useState<{
     targets: (ApproveTarget & { groupId?: string | undefined; suggested?: boolean })[];
@@ -251,8 +256,9 @@ export function AiPendingByRole({ mode, initialQuery = "", onExit }: Props) {
     b.quota - b.filled > b.candidates.length && !reserved(b.role) && !b.noZone;
   const shortRoles = new Set(placesFor.filter(isShort).map((b) => b.role));
 
-  const renderBlock = (b: Block, nested: boolean) => {
-    if (filter === "short" && !isShort(b)) return null;
+  /** panel: opened from the board, which draws the box around it. */
+  const renderBlock = (b: Block, nested: boolean, panel = false) => {
+    if (!panel && filter === "short" && !isShort(b)) return null;
     const rows = b.candidates.filter(match);
     // A search in the zones lists backups once, in the unassigned bar.
     const spare =
@@ -260,7 +266,8 @@ export function AiPendingByRole({ mode, initialQuery = "", onExit }: Props) {
         ? []
         : b.backups.filter(match);
     const narrowed = !!needle || filter === "ready" || filter === "review";
-    if (narrowed && rows.length === 0 && spare.length === 0) return null;
+    const nobody = narrowed && rows.length === 0 && spare.length === 0;
+    if (nobody && !panel) return null;
     const isOpen = nested || open.has(b.key) || !!needle || !!filter;
     const ready = readyIn([b]);
     const need = Math.max(b.quota - b.filled, 0);
@@ -274,14 +281,22 @@ export function AiPendingByRole({ mode, initialQuery = "", onExit }: Props) {
       <section
         key={b.key}
         className={cn(
-          "overflow-hidden rounded-card border border-border bg-background",
-          nested && "rounded-lg",
+          !panel && "overflow-hidden border border-border bg-background",
+          !panel && (nested ? "rounded-lg" : "rounded-card"),
         )}
       >
         <RoleHeader
           role={b.role}
           quota={b.quota}
           filled={b.filled}
+          panel={
+            panel
+              ? {
+                  zone: groups.find((g) => g.id === b.groupId)!.zone,
+                  onClose: () => setOpenCell(null),
+                }
+              : undefined
+          }
           {...(nested ? {} : { open: isOpen, onToggle: () => flip(b.key) })}
         >
           <LowScoreButton count={low.length} onClick={() => rejectLow(low)} />
@@ -296,6 +311,11 @@ export function AiPendingByRole({ mode, initialQuery = "", onExit }: Props) {
             </Button>
           )}
         </RoleHeader>
+        {nobody && (
+          <p className="border-t border-border px-1 pt-4 text-sm text-neutral-muted">
+            No one here matches the {needle ? "search" : "filter"}. Clear it to see everyone.
+          </p>
+        )}
         {isOpen && short && held && (
           <p className="border-b border-border px-5 py-2 text-sm text-neutral-muted">
             {gap} more {gap === 1 ? "place is" : "places are"} kept for joined applicants who have
@@ -442,6 +462,25 @@ export function AiPendingByRole({ mode, initialQuery = "", onExit }: Props) {
     );
   };
 
+  const boardCells: BoardCell[] = zones.flatMap((z) =>
+    zoneBlocks(z).map((b) => {
+      const shown = b.candidates.filter(match).length > 0;
+      return {
+        key: b.key,
+        group: z.group,
+        role: b.role,
+        quota: b.quota,
+        filled: b.filled,
+        suggested: b.candidates.length,
+        kept: reserved(b.role) ? Math.max(b.quota - b.filled - b.candidates.length, 0) : 0,
+        review: b.candidates.filter((c) => c.tier !== "ready").length,
+        status: b.filled >= b.quota ? "full" : isShort(b) ? "short" : "partial",
+        dim: (filter === "short" ? !isShort(b) : !!filter && !shown) || (!!needle && !shown),
+      };
+    }),
+  );
+  const blockOf = new Map(zones.flatMap(zoneBlocks).map((b) => [b.key, b]));
+
   let content: ReactNode;
   if (waiting === 0)
     content = (
@@ -469,6 +508,19 @@ export function AiPendingByRole({ mode, initialQuery = "", onExit }: Props) {
             Back to Pending table
           </Button>
         }
+      />
+    );
+  else if (mode === "zones" && view === "board")
+    content = (
+      <ZoneBoard
+        title="Zones and roles"
+        hint="Filled / needed in each place. Click one to see its people."
+        groups={groups}
+        cells={boardCells}
+        legend={{ full: "Filled", partial: "Suggestions fill it", short: "Still short" }}
+        open={openCell}
+        onOpen={setOpenCell}
+        panel={(cell) => renderBlock(blockOf.get(cell.key)!, true, true)}
       />
     );
   else {

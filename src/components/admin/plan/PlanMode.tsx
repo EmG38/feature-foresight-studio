@@ -3,6 +3,7 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { dsToast } from "@/components/ui/ds-toast";
 import { AiModeFrame } from "@/components/admin/ai/AiModeFrame";
+import { ZoneBoard } from "@/components/admin/ai/ZoneBoard";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import {
   draftPlan,
@@ -16,7 +17,6 @@ import {
   type PlanPerson,
 } from "@/lib/crew-match/plan";
 import { CellPanel } from "./CellPanel";
-import { PlanBoard } from "./PlanBoard";
 import { ReviewCard } from "./ReviewCard";
 
 const union = (a: string[], b: string[]) => [...new Set([...a, ...b])];
@@ -131,24 +131,46 @@ export function PlanMode({ plan, onPublish }: { plan: Plan; onPublish: () => voi
             }}
           />
         </div>
-        <PlanBoard groups={groups} view={view} active={openCell} onOpen={setOpenCell} />
+        <ZoneBoard
+          title="Coverage board"
+          hint={`${view.filled} of ${view.quota} places filled in this draft. Click one to change its people.`}
+          groups={groups}
+          cells={[...view.cells.values()].map((c) => ({
+            key: c.key,
+            group: c.group,
+            role: c.role,
+            quota: c.quota,
+            filled: c.total,
+            review: view.review.filter((i) => i.kind === "person" && i.cell.key === c.key).length,
+            status: c.status,
+          }))}
+          legend={{
+            full: "Full",
+            partial: "Partly filled",
+            short: "Empty or short of applicants",
+          }}
+          open={openCell}
+          onOpen={setOpenCell}
+          panel={({ key }) => (
+            <CellPanel
+              cell={view.cells.get(key)!}
+              plan={plan}
+              view={view}
+              onClose={() => setOpenCell(null)}
+              onRemove={(p) => change(takeOut(plan, [p.c.id]), `${p.c.name} removed from the plan`)}
+              onLock={(id) =>
+                setPlan({
+                  ...plan,
+                  locked: plan.locked.includes(id)
+                    ? plan.locked.filter((x) => x !== id)
+                    : [...plan.locked, id],
+                })
+              }
+              onPut={put}
+            />
+          )}
+        />
       </div>
-      <CellPanel
-        cell={openCell ? view.cells.get(openCell) : undefined}
-        plan={plan}
-        view={view}
-        onClose={() => setOpenCell(null)}
-        onRemove={(p) => change(takeOut(plan, [p.c.id]), `${p.c.name} taken out of the plan`)}
-        onLock={(id) =>
-          setPlan({
-            ...plan,
-            locked: plan.locked.includes(id)
-              ? plan.locked.filter((x) => x !== id)
-              : [...plan.locked, id],
-          })
-        }
-        onPut={put}
-      />
     </AiModeFrame>
   );
 }

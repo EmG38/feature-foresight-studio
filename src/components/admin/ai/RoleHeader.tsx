@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ChevronDown, CircleCheck } from "lucide-react";
+import { ChevronDown, CircleCheck, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -11,11 +11,22 @@ interface Props {
   /** Leave out when the section doesn't fold. */
   open?: boolean;
   onToggle?: () => void;
+  /** Inside the board's panel: plain white, says which zone, and can be closed. */
+  panel?: { zone: string; onClose: () => void } | undefined;
   children?: ReactNode;
 }
 
 /** The lavender role header of every AI view: "Usher · 2 open of 5", or "Usher · Filled 5/5". */
-export function RoleHeader({ role, quota, filled, adding = 0, open, onToggle, children }: Props) {
+export function RoleHeader({
+  role,
+  quota,
+  filled,
+  adding = 0,
+  open,
+  onToggle,
+  panel,
+  children,
+}: Props) {
   const full = filled >= quota;
   const pct = quota ? Math.min(filled / quota, 1) * 100 : 100;
   const add = quota ? Math.min(adding / quota, 1 - pct / 100) * 100 : 0;
@@ -23,8 +34,14 @@ export function RoleHeader({ role, quota, filled, adding = 0, open, onToggle, ch
     <>
       {full && <CircleCheck className="h-4.5 w-4.5 shrink-0 text-success" />}
       <span>
+        {panel && `${panel.zone} · `}
         {role}{" "}
-        <span className={cn("font-normal", full ? "text-success-hover" : "text-primary-hover/80")}>
+        <span
+          className={cn(
+            "font-normal",
+            full ? "text-success-hover" : panel ? "text-neutral-muted" : "text-primary-hover/80",
+          )}
+        >
           ·{" "}
           {full
             ? `Filled ${Math.min(filled, quota)}/${quota}`
@@ -34,7 +51,14 @@ export function RoleHeader({ role, quota, filled, adding = 0, open, onToggle, ch
     </>
   );
   return (
-    <div className="flex min-h-14 flex-wrap items-center gap-3 bg-primary-subtle px-5 py-3 text-primary-hover">
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-3",
+        panel
+          ? "min-h-9 pb-4 pl-1 text-foreground"
+          : "min-h-14 bg-primary-subtle px-5 py-3 text-primary-hover",
+      )}
+    >
       {onToggle ? (
         <button
           type="button"
@@ -68,6 +92,17 @@ export function RoleHeader({ role, quota, filled, adding = 0, open, onToggle, ch
         )}
       </div>
       {children}
+      {panel && (
+        <button
+          type="button"
+          aria-label="Close"
+          title="Close (Esc)"
+          onClick={panel.onClose}
+          className="rounded-lg p-1.5 text-neutral-muted hover:bg-muted hover:text-foreground"
+        >
+          <X className="h-4.5 w-4.5" />
+        </button>
+      )}
     </div>
   );
 }

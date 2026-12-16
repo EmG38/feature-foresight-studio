@@ -11,7 +11,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
-import { overCapacity } from "@/lib/crew-match/data";
+import { isZoneFull, overCapacity } from "@/lib/crew-match/data";
 import { draftPlan } from "@/lib/crew-match/plan";
 import { NO_RESULTS_QUERY, scenarioData, type ScenarioOption } from "@/lib/crew-match/scenarios";
 import { ZONES } from "@/lib/crew-match/zones";
@@ -26,6 +26,8 @@ import { OneZoneBanner } from "@/components/admin/ai/OneZoneBanner";
 import { OverCapacityBanner } from "@/components/admin/ai/OverCapacityBanner";
 import { PlanMode } from "@/components/admin/plan/PlanMode";
 import { PublishDialog } from "@/components/admin/plan/PublishDialog";
+import { ViewSwitch } from "@/components/admin/ai/ViewSwitch";
+import { useAiView } from "@/components/admin/ai/useAiView";
 import { PrototypeBar } from "@/components/admin/ai/PrototypeBar";
 
 export const Route = createFileRoute("/")({
@@ -98,6 +100,8 @@ function CrewMatchPage() {
     scenario,
     setScenario,
   } = useCrewMatch();
+  const [view, setView] = useAiView();
+  const viewSwitch = <ViewSwitch view={view} onChange={setView} />;
   const [publishing, setPublishing] = useState(false);
   const switchProposal = (next: 1 | 2 | 3) => {
     setAi(null);
@@ -292,6 +296,10 @@ function CrewMatchPage() {
               onExit={() => setAi(null)}
               actions={
                 <>
+                  {ai.mode === "zones" &&
+                    pendingCount > 0 &&
+                    !groups.every(isZoneFull) &&
+                    viewSwitch}
                   <Button
                     variant="brand-text"
                     size="ds-sm"
@@ -319,6 +327,7 @@ function CrewMatchPage() {
               <AiPendingByRole
                 key={`${aiRun}-${ai.mode}-${eventRun}`}
                 mode={ai.mode}
+                view={view}
                 initialQuery={initialQuery}
                 onExit={() => setAi(null)}
               />
@@ -362,6 +371,7 @@ function CrewMatchPage() {
             <AiModeFrame
               title="Split into zones with AI"
               subtitle="Suggested zones for joined people without one, based on each zone's staffing needs. No one already in a zone moves."
+              actions={unzoned > 0 && !showOver && viewSwitch}
               onExit={() => setAi(null)}
             >
               {zone && (
@@ -391,6 +401,7 @@ function CrewMatchPage() {
                 joined={joined}
                 onPlace={placeInZones}
                 onlyOver={showOver}
+                view={view}
               />
             </AiModeFrame>
           )}
