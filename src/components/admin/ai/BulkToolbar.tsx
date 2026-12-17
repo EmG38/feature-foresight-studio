@@ -9,15 +9,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { openSlots, type Role, type ZoneGroup } from "@/lib/crew-match/data";
+import { applicants, crew } from "@/lib/crew-match/copy";
+import { openSlots, type Candidate, type Role, type ZoneGroup } from "@/lib/crew-match/data";
 import { EditRoleDialog, type RoleChange } from "./ApproveDialog";
 import { RejectDialog } from "./RejectDialog";
 import { MENU, MenuItem } from "./RowMenu";
 
 interface PendingActions {
   kind: "pending";
-  /** Opens the Approve pop-up. */
-  onApprove: () => void;
+  /** Opens the Accept pop-up. */
+  onAccept: () => void;
   onReject: (reason: string) => void;
 }
 
@@ -26,25 +27,24 @@ interface JoinedActions {
   groups: ZoneGroup[];
   /** Roles of the selected people, for the Edit Role summary. */
   roles: Role[];
-  onAllocate: (groupId: string) => void;
-  /** AI mode: adds "AI suggested zone" as the first choice in Allocate. */
-  onAllocateSuggested?: () => void;
-  /** Left out when nobody selected has a zone: the button shows as disabled. */
-  onUnassign?: (() => void) | undefined;
+  onAssign: (groupId: string) => void;
+  /** AI mode: puts the selected people in their suggested zones. */
+  onConfirm?: (() => void) | undefined;
+  /** undefined: nobody selected has a zone, so it's disabled. null: not offered in this view. */
+  onUnassign?: (() => void) | undefined | null;
   onEditRole: (change: RoleChange) => void;
   onRemove: (reason: string) => void;
 }
 
 type Props = { count: number } & (PendingActions | JoinedActions);
 
-const people = (n: number) => `${n} applicant${n === 1 ? "" : "s"}`;
-
 /** Figma's bulk toolbar: a white card between the search row and the table while rows are selected. */
 export function BulkToolbar(props: Props) {
   const { count } = props;
-  const [popup, setPopup] = useState<"reject" | "allocate" | "role" | null>(null);
+  const [popup, setPopup] = useState<"reject" | "assign" | "role" | null>(null);
   if (count === 0) return null;
   const close = () => setPopup(null);
+  const people = props.kind === "pending" ? applicants : crew;
   return (
     <div
       role="toolbar"
@@ -53,8 +53,8 @@ export function BulkToolbar(props: Props) {
     >
       {props.kind === "pending" ? (
         <>
-          <Button variant="success-outline" size="ds-36" type="button" onClick={props.onApprove}>
-            Approve
+          <Button variant="success-outline" size="ds-36" type="button" onClick={props.onAccept}>
+            Accept
           </Button>
           <Button
             variant="danger-outline"
@@ -67,34 +67,41 @@ export function BulkToolbar(props: Props) {
         </>
       ) : (
         <>
-          <Button
-            variant="neutral"
-            size="ds-36"
-            type="button"
-            disabled={!props.onUnassign}
-            onClick={props.onUnassign}
-          >
-            Unassign
-          </Button>
+          {props.onConfirm && (
+            <Button variant="success-outline" size="ds-36" type="button" onClick={props.onConfirm}>
+              Confirm
+            </Button>
+          )}
           <Button
             variant="neutral"
             size="ds-36"
             type="button"
             disabled={props.groups.length === 0}
-            onClick={() => setPopup("allocate")}
+            onClick={() => setPopup("assign")}
           >
-            Allocate
+            Assign
           </Button>
+          {props.onUnassign !== null && (
+            <Button
+              variant="neutral"
+              size="ds-36"
+              type="button"
+              disabled={!props.onUnassign}
+              onClick={props.onUnassign}
+            >
+              Unassign
+            </Button>
+          )}
           <Button
             variant="neutral"
             size="ds-36"
             type="button"
-            onClick={() => dsToast("success", `${people(count)} exported.`)}
+            onClick={() => dsToast("success", `${people(count)} exported`)}
           >
             Export
           </Button>
           <Button variant="neutral" size="ds-36" type="button" onClick={() => setPopup("role")}>
-            Edit Role
+            Edit role
           </Button>
           <Button
             variant="danger-outline"
@@ -113,38 +120,34 @@ export function BulkToolbar(props: Props) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className={MENU}>
-          <MenuItem onSelect={() => dsToast("success", `Tag updated for ${people(count)}.`)}>
-            Add/Edit Tag
+          <MenuItem onSelect={() => dsToast("success", `Tag updated for ${people(count)}`)}>
+            Add or edit tag
           </MenuItem>
-          <MenuItem
-            danger
-            onSelect={() => dsToast("success", `Tag deleted from ${people(count)}.`)}
-          >
-            Delete Tag
+          <MenuItem danger onSelect={() => dsToast("success", `Tag deleted from ${people(count)}`)}>
+            Delete tag
           </MenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <span className="ml-auto text-sm text-neutral-muted">{count} Selected</span>
+      <span className="ml-auto text-sm text-neutral-muted">{count} selected</span>
 
       <RejectDialog
         open={popup === "reject"}
         count={count}
         action={props.kind === "pending" ? "reject" : "remove"}
+        crewList={props.kind === "joined"}
         onClose={close}
         onReject={props.kind === "pending" ? props.onReject : props.onRemove}
       />
       {props.kind === "joined" && (
         <>
-          <AllocateDialog
-            open={popup === "allocate"}
+          <AssignDialog
+            open={popup === "assign"}
             roles={props.roles}
             groups={props.groups}
-            withSuggested={!!props.onAllocateSuggested}
             onCancel={close}
             onConfirm={(id) => {
               close();
-              if (id === SUGGESTED) props.onAllocateSuggested?.();
-              else props.onAllocate(id);
+              props.onAssign(id);
             }}
           />
           <EditRoleDialog
@@ -163,7 +166,7 @@ export function BulkToolbar(props: Props) {
   );
 }
 
-/** Table header checkbox: shows the minus when only some rows are selected. */
+/** Select-all checkbox: shows the minus when only some rows are selected. */
 export function SelectAllCheckbox({
   label,
   selected,
@@ -190,15 +193,42 @@ export function SelectAllCheckbox({
   );
 }
 
-const SUGGESTED = "__ai";
+/** Selects everyone in one role section. */
+export function SelectRows({
+  label,
+  people,
+  selected,
+  onSelected,
+}: {
+  label: string;
+  people: Candidate[];
+  selected: Set<string>;
+  onSelected: (next: Set<string>) => void;
+}) {
+  if (people.length === 0) return null;
+  const on = people.filter((c) => selected.has(c.id)).length;
+  return (
+    <SelectAllCheckbox
+      label={label}
+      selected={on}
+      total={people.length}
+      onChange={() => {
+        const n = new Set(selected);
+        for (const c of people) {
+          if (on < people.length) n.add(c.id);
+          else n.delete(c.id);
+        }
+        onSelected(n);
+      }}
+    />
+  );
+}
 
 /** Pick one zone for people who already joined. A full zone can still be picked; it says so. */
-export function AllocateDialog({
+export function AssignDialog({
   open,
   roles,
   groups,
-  withSuggested = false,
-  verb = "Allocate",
   onCancel,
   onConfirm,
 }: {
@@ -206,78 +236,57 @@ export function AllocateDialog({
   /** The role of each person. */
   roles: Role[];
   groups: ZoneGroup[];
-  withSuggested?: boolean;
-  verb?: "Allocate" | "Assign";
   onCancel: () => void;
   onConfirm: (groupId: string) => void;
 }) {
-  const start = withSuggested ? SUGGESTED : "";
-  const [pick, setPick] = useState(start);
+  const [pick, setPick] = useState("");
   // Keep the last content on screen while the pop-up fades out.
   const last = useRef(roles);
   if (open) last.current = roles;
   const shown = last.current;
   useLayoutEffect(() => {
-    if (open) setPick(start);
-  }, [open, start]);
+    if (open) setPick("");
+  }, [open]);
   const need = [...new Set(shown)].map((role) => ({
     role,
     n: shown.filter((r) => r === role).length,
   }));
-  const options = [
-    ...(withSuggested
-      ? [
-          {
-            id: SUGGESTED,
-            label: "AI suggested zone",
-            sub: "Each applicant's suggested zone",
-            full: false,
-            disabled: false,
-          },
-        ]
-      : []),
-    ...groups.map((g) => {
-      const wanted = need.flatMap(({ role, n }) => {
-        const r = g.roles.find((x) => x.role === role);
-        return r ? [{ role, n, open: openSlots(r) }] : [];
-      });
-      return {
-        id: g.id,
-        label: `${g.zone} · ${g.area}`,
-        sub:
-          wanted.length === 0
-            ? `Doesn't need ${need.length === 1 ? need[0]!.role : "these roles"}`
-            : wanted
-                .map(({ role, n, open }) =>
-                  open >= n
-                    ? `${role} · ${open} open`
-                    : `${role} · ${open === 0 ? "full" : `${open} open`}, goes ${n - open} over`,
-                )
-                .join(", "),
-        full: wanted.some((w) => w.open < w.n),
-        disabled: wanted.length === 0,
-      };
-    }),
-  ];
-  const all = options.filter((o) => o.id !== SUGGESTED && !o.disabled);
+  const options = groups.map((g) => {
+    const wanted = need.flatMap(({ role, n }) => {
+      const r = g.roles.find((x) => x.role === role);
+      return r ? [{ role, n, open: openSlots(r) }] : [];
+    });
+    return {
+      id: g.id,
+      label: `${g.zone} · ${g.area}`,
+      sub:
+        wanted.length === 0
+          ? `Doesn't need ${need.length === 1 ? need[0]!.role : "these roles"}`
+          : wanted
+              .map(({ role, n, open }) =>
+                open >= n
+                  ? `${role} · ${open} open`
+                  : `${role} · ${open === 0 ? "full" : `${open} open`}, ${n - open} over`,
+              )
+              .join(", "),
+      full: wanted.some((w) => w.open < w.n),
+      disabled: wanted.length === 0,
+    };
+  });
+  const all = options.filter((o) => !o.disabled);
   return (
     <PopupModal
       open={open}
       onClose={onCancel}
-      title={`${verb} to a zone`}
-      lead={
-        <p className="text-center">
-          You are about to {verb.toLowerCase()} {people(shown.length)}.
-        </p>
-      }
+      title={`Assign ${crew(shown.length)} to a zone`}
       description={
         need.length > 1
-          ? "Applicants whose role the zone doesn't need are skipped."
+          ? "Anyone whose role the zone doesn't need is skipped."
           : all.length > 0 && all.every((o) => o.full)
-            ? "Every zone is full for this role. You can still pick one, and it will go over its number."
+            ? "Every zone is full for this role. You can still pick one and go over."
             : undefined
       }
-      confirmLabel={verb}
+      confirmLabel="Assign"
       confirmDisabled={!pick}
       onConfirm={() => onConfirm(pick)}
     >
@@ -293,7 +302,7 @@ export function AllocateDialog({
           >
             <input
               type="radio"
-              name="allocate-zone"
+              name="assign-zone"
               checked={pick === o.id}
               disabled={o.disabled}
               onChange={() => setPick(o.id)}

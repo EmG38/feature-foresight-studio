@@ -11,31 +11,19 @@ export function ScoringRulesDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   return (
-    <PopupModal
-      open={open}
-      onClose={() => onOpenChange(false)}
-      title="How scoring works"
-      description="The rules every applicant's score is computed under, right now."
-    >
+    <PopupModal open={open} onClose={() => onOpenChange(false)} title="How scoring works">
       <ul className="mt-2 flex flex-col gap-2 text-sm">
+        <li>• Every applicant gets a score from 0 to 100 as soon as they apply.</li>
+        <li>• Scores are per role. The same person can score differently for another role.</li>
         <li>
-          • Every request is scored automatically the moment it comes in — nothing is held back.
+          • AI never rejects anyone. An expired document or an age limit shows as a warning next to
+          the score.
         </li>
-        <li>
-          • Scores are per role — the same applicant can score differently for another role. Zones
-          are assigned afterward, in a separate step.
-        </li>
-        <li>
-          • The AI never excludes anyone. An expired certificate, permit or an age limit shows as a
-          heads up next to the score, and you decide.
-        </li>
-        <li>• Gender, age, nationality, and marital status are not used in scoring.</li>
+        <li>• Gender, age, nationality and marital status are never used.</li>
       </ul>
 
       <div className="mt-4 rounded-lg border border-border bg-muted/50 p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-neutral-muted">
-          Current weights
-        </p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-neutral-muted">Weights</p>
         <ul className="mt-2 flex flex-col gap-1.5">
           {FACTORS.map((f) => (
             <li key={f.id} className="flex items-center justify-between text-sm">
@@ -48,7 +36,7 @@ export function ScoringRulesDialog({
           to="/settings"
           className="mt-3 inline-block text-xs font-medium text-primary hover:underline"
         >
-          Adjust weights in System Settings →
+          Edit weights in System settings
         </Link>
       </div>
     </PopupModal>

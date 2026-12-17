@@ -15,15 +15,13 @@ export interface BoardCell {
   /** Suggested on top of them. */
   suggested: number;
   status: CellStatus;
-  /** Set when nobody is in place and nobody could be: what to say, like "No applicants". */
+  /** Set when nobody is in place and nobody could be: what to say, like "No applicants" or "No crew". */
   none?: string | undefined;
   /** The current filter or search finds nothing here. */
   dim?: boolean;
 }
 
 interface Props {
-  title: string;
-  hint: ReactNode;
   groups: ZoneGroup[];
   cells: BoardCell[];
   /** Key of the open cell. */
@@ -40,8 +38,8 @@ const CELL: Record<CellStatus, string> = {
 };
 const LEGEND: Record<CellStatus, string> = {
   full: "Filled",
-  partial: "Suggestions fill it",
-  short: "Short",
+  partial: "Can be filled",
+  short: "Not enough people",
 };
 /** Keep in step with the widths of the first and last column and the gap between cells. */
 const FIRST = 96;
@@ -53,7 +51,7 @@ const EXPAND_MS = 220;
  * Zones down, roles across. A cell opens its people in one panel right under the zone's row:
  * one at a time, and the board stays in view around it.
  */
-export function ZoneBoard({ title, hint, groups, cells, open, onOpen, panel }: Props) {
+export function ZoneBoard({ groups, cells, open, onOpen, panel }: Props) {
   const byKey = new Map(cells.map((c) => [c.key, c]));
   const roles = ROLES.filter((r) => cells.some((c) => c.role === r));
   const current = open ? byKey.get(open) : undefined;
@@ -77,8 +75,10 @@ export function ZoneBoard({ title, hint, groups, cells, open, onOpen, panel }: P
       className="min-w-0 overflow-hidden rounded-card border border-border bg-background"
     >
       <div className="border-b border-border px-5 py-3.5">
-        <h2 className="text-base font-bold">{title}</h2>
-        <p className="text-sm text-neutral-muted">{hint}</p>
+        <h2 className="text-base font-bold">Zones and roles</h2>
+        <p className="text-sm text-neutral-muted">
+          Filled places out of places needed. Select one to see its people.
+        </p>
       </div>
       <div className="overflow-x-auto p-3 [container-type:inline-size]">
         <table className="w-full min-w-[720px] table-fixed border-separate border-spacing-1 text-sm">

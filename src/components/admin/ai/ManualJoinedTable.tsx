@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Search, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { acceptedLabel } from "@/lib/crew-match/data";
 import { useCrewMatch } from "@/lib/crew-match/context";
@@ -8,6 +8,7 @@ import { Chip } from "@/components/admin/Chip";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { cn } from "@/lib/utils";
 import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
+import { SearchBox } from "./SearchBox";
 import { initials, type JoinedEntry, type MovedEntry, type Role } from "@/lib/crew-match/data";
 import { applicantMeta } from "@/lib/crew-match/score";
 
@@ -54,31 +55,17 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
   const done = () => setSelected(new Set());
   if (all.length === 0)
     return (
-      <EmptyState
-        icon={Users}
-        title="No one has joined yet"
-        body="Accept applicants from Pending and they'll appear here, ready for a zone."
-      />
+      <EmptyState icon={Users} title="No crew yet" body="Applicants you accept will appear here." />
     );
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="flex h-9 w-72 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm">
-          <Search className="h-4 w-4 text-neutral-subtle" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search by Name/ID"
-            className="flex-1 bg-transparent outline-none"
-          />
-        </label>
-      </div>
+      <SearchBox value={q} onChange={setQ} />
       <BulkToolbar
         kind="joined"
         count={ids.length}
         groups={groups}
         roles={picked.map((r) => r.role as Role)}
-        onAllocate={(gid) => {
+        onAssign={(gid) => {
           assignZone(ids, gid);
           done();
         }}

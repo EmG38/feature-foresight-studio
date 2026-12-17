@@ -52,8 +52,8 @@ export function NoMatches({ query, onClear }: { query: string; onClear: () => vo
   return (
     <EmptyState
       icon={SearchX}
-      title={`No applicants match '${query.trim()}'`}
-      body="Check the spelling, or search by ID instead."
+      title={`No results for '${query.trim()}'`}
+      body="Check the spelling, or search by ID."
       action={
         <Button variant="brand-outline" size="ds-36" type="button" onClick={onClear}>
           Clear search

@@ -10,12 +10,13 @@ export function OneZoneBanner({ zone }: { zone: ZoneGroup }) {
   return (
     <div
       role="status"
-      className="mb-4 flex items-start gap-3 rounded-card border border-warning-300 bg-warning-0 px-4 py-3 text-sm"
+      className="flex items-start gap-3 rounded-card border border-warning-300 bg-warning-0 px-4 py-3 text-sm"
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-500" />
       <div className="flex-1">
         <p>
-          This event has one zone, so everyone goes to {zone.zone} · {zone.area}.{" "}
+          AI will fill {zone.zone} with only the number each role needs. To have AI place more
+          people, create more zones.{" "}
           <Link to="/zones" className="font-medium text-primary hover:underline">
             Create zone
           </Link>

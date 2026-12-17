@@ -65,7 +65,7 @@ function ZonesPage() {
           <h1 className="text-2xl font-semibold">Zones</h1>
           <Button variant="brand" size="ds-md" onClick={() => setAdding(true)}>
             <Plus />
-            Add Zone
+            Create zone
           </Button>
         </div>
         <Accordion
@@ -114,7 +114,7 @@ function ZonesPage() {
                     </span>
                   </span>
                   <span className="text-right text-xs font-normal text-neutral-muted sm:text-sm">
-                    Total Staff:{" "}
+                    Total staff:{" "}
                     <span className="font-semibold text-foreground">{summary.totalStaff}</span>
                   </span>
                 </AccordionTrigger>
@@ -122,7 +122,7 @@ function ZonesPage() {
                   <div className="grid gap-6 border-t border-border pt-5 lg:grid-cols-2">
                     <div className="lg:border-r lg:border-border lg:pr-6">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h2 className="text-sm font-semibold">Supervisor Info</h2>
+                        <h2 className="text-sm font-semibold">Supervisor</h2>
                         <span
                           className={
                             zone.supervisor
@@ -137,29 +137,23 @@ function ZonesPage() {
                         <span className="flex h-9 w-9 items-center justify-center rounded-pill bg-muted">
                           <UserRound className="h-4 w-4" />
                         </span>
-                        {zone.supervisor ?? "Not assigned yet"}
+                        {zone.supervisor ?? "No supervisor yet"}
                       </div>
                     </div>
                     <div>
-                      <h2 className="text-sm font-semibold">Staffing Summary</h2>
+                      <h2 className="text-sm font-semibold">Staffing</h2>
                       <dl className="mt-4 grid grid-cols-2 gap-4">
                         <div>
-                          <dt className="text-xs text-neutral-muted">Total Requests</dt>
+                          <dt className="text-xs text-neutral-muted">Assigned crew</dt>
                           <dd className="mt-1 text-xl font-semibold">
                             {summary.applicants.length}
                           </dd>
-                          <p className="mt-0.5 text-[11px] text-neutral-subtle">
-                            Already placed in this zone
-                          </p>
                         </div>
                         <div>
-                          <dt className="text-xs text-neutral-muted">Open Slots</dt>
+                          <dt className="text-xs text-neutral-muted">Open places</dt>
                           <dd className="mt-1 text-xl font-semibold text-primary">
                             {summary.openSlots}
                           </dd>
-                          <p className="mt-0.5 text-[11px] text-neutral-subtle">
-                            Same number Crew Match shows as "{summary.openSlots} open"
-                          </p>
                         </div>
                       </dl>
                       {summary.quota > 0 && (
@@ -174,7 +168,7 @@ function ZonesPage() {
                             />
                           </div>
                           <p className="mt-1 text-[11px] text-neutral-subtle">
-                            {summary.totalStaff} of {summary.quota} roles staffed
+                            {summary.totalStaff} of {summary.quota} places filled
                           </p>
                         </div>
                       )}
@@ -205,11 +199,11 @@ function ZonesPage() {
                           size="ds-md"
                           onClick={() => setApplicantZone(zone)}
                         >
-                          View Applicants List
+                          View applicants
                         </Button>
                         <Button variant="brand" size="ds-md" asChild>
                           <Link to="/" search={{ zone: zone.id }}>
-                            View Accepted
+                            View crew
                           </Link>
                         </Button>
                       </div>
@@ -221,7 +215,7 @@ function ZonesPage() {
           })}
         </Accordion>
         <div className="mt-8">
-          <h2 className="text-base font-semibold">Zone Map</h2>
+          <h2 className="text-base font-semibold">Zone map</h2>
           <div className="mt-3 flex h-48 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border text-neutral-subtle">
             <MapPin className="h-5 w-5" />
             <p className="text-sm">Map view coming soon</p>
@@ -230,7 +224,7 @@ function ZonesPage() {
       </section>
       <Dialog open={adding} onOpenChange={setAdding}>
         <DialogContent>
-          <DialogTitle>Add Zone</DialogTitle>
+          <DialogTitle>Create zone</DialogTitle>
           <DialogDescription>Zone {ZONES.length + extraZones.length + 1}</DialogDescription>
           <form
             className="grid gap-4"
@@ -258,7 +252,7 @@ function ZonesPage() {
               />
             </label>
             <Button variant="brand" size="ds-md" type="submit" disabled={!zoneType.trim()}>
-              Add Zone
+              Create zone
             </Button>
           </form>
         </DialogContent>

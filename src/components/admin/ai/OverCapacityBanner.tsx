@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, X } from "lucide-react";
+import { crew } from "@/lib/crew-match/copy";
 import type { OverCapacity } from "@/lib/crew-match/data";
 
 interface Props {
@@ -15,16 +16,12 @@ export function OverCapacityBanner({ over, showing, onToggleShow, onDismiss }: P
   return (
     <div
       role="status"
-      className="mb-4 flex items-start gap-3 rounded-card border border-warning-300 bg-warning-0 px-4 py-3 text-sm"
+      className="flex items-start gap-3 rounded-card border border-warning-300 bg-warning-0 px-4 py-3 text-sm"
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-500" />
       <div className="flex-1">
-        <p className="font-semibold">
-          {over.total === 1
-            ? "1 joined applicant exceeds your zone capacity"
-            : `${over.total} joined applicants exceed your zone capacity`}
-        </p>
-        <p className="mt-0.5">{over.roles.map((r) => `${r.role}: ${r.over} over`).join(", ")}</p>
+        <p className="font-semibold">{crew(over.total)} over zone capacity</p>
+        <p className="mt-0.5">{over.roles.map((r) => `${r.over} ${r.role}`).join(", ")}</p>
       </div>
       <button
         type="button"
@@ -32,7 +29,7 @@ export function OverCapacityBanner({ over, showing, onToggleShow, onDismiss }: P
         onClick={onToggleShow}
         className="font-medium text-primary hover:underline"
       >
-        {showing ? "Show everyone" : "Show them"}
+        {showing ? "Show all" : "Show them"}
       </button>
       <Link to="/zones" className="font-medium text-primary hover:underline">
         Adjust zones

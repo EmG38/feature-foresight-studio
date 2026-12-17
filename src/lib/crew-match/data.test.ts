@@ -17,8 +17,8 @@ import {
   suggestForJoined,
   suggestForRoles,
   suggestForZones,
-  pendingReadyIds,
-  readyPicks,
+  samePlan,
+  shuffleZones,
   rejectPendingCandidate,
   removePlaced,
   splitIntoZones,
@@ -99,47 +99,6 @@ describe("Pending pool is event-wide, by role only", () => {
 });
 
 describe("Suggest by role", () => {
-  it("Accept All Ready only covers Ready people, capped at the role's remaining open capacity", () => {
-    const security: PendingRoleGroup = {
-      role: "Security",
-      quota: 2,
-      filled: 0,
-      candidates: [
-        {
-          id: "s1",
-          staffId: "#1",
-          nationality: "SA",
-          name: "A",
-          tier: "ready",
-          score: 96,
-          reason: "",
-          scoredMinutesAgo: 1,
-        },
-        {
-          id: "s2",
-          staffId: "#2",
-          nationality: "SA",
-          name: "B",
-          tier: "review",
-          score: 74,
-          reason: "",
-          scoredMinutesAgo: 1,
-        },
-        {
-          id: "s3",
-          staffId: "#3",
-          nationality: "SA",
-          name: "C",
-          tier: "review",
-          score: 82,
-          reason: "",
-          headsUp: "Certificate expired",
-          scoredMinutesAgo: 1,
-        },
-      ],
-    };
-    expect(pendingReadyIds(security)).toEqual(["s1"]);
-  });
   it("accepting moves people from Pending straight to Joined, no zone attached", () => {
     const pg: PendingRoleGroup = {
       role: "Security",
@@ -221,13 +180,6 @@ describe("Suggest by role", () => {
 });
 
 const ALL = [...new Set(Object.values(SCENARIOS).flatMap((l) => l.map((s) => s.id)))];
-const picksByZone = (id: ScenarioId) => {
-  const d = scenarioData(id);
-  const blocks = pendingByZone(d.groups, d.pending).zones.flatMap((z) =>
-    z.roles.map((r) => ({ key: `${z.group.id}:${r.role}`, ...r })),
-  );
-  return { d, blocks, picks: readyPicks(blocks) };
-};
 
 describe("scenarios", () => {
   it("starts with joined crew who have no zone, and the AI can place all of them", () => {
@@ -399,18 +351,30 @@ describe("low scores", () => {
   });
 });
 
-describe("accept all ready", () => {
-  it("never takes more than a zone's open places", () => {
-    for (const id of ALL) {
-      const { blocks, picks } = picksByZone(id);
-      for (const b of blocks)
-        expect(picks.get(b.key)!.length).toBeLessThanOrEqual(Math.max(b.quota - b.filled, 0));
-      expect([...picks.values()].flat().every((c) => c.tier === "ready")).toBe(true);
-    }
+describe("reshuffle", () => {
+  it("gives people other zones, and keeps who is suggested and every zone's number", () => {
+    const d = scenarioData("normal");
+    const roleOf = (id: string) =>
+      d.pending.find((p) => p.candidates.some((c) => c.id === id))?.role;
+    const plan = suggestForZones(d.groups, d.pending);
+    const next = shuffleZones(plan, roleOf, 1);
+    expect(samePlan(plan, next)).toBe(false);
+    expect([...next.keys()]).toEqual([...plan.keys()]);
+    const counts = (p: typeof plan) =>
+      pendingByZone(d.groups, d.pending, p).zones.map((z) =>
+        z.roles.map((r) => r.candidates.length),
+      );
+    expect(counts(next)).toEqual(counts(plan));
   });
-  it("offers nobody once every zone is filled", () => {
-    expect([...picksByZone("allFilled").picks.values()].flat()).toEqual([]);
-    expect([...picksByZone("normal").picks.values()].flat().length).toBeGreaterThan(0);
+  it("changes nothing with a single zone", () => {
+    const d = scenarioData("oneZone");
+    const plan = suggestForZones(d.groups, d.pending);
+    expect(
+      samePlan(
+        plan,
+        shuffleZones(plan, () => "x", 1),
+      ),
+    ).toBe(true);
   });
 });
 

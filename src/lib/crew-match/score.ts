@@ -119,11 +119,10 @@ export function applicantMeta(id: string, score?: number) {
   };
 }
 
-/** One line for the name tooltip: "Chose Evening · 12 past events as Usher". */
+/** One line for the name tooltip: "12 past events as Usher". */
 export function whyPerson(c: Candidate, role: Role): string {
   const n = c.score != null ? scoreFactors(c.id, c.score).pastRole : 0;
-  const { shift } = applicantMeta(c.id, c.score);
-  return `Chose ${shift} · ${n === 0 ? `first event as ${role}` : `${times(n)} as ${role}`}`;
+  return n === 0 ? `First event as ${role}` : `${times(n)} as ${role}`;
 }
 
 /** "Worked VIP Gate at 2 past events · chose Evening". */

@@ -46,14 +46,14 @@ export function MovedTable({ entries, kind }: Props) {
     return kind === "rejected" ? (
       <EmptyState
         icon={UserX}
-        title="No one rejected yet"
-        body="Anyone you reject is listed here with who rejected them and why."
+        title="No rejected applicants"
+        body="Applicants you reject will appear here, with the reason."
       />
     ) : (
       <EmptyState
         icon={UserMinus}
-        title="No one removed yet"
-        body="Anyone you remove from Joined is listed here with the reason."
+        title="No removed crew"
+        body="Crew you remove will appear here, with the reason."
       />
     );
 
@@ -65,7 +65,7 @@ export function MovedTable({ entries, kind }: Props) {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search by Name/ID"
+            placeholder="Search by name or ID"
             aria-label="Search"
             className="w-full rounded-lg border border-border bg-background py-2 pl-9 pr-3 text-sm outline-none placeholder:text-neutral-subtle focus:border-primary"
           />

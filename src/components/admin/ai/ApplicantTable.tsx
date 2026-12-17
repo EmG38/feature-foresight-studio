@@ -5,39 +5,37 @@ import { ScoreHeading, TierChip } from "@/components/admin/TierChip";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { initials, type Candidate, type Role, type ZoneGroup } from "@/lib/crew-match/data";
-import { whyPerson } from "@/lib/crew-match/score";
-import { SelectAllCheckbox } from "./BulkToolbar";
+import { applicantMeta, whyPerson } from "@/lib/crew-match/score";
 
 interface Props {
-  /** Read out for the header checkbox, like "Select all in Usher". */
-  label: string;
   role: Role;
   people: Candidate[];
   selected: Set<string>;
   onSelected: (next: Set<string>) => void;
   /** The row's menu. */
   actions: (c: Candidate) => ReactNode;
+  /** Their shift, when it isn't the one they applied for. */
+  shiftOf?: ((c: Candidate) => string | undefined) | undefined;
   /** Set when these people are in, or suggested for, one zone. */
   zone?: ZoneGroup | undefined;
 }
 
-/** The one table of every AI view: checkbox, ID, Applicant, Score, Actions. */
+/**
+ * The one table of every AI view: checkbox, ID, Applicant, Shift, Score, Actions.
+ * The role header above it has the select-all checkbox.
+ */
 export function ApplicantTable({
-  label,
   role,
   people,
   selected,
   onSelected,
   actions,
+  shiftOf,
   zone,
 }: Props) {
-  const on = people.filter((c) => selected.has(c.id)).length;
-  const set = (list: Candidate[], add: boolean) => {
+  const toggle = (id: string) => {
     const n = new Set(selected);
-    for (const c of list) {
-      if (add) n.add(c.id);
-      else n.delete(c.id);
-    }
+    if (!n.delete(id)) n.add(id);
     onSelected(n);
   };
   if (people.length === 0) return null;
@@ -48,16 +46,12 @@ export function ApplicantTable({
           <thead className="bg-muted text-xs text-neutral-muted">
             <tr className="text-left">
               <th className="w-12 px-4 py-3">
-                <SelectAllCheckbox
-                  label={label}
-                  selected={on}
-                  total={people.length}
-                  onChange={() => set(people, on < people.length)}
-                />
+                <span className="sr-only">Select</span>
               </th>
               <th className="w-[16%] px-3 py-3 font-medium">ID</th>
               <th className="px-3 py-3 font-medium">Applicant</th>
-              <th className="w-[22%] px-3 py-3 font-medium">
+              <th className="w-[16%] px-3 py-3 font-medium">Shift</th>
+              <th className="w-[16%] px-3 py-3 font-medium">
                 <ScoreHeading />
               </th>
               <th className="w-24 px-3 py-3 text-center font-medium">Actions</th>
@@ -70,7 +64,8 @@ export function ApplicantTable({
                 c={c}
                 role={role}
                 selected={selected.has(c.id)}
-                onToggle={() => set([c], !selected.has(c.id))}
+                onToggle={() => toggle(c.id)}
+                shift={shiftOf?.(c) ?? applicantMeta(c.id, c.score).shift}
                 actions={actions(c)}
                 zone={zone}
               />
@@ -87,6 +82,7 @@ function Row({
   role,
   selected,
   onToggle,
+  shift,
   actions,
   zone,
 }: {
@@ -94,6 +90,7 @@ function Row({
   role: Role;
   selected: boolean;
   onToggle: () => void;
+  shift: string;
   actions: ReactNode;
   zone?: ZoneGroup | undefined;
 }) {
@@ -130,6 +127,7 @@ function Row({
           </TooltipContent>
         </Tooltip>
       </td>
+      <td className="px-3 py-3">{shift}</td>
       <td className="px-3 py-3">
         <TierChip c={c} onClick={c.score != null ? () => setDetailsOpen(true) : undefined} />
         <ApplicantDetailDialog

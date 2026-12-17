@@ -2,14 +2,9 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PopupModal } from "@/components/ui/popup-modal";
 import { LOW_SCORE, type Candidate } from "@/lib/crew-match/data";
+import { applicants, crew } from "@/lib/crew-match/copy";
 import { cn } from "@/lib/utils";
 import { Select } from "./Select";
-
-/** Everyone a "Bulk rejection" button covers, and how to name them, like "this view". */
-export interface BulkScope {
-  people: Candidate[];
-  where: string;
-}
 
 /** Opens the bulk rejection of the view. Once per view, and always there, also when nobody matches. */
 export function BulkRejectButton({ onClick }: { onClick: () => void }) {
@@ -25,22 +20,25 @@ const CUSTOM = "custom";
 
 interface Props {
   open: boolean;
-  /** 1 shows the single version; more adds "You are about to Reject {X} selected applicants." */
+  /** How many people it's about. */
   count?: number;
   /** remove: the same pop-up for taking people out of Joined. */
   action?: "reject" | "remove";
+  /** The people already joined: they are called crew members, not applicants. */
+  crewList?: boolean;
   /** Bulk rejection: the admin picks a score, and everyone in here under it is rejected. */
-  bulk?: BulkScope | null;
+  bulk?: Candidate[] | null;
   onClose: () => void;
   /** ids: who to reject in a bulk rejection, empty otherwise. */
   onReject: (reason: string, ids: string[]) => void;
 }
 
-/** "Confirm Rejection" pop-up from Figma (and its "Confirm Removal" twin). The reason is optional. */
+/** The rejection pop-up from Figma, and its twin for removing crew. The reason is optional. */
 export function RejectDialog({
   open,
   count = 1,
   action = "reject",
+  crewList = action === "remove",
   bulk,
   onClose,
   onReject,
@@ -66,30 +64,24 @@ export function RejectDialog({
   const cutoff = Number.isInteger(raw) && raw >= 1 && raw <= 99 ? raw : null;
   const ids =
     scope && cutoff
-      ? scope.people.filter((c) => c.score != null && c.score < cutoff).map((c) => c.id)
+      ? scope.filter((c) => c.score != null && c.score < cutoff).map((c) => c.id)
       : [];
   // Follows the chosen score until the admin writes their own.
-  const reason = typed ?? (scope && cutoff ? `Score below ${cutoff}%` : "");
+  const reason = typed ?? (scope && cutoff ? `Score below ${cutoff}` : "");
   const verb = shown.action === "reject" ? "Reject" : "Remove";
-  const noun = shown.action === "reject" ? "Rejection" : "Removal";
+  const people = crewList ? crew : applicants;
   return (
     <PopupModal
       open={open}
       onClose={onClose}
       tone="danger"
-      title={`Confirm ${noun}`}
-      lead={
-        !scope &&
-        shown.count > 1 && (
-          <p className="text-center">
-            You are about to {verb} {shown.count} selected applicants.
-          </p>
-        )
-      }
+      title={scope ? "Bulk rejection" : `${verb} ${people(shown.count)}?`}
       description={
         scope
-          ? "Choose a score. Everyone below it is rejected with the same reason."
-          : "This action requires your attention. Please review the details before proceeding."
+          ? "Reject everyone below a score, with one reason."
+          : shown.action === "reject"
+            ? "They'll move to Rejected."
+            : "They'll move to Removed, and their place opens again."
       }
       confirmLabel={verb}
       confirmDisabled={!!scope && ids.length === 0}
@@ -107,7 +99,7 @@ export function RejectDialog({
                 showLabel
                 value={pick}
                 options={[
-                  ...CUTOFFS.map((n) => ({ value: String(n), label: `${n}%` })),
+                  ...CUTOFFS.map((n) => ({ value: String(n), label: String(n) })),
                   { value: CUSTOM, label: "Custom…" },
                 ]}
                 onChange={setPick}
@@ -125,11 +117,8 @@ export function RejectDialog({
                   value={custom}
                   onChange={(e) => setCustom(e.target.value)}
                   placeholder="1 to 99"
-                  className="h-10 w-full rounded-lg border border-border bg-background pl-4 pr-8 text-sm outline-none [appearance:textfield] placeholder:text-neutral-subtle focus:border-primary [&::-webkit-inner-spin-button]:appearance-none"
+                  className="h-10 w-full rounded-lg border border-border bg-background px-4 text-sm outline-none [appearance:textfield] placeholder:text-neutral-subtle focus:border-primary [&::-webkit-inner-spin-button]:appearance-none"
                 />
-                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-neutral-muted">
-                  %
-                </span>
               </label>
             )}
           </div>
@@ -140,18 +129,18 @@ export function RejectDialog({
             {cutoff === null
               ? "Enter a whole number from 1 to 99."
               : ids.length === 0
-                ? `No applicants score below ${cutoff}%.`
-                : `${ids.length} ${ids.length === 1 ? "applicant" : "applicants"} in ${scope.where} ${ids.length === 1 ? "scores" : "score"} below ${cutoff}%.`}
+                ? `No one scores below ${cutoff}.`
+                : `${people(ids.length)} will be rejected.`}
           </p>
         </div>
       )}
       <label className="block">
-        <span className="font-medium text-neutral-muted">{noun} Reason</span>{" "}
-        <span className="ml-1 text-xs text-neutral-muted">(Optional)</span>
+        <span className="font-medium text-neutral-muted">Reason</span>{" "}
+        <span className="ml-1 text-xs text-neutral-muted">(optional)</span>
         <textarea
           value={reason}
           onChange={(e) => setTyped(e.target.value)}
-          placeholder="Enter your reason here..."
+          placeholder="Add a reason"
           rows={4}
           className="mt-1.5 block h-[100px] w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none placeholder:text-neutral-subtle focus:border-primary"
         />

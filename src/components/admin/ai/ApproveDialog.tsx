@@ -4,16 +4,15 @@ import { PopupModal, ProfileCard } from "@/components/ui/popup-modal";
 import { HeadsUpNote } from "@/components/admin/TierChip";
 import { fireConfetti } from "@/lib/confetti";
 import {
-  LOW_SCORE,
   ROLES,
   SHIFTS,
-  isLowScore,
   openSlots,
   type Candidate,
   type Role,
   type ZoneGroup,
 } from "@/lib/crew-match/data";
-import { applicantMeta } from "@/lib/crew-match/score";
+import { applicants, crew } from "@/lib/crew-match/copy";
+import { READY_SCORE, applicantMeta } from "@/lib/crew-match/score";
 import { Select, type Option } from "./Select";
 
 export interface ApproveTarget {
@@ -33,11 +32,11 @@ interface Props {
   /** Who is being approved; empty closes the pop-up. One person shows their card, more shows a count. */
   targets: ApproveTarget[];
   /**
-   * approve: the Figma "Approve Request" pop-up. accept: the AI confirmation ("Accept 12 applicants?").
+   * approve: accepting by hand. accept: the same question with the AI look.
    * place: the AI confirmation for people who already joined and are getting a zone.
    */
   variant?: "approve" | "accept" | "place";
-  /** Offer "Change role before approving". Always on for approve. */
+  /** Offer "Change role". Always on for approve. */
   allowChange?: boolean;
   /** The zones to choose from. Starts on the zone the people are shown in, if there is one. */
   zones?: ZoneGroup[] | undefined;
@@ -68,10 +67,10 @@ const zoneOptions = (groups: ZoneGroup[], roles: Role[]): Option[] => {
     const open = only ? openFor(only) : 0;
     const state = !only
       ? fits
-        ? `room for all ${roles.length}`
-        : `no room for all ${roles.length}`
+        ? "enough places"
+        : "not enough places"
       : !g.roles.some((r) => r.role === only)
-        ? `no ${only} needed`
+        ? `${only} not needed`
         : open === 0
           ? "full"
           : fits
@@ -86,8 +85,6 @@ const startZone = (targets: ApproveTarget[]) => {
   if (ids.size > 1) return OWN_ZONE;
   return [...ids][0] ?? NO_ZONE;
 };
-
-const people = (n: number) => `${n} applicant${n === 1 ? "" : "s"}`;
 
 /** Every accept goes through here: one review pop-up, then the same success moment. */
 export function ApproveDialog({
@@ -154,14 +151,14 @@ export function ApproveDialog({
       ? shown.targets.map((t) => ({ ...t, zone: zoneName, noZone: pick === NO_ZONE }))
       : shown.targets;
   const noZone = n > 0 && going.every((t) => t.noZone);
-  const low = shown.targets.filter((t) => isLowScore(t.c)).length;
+  const low = place ? 0 : shown.targets.filter((t) => (t.c.score ?? 0) < READY_SCORE).length;
   const zoneField = choices && (
     <Select
       label="Zone"
       showLabel
       value={zoneOk ? pick : ""}
       options={[
-        ...(ownZone ? [{ value: OWN_ZONE, label: "Each person's suggested zone" }] : []),
+        ...(ownZone ? [{ value: OWN_ZONE, label: "Suggested zones" }] : []),
         ...choices,
         { value: NO_ZONE, label: "No zone yet" },
       ]}
@@ -171,21 +168,18 @@ export function ApproveDialog({
   // The title names the role, and for people getting a zone the zone, when there is only one. The
   // chips under it split several; the Zone field says the rest. Each thing once.
   const zoneNames = [...new Set(shown.targets.map((t) => t.zone))];
-  const who = roles.length === 1 ? `${n} ${roles[0]} applicant${n === 1 ? "" : "s"}` : people(n);
+  const people = place ? crew : applicants;
+  const who = roles.length === 1 ? people(n).replace(" ", ` ${roles[0]} `) : people(n);
   const title = place
     ? single
       ? "Confirm zone?"
       : `Confirm ${zoneNames.length === 1 ? zoneNames[0] : "zones"} for ${who}?`
-    : ai
-      ? `Accept ${single ? people(1) : who}?`
-      : "Approve Request";
+    : single
+      ? "Accept applicant?"
+      : `Accept ${who}?`;
   const description = place
-    ? "They'll be notified of their zone. You can still change it in the Joined list."
-    : ai
-      ? "They'll move to the Joined list. You can still edit their role and zone there."
-      : single
-        ? "This action requires your attention. Please review the details before proceeding."
-        : undefined;
+    ? "They'll be notified. You can change the zone later in Joined."
+    : "They'll move to Joined. You can change their role and zone there.";
 
   return (
     <PopupModal
@@ -198,18 +192,16 @@ export function ApproveDialog({
           <div className="flex flex-col gap-3">
             <ProfileCard
               name={single.c.name}
-              sub={`${place ? "Role" : "Requested Role"}: ${single.role}${choices ? "" : single.zone ? ` · ${single.zone}` : noZone ? " · No zone" : ""}`}
+              sub={`${place ? "Role" : "Requested role"}: ${single.role}${choices ? "" : single.zone ? ` · ${single.zone}` : noZone ? " · No zone" : ""}`}
             />
             {single.c.headsUp && <HeadsUpNote>{single.c.headsUp}</HeadsUpNote>}
           </div>
-        ) : ai ? (
-          breakdown(going)
         ) : (
-          <p className="text-center">You are about to approve {n} selected applicants.</p>
+          breakdown(going)
         )
       }
       description={description}
-      confirmLabel={place ? "Confirm" : ai ? "Accept" : "Approve"}
+      confirmLabel={place ? "Confirm" : "Accept"}
       confirmDisabled={!ready}
       onConfirm={() => {
         onApprove(
@@ -224,38 +216,30 @@ export function ApproveDialog({
           ? null
           : place
             ? {
-                title: `${people(n)} placed in zones.`,
+                title: `${crew(n)} assigned`,
                 text: "They've been notified of their zone.",
               }
             : {
-                title: `${people(n)} accepted. ${n === 1 ? "Contract" : "Contracts"} sent.`,
-                text: zoneName
-                  ? `They're now in the Joined list, in ${zoneName}.`
-                  : noZone
-                    ? "They're now in the Joined list, without a zone."
-                    : "They're now in the Joined list.",
+                title: `${applicants(n)} accepted`,
+                text: `${n === 1 ? "Contract" : "Contracts"} sent. ${zoneName ? `Now in ${zoneName}.` : "Now in Joined."}`,
               }
       }
     >
-      {(shown.allowChange || choices || (!single && (flagged > 0 || (ai && low > 0)))) && (
+      {(shown.allowChange || choices || (!single && flagged + low > 0)) && (
         <div className="flex flex-col gap-4">
-          {!single && flagged > 0 && (
-            <HeadsUpNote>
-              {flagged} of them {flagged === 1 ? "has" : "have"} something to check, like an expired
-              document.
-            </HeadsUpNote>
-          )}
-          {!single && ai && low > 0 && (
-            <HeadsUpNote>
-              {low} of them {low === 1 ? "scores" : "score"} below {LOW_SCORE}%.
+          {!single && flagged + low > 0 && (
+            <HeadsUpNote plain>
+              {low > 0 && `${low} of them ${low === 1 ? "scores" : "score"} below ${READY_SCORE}. `}
+              {flagged > 0 &&
+                `${flagged} of them ${flagged === 1 ? "has" : "have"} something to check, like an expired document.`}
             </HeadsUpNote>
           )}
           {shown.allowChange && (
             <div className="flex flex-col gap-3" role="radiogroup">
               {(
                 [
-                  ["same", `${ai ? "Accept" : "Approve"} with current role`],
-                  ["change", `Change role before ${ai ? "accepting" : "approving"}`],
+                  ["same", "Keep requested role"],
+                  ["change", "Change role"],
                 ] as const
               ).map(([v, label]) => (
                 <label key={v} className="flex cursor-pointer items-center gap-2.5">
@@ -276,7 +260,6 @@ export function ApproveDialog({
           {mode === "change" && (
             <RoleFields
               from={roles}
-              count={n}
               role={role}
               shift={shift}
               onRole={setRole}
@@ -328,7 +311,6 @@ function breakdown(targets: ApproveTarget[]) {
 /** Role and shift pickers, then a summary of the change once both are chosen. */
 function RoleFields({
   from,
-  count,
   role,
   shift,
   onRole,
@@ -337,7 +319,6 @@ function RoleFields({
   zone,
 }: {
   from: Role[];
-  count: number;
   role: Role | "";
   shift: string;
   onRole: (r: Role) => void;
@@ -350,7 +331,7 @@ function RoleFields({
   return (
     <div className="flex flex-col gap-4">
       <Select
-        label="Select Role"
+        label="Select role"
         value={role}
         options={ROLES}
         onChange={(v) => onRole(v as Role)}
@@ -363,20 +344,17 @@ function RoleFields({
             {from.length === 1 ? from[0] : "Current roles"}
             <ChevronRight className="h-4 w-4 text-neutral-muted" /> {role}
             <span>
-              --{shift} Shift--{zone && ` · ${zone}`}
+              · {shift} {zone && ` · ${zone}`}
             </span>
           </p>
-          <p className="mt-1 text-neutral-muted">
-            {count === 1 ? "Applicant" : "Applicants"} will be notified of the role &amp; shift
-            changes.
-          </p>
+          <p className="mt-1 text-neutral-muted">They'll be notified of the change.</p>
         </div>
       )}
     </div>
   );
 }
 
-/** Joined > Edit Role: the same role and shift fields, for people who were already accepted. */
+/** Joined > Edit role: the same role and shift fields, for people who were already accepted. */
 export function EditRoleDialog({
   open,
   count,
@@ -403,9 +381,8 @@ export function EditRoleDialog({
         reset();
         onClose();
       }}
-      title="Edit Role"
-      lead={<p className="text-center">You are about to change the role of {people(count)}.</p>}
-      description="If their zone doesn't need the new role, they stay in Joined without a zone."
+      title={`Change role for ${crew(count)}`}
+      description="Anyone whose zone doesn't need the new role becomes unassigned."
       confirmLabel="Save"
       confirmDisabled={!role || !shift}
       onConfirm={() => {
@@ -416,7 +393,6 @@ export function EditRoleDialog({
     >
       <RoleFields
         from={[...new Set(roles)]}
-        count={count}
         role={role}
         shift={shift}
         onRole={setRole}
@@ -432,7 +408,7 @@ export interface Placement {
   shift: string;
 }
 
-/** Who "Edit placement" is about. groupId: the suggested zone, if there is one. */
+/** Who "Edit suggestion" is about. groupId: the suggested zone, if there is one. */
 export interface PlacementTarget {
   c: Candidate;
   role: Role;
@@ -478,7 +454,7 @@ export function EditPlacementDialog({
     <PopupModal
       open={open}
       onClose={onClose}
-      title="Edit placement"
+      title="Edit suggestion"
       lead={
         <ProfileCard
           name={shown.c.name}
@@ -486,7 +462,7 @@ export function EditPlacementDialog({
         />
       }
       description="They'll be notified of their zone, role and shift."
-      confirmLabel="Confirm with changes"
+      confirmLabel="Confirm"
       confirmDisabled={!zoneOk || !shift}
       onConfirm={() => {
         onSave({ groupId: zone, role, shift });
@@ -496,8 +472,8 @@ export function EditPlacementDialog({
       success={
         done
           ? {
-              title: `${shown.c.name} placed in ${nameOf(zone)}.`,
-              text: `${role} · ${shift} shift`,
+              title: `${shown.c.name} assigned to ${nameOf(zone)}`,
+              text: `${role} · ${shift}`,
             }
           : null
       }

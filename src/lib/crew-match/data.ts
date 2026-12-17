@@ -858,18 +858,6 @@ export function pendingByRole(pending: PendingRoleGroup[], plan: Plan) {
 }
 
 /**
- * Ids "Accept All Ready" touches for one role: whoever is still Ready right now, best score
- * first, capped at the role's remaining event-wide open capacity.
- */
-export function pendingReadyIds(pg: PendingRoleGroup): string[] {
-  return pg.candidates
-    .filter((c) => c.tier === "ready")
-    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
-    .slice(0, pendingOpen(pg))
-    .map((c) => c.id);
-}
-
-/**
  * Suggest by role (R.S#4): accept candidates into a role — they join with no zone yet.
  * Capped at the role's remaining open capacity; anyone beyond it stays in Pending.
  */
@@ -1188,26 +1176,24 @@ export const joinedCrew = (counts: [Role, number][], firstName = JOINED_NAMES): 
       },
     }));
 
-/** A list of applicants for one role, event-wide or inside one zone. */
-export interface ReadyBlock {
-  key: string;
-  role: Role;
-  quota: number;
-  filled: number;
-  candidates: Candidate[];
+/**
+ * Reshuffle: the same people trade zones within their role. Every zone keeps its number of people
+ * per role. Each round moves them a third of the way along, so whole zones change, not one person.
+ */
+export function shuffleZones(
+  plan: Plan,
+  roleOf: (id: string) => string | undefined,
+  round: number,
+): Plan {
+  const byRole = new Map<string | undefined, string[]>();
+  for (const id of plan.keys()) byRole.set(roleOf(id), [...(byRole.get(roleOf(id)) ?? []), id]);
+  const next = new Map(plan);
+  for (const ids of byRole.values()) {
+    const by = round * Math.max(1, Math.floor(ids.length / 3));
+    ids.forEach((id, i) => next.set(id, plan.get(ids[(i + by) % ids.length]!)!));
+  }
+  return next;
 }
 
-/**
- * Who "accept all ready" takes, per section: ready people only, best score first, up to the
- * section's open places.
- */
-export const readyPicks = (blocks: ReadyBlock[]): Map<string, Candidate[]> =>
-  new Map(
-    blocks.map((b) => [
-      b.key,
-      b.candidates
-        .filter((c) => c.tier === "ready")
-        .sort(byScore)
-        .slice(0, Math.max(b.quota - b.filled, 0)),
-    ]),
-  );
+export const samePlan = (a: Plan, b: Plan) =>
+  a.size === b.size && [...a].every(([id, to]) => b.get(id) === to);

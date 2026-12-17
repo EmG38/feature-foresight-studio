@@ -69,7 +69,7 @@ function ProfilePage() {
         <div className="p-10 text-sm text-neutral-muted">
           Applicant not found.{" "}
           <Link to="/" className="text-primary hover:underline">
-            Back to Crew Match
+            Back to Applicants
           </Link>
         </div>
       </AdminShell>
@@ -87,7 +87,7 @@ function ProfilePage() {
       <div className="min-h-screen bg-muted/40 pb-28">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 px-6 pt-5 text-sm">
           <Link to="/" className="text-neutral-muted hover:text-foreground">
-            Crew Match
+            Applicants
           </Link>
           <ChevronRight className="h-3.5 w-3.5 text-neutral-subtle" />
           <span className="font-medium text-primary">My Applicants</span>
@@ -178,7 +178,7 @@ function ProfilePage() {
               <Section
                 title="Physical Details"
                 editing={editing}
-                fields={[v("Weight", "70 Kg"), v("Hieght", "165 Cm")]}
+                fields={[v("Weight", "70 Kg"), v("Height", "165 Cm")]}
               />
               <Section
                 title="Residency ID"

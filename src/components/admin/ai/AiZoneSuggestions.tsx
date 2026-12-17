@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { CircleCheck, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { dsToast } from "@/components/ui/ds-toast";
@@ -8,10 +8,11 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu";
-import { EmptyState } from "@/components/admin/EmptyState";
+import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { ScoreChip } from "@/components/admin/TierChip";
 import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
+import { crew } from "@/lib/crew-match/copy";
 import {
   ApproveDialog,
   EditPlacementDialog,
@@ -19,8 +20,10 @@ import {
   type PlacementTarget,
 } from "./ApproveDialog";
 import { ApplicantTable } from "./ApplicantTable";
-import { AllocateDialog, BulkToolbar } from "./BulkToolbar";
-import { BulkRejectButton, RejectDialog, type BulkScope } from "./RejectDialog";
+import { toastReshuffled, type Reshuffler } from "./reshuffle";
+import { AiToolbar } from "./AiToolbar";
+import { AssignDialog, BulkToolbar, SelectRows } from "./BulkToolbar";
+import { BulkRejectButton, RejectDialog } from "./RejectDialog";
 import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
 import { MENU, MENU_ITEM, MenuItem, RowMenu } from "./RowMenu";
@@ -33,11 +36,14 @@ import {
   ROLES,
   openSlots,
   joinedByZone,
+  samePlan,
+  shuffleZones,
   suggestForJoined,
   zoneFilled,
   zoneQuota,
   type Candidate,
   type JoinedEntry,
+  type Plan,
   type Role,
   type ZoneGroup,
 } from "@/lib/crew-match/data";
@@ -49,7 +55,12 @@ interface Props {
   /** Show only the unassigned bar (the banner's "Show them"). */
   onlyOver: boolean;
   /** The same suggestions as a list of zones, or on a board. */
-  view?: AiView;
+  view: AiView;
+  onView: (v: AiView) => void;
+  /** Hints for the whole view, under the toolbar. */
+  notice?: ReactNode;
+  /** Lets the AI bar's Reshuffle button reach these suggestions. */
+  handle: Ref<Reshuffler>;
 }
 
 interface Suggestion {
@@ -63,19 +74,13 @@ interface Suggestion {
  * suggests for it, never more than each role still needs. Nothing moves until the admin confirms.
  * People no zone has a place for are in the unassigned bar at the end.
  */
-export function AiZoneSuggestions({ groups, joined, onPlace, onlyOver, view = "list" }: Props) {
+export function AiZoneSuggestions({ onPlace, ...props }: Props) {
+  const { groups } = props;
   const [placing, setPlacing] = useState<Suggestion[]>([]);
   const [editing, setEditing] = useState<PlacementTarget | null>(null);
   return (
     <>
-      <Suggestions
-        groups={groups}
-        joined={joined}
-        onlyOver={onlyOver}
-        view={view}
-        onConfirm={setPlacing}
-        onEdit={setEditing}
-      />
+      <Suggestions {...props} onConfirm={setPlacing} onEdit={setEditing} />
       {/* Both kept out here so the success state survives the last suggestion leaving the list. */}
       <ApproveDialog
         variant="place"
@@ -102,6 +107,9 @@ function Suggestions({
   joined,
   onlyOver,
   view,
+  onView,
+  notice,
+  handle,
   onConfirm,
   onEdit,
 }: Omit<Props, "onPlace"> & {
@@ -110,8 +118,31 @@ function Suggestions({
 }) {
   const { assignZone, removeJoined, rejectJoined, editRole, keepWithoutZone } = useCrewMatch();
   const waiting = useMemo(() => joined.filter((j) => !j.keptWithoutZone), [joined]);
-  // Made once: a place someone leaves stays open until the AI runs again.
+  // A place someone leaves stays open until the admin reshuffles.
   const [plan, setPlan] = useState(() => suggestForJoined(groups, waiting));
+  const rolesIn = (p: Plan) =>
+    waiting.flatMap((j) => (p.has(j.candidate.id) ? [`${p.get(j.candidate.id)}:${j.role}`] : []));
+  // Zone roles that ever had a suggestion stay listed, so a finished one can say "Filled".
+  const [seen, setSeen] = useState(() => new Set(rolesIn(plan)));
+  const rounds = useRef(0);
+  useImperativeHandle(handle, () => ({
+    // Only who still waits for a zone takes part, so confirmed people never move.
+    reshuffle: () => {
+      const roleOf = (id: string) => waiting.find((j) => j.candidate.id === id)?.role;
+      rounds.current += 1;
+      const next = shuffleZones(suggestForJoined(groups, waiting), roleOf, rounds.current);
+      const waitingPlan = new Map([...plan].filter(([id]) => roleOf(id)));
+      toastReshuffled(next.size, samePlan(waitingPlan, next));
+      setPlan(next);
+      setSeen((s) => new Set([...s, ...rolesIn(next)]));
+    },
+  }));
+  const [q, setQ] = useState("");
+  const needle = q.trim().toLowerCase().replace(/^#/, "");
+  const found = (c: Candidate) =>
+    !needle ||
+    c.name.toLowerCase().includes(needle) ||
+    c.staffId.toLowerCase().replace(/^#/, "").includes(needle);
   const preview = useMemo(() => joinedByZone(groups, waiting, plan), [groups, waiting, plan]);
   const byZone = useMemo(() => {
     const m = new Map<string, Suggestion[]>();
@@ -122,8 +153,8 @@ function Suggestions({
       ]);
     return m;
   }, [preview]);
-  const zones = groups.filter((g) => byZone.has(g.id));
-  const all = zones.flatMap((g) => byZone.get(g.id)!);
+  const zones = groups.filter((g) => g.roles.some((r) => seen.has(`${g.id}:${r.role}`)));
+  const all = groups.flatMap((g) => byZone.get(g.id) ?? []);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<Set<string>>(() => new Set(zones[0] ? [zones[0].id] : []));
   const picked = all.filter((s) => selected.has(s.c.id));
@@ -131,23 +162,27 @@ function Suggestions({
   const pickedIds = pickedPeople.map((j) => j.candidate.id);
   const [leaving, setLeaving] = useState<string[]>([]);
   const [assigning, setAssigning] = useState<string[]>([]);
-  const [bulk, setBulk] = useState<BulkScope | null>(null);
-  const leftIds = preview.left.map((j) => j.candidate.id);
+  const [bulk, setBulk] = useState<Candidate[] | null>(null);
+  const left = preview.left.map((j) => j.candidate).filter(found);
+  const leftIds = left.map((c) => c.id);
+  const shiftOf = (c: Candidate) => joined.find((j) => j.candidate.id === c.id)?.shift;
   const unassigned = ROLES.map((role) => ({
     role,
-    candidates: preview.left.filter((j) => j.role === role).map((j) => j.candidate),
+    candidates: preview.left
+      .filter((j) => j.role === role && found(j.candidate))
+      .map((j) => j.candidate),
   })).filter((g) => g.candidates.length > 0);
   const [openCell, setOpenCell] = useState<string | null>(null);
   const suggestedIn = (g: ZoneGroup, role: Role) =>
     (byZone.get(g.id) ?? []).filter((s) => s.role === role);
-  const spareIn = (role: Role) => unassigned.find((u) => u.role === role)?.candidates.length ?? 0;
+  const spareIn = (role: Role) => preview.left.filter((j) => j.role === role).length;
   const gapIn = (g: ZoneGroup, r: ZoneGroup["roles"][number]) =>
     Math.max(openSlots(r) - suggestedIn(g, r.role).length, 0);
   const isShort = (g: ZoneGroup, r: ZoneGroup["roles"][number]) =>
     gapIn(g, r) > 0 && spareIn(r.role) === 0;
-  const barOnly = onlyOver && leftIds.length > 0;
+  const barOnly = onlyOver && preview.left.length > 0;
   const edit = (c: Candidate, role: Role, groupId: string) =>
-    onEdit({ c, role, groupId, shift: joined.find((j) => j.candidate.id === c.id)?.shift });
+    onEdit({ c, role, groupId, shift: shiftOf(c) });
   /** Who could take this place: same role, no zone yet. People without a suggestion come first. */
   const standIns = (c: Candidate, role: Role) => [
     ...preview.left.filter((j) => j.role === role).map((j) => ({ c: j.candidate, from: "" })),
@@ -162,17 +197,24 @@ function Suggestions({
     next.set(by.id, g.id);
     setPlan(next);
     dsToast("success", `${by.name} replaces ${out.name}`, {
-      description: `${role} · ${g.zone}. Confirm to place them.`,
+      description: `${role} · ${g.zone}. Not sent until you confirm.`,
       duration: 6000,
       action: { label: "Undo", onClick: () => setPlan(before) },
     });
   };
   /** panel: opened from the board, which draws the box around it and has room for more actions. */
   const renderRole = (g: ZoneGroup, r: ZoneGroup["roles"][number], panel = false) => {
-    const people = suggestedIn(g, r.role).map((s) => s.c);
     const here = suggestedIn(g, r.role).length;
+    const people = suggestedIn(g, r.role)
+      .map((s) => s.c)
+      .filter(found);
+    if (needle && people.length === 0 && !panel) return null;
     const gap = gapIn(g, r);
-    const left = spareIn(r.role);
+    const spare = spareIn(r.role);
+    const need = openSlots(r);
+    const suggested = `${here}/${need} places suggested`;
+    const openPlaces = !needle && gap > 0 && spare > 0;
+    const nobody = panel && need > 0 && people.length === 0 && !openPlaces;
     const actions = (c: Candidate) => {
       const others = standIns(c, r.role);
       return (
@@ -205,7 +247,7 @@ function Suggestions({
               </DropdownMenuPortal>
             </DropdownMenuSub>
           ) : (
-            <MenuItem disabled title={`No other ${r.role} is waiting for a zone`}>
+            <MenuItem disabled title={`No other ${r.role} without a zone`}>
               Replace
             </MenuItem>
           )}
@@ -223,25 +265,37 @@ function Suggestions({
       >
         <RoleHeader
           role={r.role}
-          needed={openSlots(r)}
-          shortage={gap > 0 && left === 0 ? `${here || "no one"} joined` : undefined}
+          {...(need === 0
+            ? { needed: 0 }
+            : here < need
+              ? { shortage: suggested }
+              : { note: suggested })}
+          bare={!panel && people.length === 0 && !openPlaces}
+          select={
+            <SelectRows
+              label={`Select all suggested ${r.role} for ${g.zone}`}
+              people={people}
+              selected={selected}
+              onSelected={setSelected}
+            />
+          }
           panel={panel ? { zone: g.zone, onClose: () => setOpenCell(null) } : undefined}
         />
-        {panel && people.length === 0 && !(gap > 0 && left > 0) && (
+        {nobody && (
           <p className="px-4 py-4 text-sm text-neutral-muted">
-            {openSlots(r) === 0
-              ? "This role has everyone it needs."
-              : `No joined ${r.role} is waiting for a zone. Accept more people from Pending.`}
+            {needle
+              ? "No one here matches your search."
+              : `No ${r.role} crew without a zone. Accept more from Pending.`}
           </p>
         )}
-        {gap > 0 && left > 0 && <OpenPlaces n={gap} />}
+        {openPlaces && <OpenPlaces n={gap} />}
         <ApplicantTable
-          label={`Select all suggested ${r.role} for ${g.zone}`}
           role={r.role}
           people={people}
           selected={selected}
           onSelected={setSelected}
           actions={actions}
+          shiftOf={shiftOf}
           zone={g}
         />
       </section>
@@ -258,62 +312,59 @@ function Suggestions({
         filled: r.filled,
         suggested: here.length,
         status: openSlots(r) === 0 ? "full" : isShort(g, r) ? "short" : "partial",
-        none:
-          r.filled === 0 && !waiting.some((j) => j.role === r.role) ? "No one joined" : undefined,
+        none: r.filled === 0 && !waiting.some((j) => j.role === r.role) ? "No crew" : undefined,
+        dim: !!needle && !here.some((s) => found(s.c)),
       };
     }),
   );
   const board = view === "board" && !barOnly;
 
   if (waiting.length === 0) {
-    return joined.length > 0 ? (
-      <EmptyState
-        icon={MapPin}
-        title="No one is waiting for a zone"
-        body={`${joined.length} joined ${joined.length === 1 ? "person is" : "people are"} kept without a zone. You can allocate them from the Joined table anytime.`}
-      />
-    ) : (
-      <EmptyState
-        icon={CircleCheck}
-        tone="success"
-        title="Everyone already has a zone"
-        body="Accept more people from Pending, then come back and the AI will suggest zones for them."
-      />
+    return (
+      <div className="flex flex-col gap-4">
+        {notice}
+        {joined.length > 0 ? (
+          <EmptyState
+            icon={MapPin}
+            title="No one is waiting for a zone"
+            body={`${crew(joined.length)} kept without a zone. You can assign them in Joined anytime.`}
+          />
+        ) : (
+          <EmptyState
+            icon={CircleCheck}
+            tone="success"
+            title="Everyone has a zone"
+            body="Applicants you accept without a zone will appear here."
+          />
+        )}
+      </div>
     );
   }
+  // While searching, "confirm all" only takes the people on screen.
+  const shownAll = all.filter((s) => found(s.c));
+  const nobodyFound = !!needle && shownAll.length === 0 && left.length === 0;
   return (
     <div className="flex flex-col gap-4">
-      {!barOnly && (
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {picked.length > 0 && (
-            <Button
-              variant="brand-outline"
-              size="ds-36"
-              type="button"
-              onClick={() => onConfirm(picked)}
-            >
-              Confirm selected
-            </Button>
-          )}
-          <BulkRejectButton
-            onClick={() =>
-              setBulk({
-                people: [...all.map((s) => s.c), ...preview.left.map((j) => j.candidate)],
-                where: "this view",
-              })
-            }
-          />
+      <AiToolbar
+        view={barOnly ? undefined : { value: view, onChange: onView }}
+        query={q}
+        onQuery={setQ}
+      >
+        <BulkRejectButton
+          onClick={() => setBulk([...(barOnly ? [] : shownAll.map((s) => s.c)), ...left])}
+        />
+        {!barOnly && (
           <ScopeButton
             label="Confirm all"
             scopes={[
               {
                 key: "all",
-                label: "Everyone suggested",
-                n: all.length,
-                onSelect: () => onConfirm(all),
+                label: "Everything",
+                n: shownAll.length,
+                onSelect: () => onConfirm(shownAll),
               },
               ...groups.map((g) => {
-                const here = byZone.get(g.id) ?? [];
+                const here = shownAll.filter((s) => s.groupId === g.id);
                 return {
                   key: g.id,
                   label: `${g.zone} · ${g.area}`,
@@ -323,22 +374,23 @@ function Suggestions({
               }),
               {
                 key: "none",
-                label: "Keep without a zone",
+                label: "No zone",
                 n: leftIds.length,
                 onSelect: () => keepWithoutZone(leftIds),
               },
             ]}
           />
-        </div>
-      )}
+        )}
+      </AiToolbar>
 
       <BulkToolbar
         kind="joined"
         count={pickedIds.length}
         groups={groups}
         roles={pickedPeople.map((j) => j.role)}
-        {...(picked.length > 0 ? { onAllocateSuggested: () => onConfirm(picked) } : {})}
-        onAllocate={(gid) => {
+        onConfirm={picked.length > 0 ? () => onConfirm(picked) : undefined}
+        onUnassign={null}
+        onAssign={(gid) => {
           assignZone(pickedIds, gid);
           setSelected(new Set());
         }}
@@ -352,10 +404,11 @@ function Suggestions({
         }}
       />
 
-      {board && (
+      {notice}
+      {nobodyFound && <NoMatches query={q} onClear={() => setQ("")} />}
+
+      {board && !nobodyFound && (
         <ZoneBoard
-          title="Zones and roles"
-          hint="Filled / needed in each place. Click one to see its people."
           groups={groups}
           cells={boardCells}
           open={openCell}
@@ -371,12 +424,11 @@ function Suggestions({
       )}
       {(barOnly || board ? [] : zones).map((g) => {
         const items = byZone.get(g.id) ?? [];
-        const isOpen = open.has(g.id);
+        if (needle && !items.some((s) => found(s.c))) return null;
+        const isOpen = open.has(g.id) || !!needle;
         const quota = zoneQuota(g);
         const filled = zoneFilled(g);
-        const roles = g.roles
-          .map((r) => ({ r, list: items.filter((s) => s.role === r.role) }))
-          .filter((x) => x.list.length > 0);
+        const roles = g.roles.filter((r) => seen.has(`${g.id}:${r.role}`));
         return (
           <section
             key={g.id}
@@ -396,9 +448,7 @@ function Suggestions({
               count={`${filled}/${quota} filled`}
             />
             {isOpen && (
-              <div className="flex flex-col gap-3 p-3">
-                {roles.map(({ r }) => renderRole(g, r))}
-              </div>
+              <div className="flex flex-col gap-3 p-3">{roles.map((r) => renderRole(g, r))}</div>
             )}
           </section>
         );
@@ -407,8 +457,11 @@ function Suggestions({
       {unassigned.length > 0 && (
         <UnassignedBar
           byRole={unassigned}
-          subtitle="These crew members have no zone yet."
+          subtitle="Crew without a suggested zone."
+          count={crew}
+          shiftOf={shiftOf}
           defaultOpen
+          forceOpen={!!needle}
           selected={selected}
           onSelected={setSelected}
           actions={
@@ -438,20 +491,10 @@ function Suggestions({
                 type="button"
                 onClick={() => setAssigning(leftIds)}
               >
-                Assign
+                Assign all
               </Button>
             </>
           }
-          roleActions={(_, people) => (
-            <Button
-              variant="brand-outline"
-              size="ds-36"
-              type="button"
-              onClick={() => setAssigning(people.map((c) => c.id))}
-            >
-              Assign
-            </Button>
-          )}
           rowActions={(c) => (
             <RowMenu name={c.name}>
               <MenuItem onSelect={() => setAssigning([c.id])}>Assign</MenuItem>
@@ -464,9 +507,8 @@ function Suggestions({
         />
       )}
 
-      <AllocateDialog
+      <AssignDialog
         open={assigning.length > 0}
-        verb="Assign"
         roles={waiting.filter((j) => assigning.includes(j.candidate.id)).map((j) => j.role)}
         groups={groups}
         onCancel={() => setAssigning([])}
@@ -485,6 +527,7 @@ function Suggestions({
       <RejectDialog
         open={bulk !== null}
         bulk={bulk}
+        crewList
         onClose={() => setBulk(null)}
         onReject={(reason, ids) => rejectJoined(ids, reason)}
       />

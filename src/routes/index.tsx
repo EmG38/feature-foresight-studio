@@ -3,18 +3,20 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
 import { ScoringRulesDialog } from "@/components/admin/ScoringRulesDialog";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
-import { isZoneFull, overCapacity, zoneFilled, zoneQuota } from "@/lib/crew-match/data";
+import { overCapacity, zoneFilled, zoneQuota } from "@/lib/crew-match/data";
+import { crew } from "@/lib/crew-match/copy";
 import { NO_RESULTS_QUERY, type ScenarioOption } from "@/lib/crew-match/scenarios";
 import { ZONES } from "@/lib/crew-match/zones";
 import { AiTriggerButton } from "@/components/admin/ai/AiTriggerButton";
 import { AiModeFrame } from "@/components/admin/ai/AiModeFrame";
+import type { Reshuffler } from "@/components/admin/ai/reshuffle";
 import { ManualPendingTable } from "@/components/admin/ai/ManualPendingTable";
 import { AiPendingByRole } from "@/components/admin/ai/AiPendingByRole";
 import { AiZoneSuggestions } from "@/components/admin/ai/AiZoneSuggestions";
@@ -22,7 +24,6 @@ import { ManualJoinedTable } from "@/components/admin/ai/ManualJoinedTable";
 import { SuggestSetupDialog, type SuggestMode } from "@/components/admin/ai/SuggestSetupDialog";
 import { OneZoneBanner } from "@/components/admin/ai/OneZoneBanner";
 import { OverCapacityBanner } from "@/components/admin/ai/OverCapacityBanner";
-import { ViewSwitch } from "@/components/admin/ai/ViewSwitch";
 import { useAiView } from "@/components/admin/ai/useAiView";
 import { PrototypeBar } from "@/components/admin/ai/PrototypeBar";
 
@@ -32,12 +33,12 @@ export const Route = createFileRoute("/")({
       { title: "Applicants · Proline" },
       {
         name: "description",
-        content: "Review scored applicant matches and approve crew for your event.",
+        content: "Review applicants and accept crew for your event.",
       },
-      { property: "og:title", content: "Crew Match · Proline" },
+      { property: "og:title", content: "Applicants · Proline" },
       {
         property: "og:description",
-        content: "Review scored applicant matches and approve crew for your event.",
+        content: "Review applicants and accept crew for your event.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -95,7 +96,8 @@ function CrewMatchPage() {
     setScenario,
   } = useCrewMatch();
   const [view, setView] = useAiView();
-  const viewSwitch = <ViewSwitch view={view} onChange={setView} />;
+  const suggestions = useRef<Reshuffler>(null);
+  const reshuffle = () => suggestions.current?.reshuffle();
   const switchProposal = (next: 1 | 2) => {
     setAi(null);
     navigate({ search: (s) => ({ ...s, p: next === 1 ? undefined : next }) });
@@ -268,59 +270,30 @@ function CrewMatchPage() {
           {tab === "Pending" && ai?.tab === "Pending" && (
             <AiModeFrame
               title={ai.mode === "zones" ? "AI suggestions · by zone" : "AI suggestions · by role"}
-              subtitle="Nothing is sent until you accept."
-              progress={{ ...(ai.mode === "zones" ? inZones : inRoles), word: "filled" }}
+              note="Nothing is sent until you accept"
+              progress={ai.mode === "zones" ? inZones : inRoles}
+              onRules={() => setRulesOpen(true)}
+              onReshuffle={pendingCount > 0 ? reshuffle : undefined}
               onExit={() => setAi(null)}
-              actions={
-                <>
-                  {ai.mode === "zones" &&
-                    pendingCount > 0 &&
-                    !groups.every(isZoneFull) &&
-                    viewSwitch}
-                  <Button
-                    variant="brand-text"
-                    size="ds-36"
-                    type="button"
-                    onClick={() => setRulesOpen(true)}
-                    className="text-white hover:text-white/80"
-                  >
-                    How scoring works
-                  </Button>
-                  <Button
-                    variant="brand-outline"
-                    size="ds-36"
-                    type="button"
-                    onClick={() =>
-                      proposal === 2 ? setAi({ tab: "Pending", mode: "zones" }) : setSetupOpen(true)
-                    }
-                    className="border-white/60 bg-white/10 text-white hover:border-white hover:text-white"
-                  >
-                    Suggest again
-                  </Button>
-                </>
-              }
             >
-              {ai.mode === "zones" && onlyZone && pendingCount > 0 && (
-                <OneZoneBanner zone={onlyZone} />
-              )}
               <AiPendingByRole
                 key={`${aiRun}-${ai.mode}-${eventRun}`}
                 mode={ai.mode}
                 view={view}
+                onView={setView}
                 initialQuery={initialQuery}
-                onExit={() => setAi(null)}
+                notice={ai.mode === "zones" && onlyZone && <OneZoneBanner zone={onlyZone} />}
+                handle={suggestions}
               />
             </AiModeFrame>
           )}
           {tab === "Joined" && !aiOn && (
-            <>
+            <div className="flex flex-col gap-4">
               {overBanner}
               {unzoned > 0 && over.total === 0 && (
-                <p className="mb-4 rounded-card border border-warning-300 bg-warning-0 px-5 py-3.5 text-sm">
-                  <strong>
-                    {unzoned} crew {unzoned === 1 ? "member has" : "members have"} no zone yet.
-                  </strong>
-                  {proposal === 1 && " They can't check in on the event day without one."}
+                <p className="rounded-card border border-warning-300 bg-warning-0 px-5 py-3.5 text-sm">
+                  <strong>{crew(unzoned)} without a zone.</strong>
+                  {proposal === 1 && " They need one to check in on the event day."}
                 </p>
               )}
               <ManualJoinedTable
@@ -329,29 +302,15 @@ function CrewMatchPage() {
                 placed={placedRows}
                 only={showOver ? over.ids : undefined}
               />
-            </>
+            </div>
           )}
           {tab === "Joined" && ai?.tab === "Joined" && (
             <AiModeFrame
               title="AI zone split"
-              subtitle="Nothing changes until you confirm."
-              progress={{ ...inZones, word: "placed" }}
-              actions={
-                unzoned > 0 && (
-                  <>
-                    {!showOver && viewSwitch}
-                    <Button
-                      variant="brand-outline"
-                      size="ds-36"
-                      type="button"
-                      onClick={() => setAi({ tab: "Joined" })}
-                      className="border-white/60 bg-white/10 text-white hover:border-white hover:text-white"
-                    >
-                      Suggest again
-                    </Button>
-                  </>
-                )
-              }
+              note="Nothing changes until you confirm"
+              progress={inZones}
+              onRules={() => setRulesOpen(true)}
+              onReshuffle={unzoned > 0 && !showOver ? reshuffle : undefined}
               onExit={() => setAi(null)}
             >
               {zone && (
@@ -373,8 +332,6 @@ function CrewMatchPage() {
                   </Button>
                 </div>
               )}
-              {overBanner}
-              {onlyZone && joined.length > 0 && <OneZoneBanner zone={onlyZone} />}
               <AiZoneSuggestions
                 key={`${aiRun}-${eventRun}`}
                 groups={groups}
@@ -382,6 +339,14 @@ function CrewMatchPage() {
                 onPlace={placeInZones}
                 onlyOver={showOver}
                 view={view}
+                onView={setView}
+                notice={
+                  <>
+                    {overBanner}
+                    {onlyZone && joined.length > 0 && <OneZoneBanner zone={onlyZone} />}
+                  </>
+                }
+                handle={suggestions}
               />
             </AiModeFrame>
           )}

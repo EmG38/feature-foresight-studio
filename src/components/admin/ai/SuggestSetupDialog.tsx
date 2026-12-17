@@ -12,11 +12,11 @@ interface Props {
 }
 
 const RULES = [
-  "Only applicants who applied to this event are suggested, for the role and shift they chose.",
+  "Only people who applied to this event, in the role and shift they chose.",
   "5% of the headcount is kept for new applicants.",
   "Male and female limits always apply.",
   "Gender, age, nationality, marital status and photo are never used to rank.",
-  "People already in Joined are not touched.",
+  "Crew who already joined stay as they are.",
 ];
 
 /** RS 4.1 setup dialog: what should the AI do? */
@@ -25,13 +25,13 @@ export function SuggestSetupDialog({ open, onOpenChange, onSuggest }: Props) {
   const options: { id: SuggestMode; title: string; help: string }[] = [
     {
       id: "role",
-      title: "Pick the best applicants per role",
-      help: "They join without a zone. You can split them into zones later from the Joined tab.",
+      title: "Best applicants for each role",
+      help: "They join without a zone. You can assign zones later in Joined.",
     },
     {
       id: "zones",
-      title: "Pick and place them in zones",
-      help: "Uses each zone's staffing needs. One notification per applicant.",
+      title: "Best applicants for each zone",
+      help: "Fills the places each zone still needs.",
     },
   ];
   return (
@@ -84,7 +84,6 @@ export function SuggestSetupDialog({ open, onOpenChange, onSuggest }: Props) {
             <Check className="mt-0.5 h-3 w-3 shrink-0 text-success" /> {r}
           </li>
         ))}
-        <li className="text-neutral-subtle">Scoring version 3</li>
       </ul>
     </PopupModal>
   );

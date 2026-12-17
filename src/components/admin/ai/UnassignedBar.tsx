@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, MapPinOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Candidate, Role } from "@/lib/crew-match/data";
 import { ApplicantTable } from "./ApplicantTable";
+import { SelectRows } from "./BulkToolbar";
 import { RoleHeader } from "./RoleHeader";
 
 interface Props {
@@ -14,8 +15,9 @@ interface Props {
   /** Bulk buttons for everyone in the bar. */
   actions?: ReactNode;
   rowActions: (c: Candidate) => ReactNode;
-  /** The bulk button of one role. */
-  roleActions?: (role: Role, people: Candidate[]) => ReactNode;
+  /** "3 applicants" in Pending, "3 crew members" in Joined. */
+  count: (n: number) => string;
+  shiftOf?: ((c: Candidate) => string | undefined) | undefined;
   selected: Set<string>;
   onSelected: (next: Set<string>) => void;
 }
@@ -28,7 +30,8 @@ export function UnassignedBar({
   forceOpen = false,
   actions,
   rowActions,
-  roleActions,
+  count,
+  shiftOf,
   selected,
   onSelected,
 }: Props) {
@@ -37,13 +40,13 @@ export function UnassignedBar({
   const total = byRole.reduce((n, g) => n + g.candidates.length, 0);
   return (
     <section
-      aria-label="Unassigned applicants"
-      className="overflow-hidden rounded-card border border-border bg-background"
+      aria-label="Unassigned"
+      className="overflow-hidden rounded-card border border-[#E9E3FF] bg-background"
     >
       <div
         className={cn(
-          "flex min-h-15 flex-wrap items-center gap-3 px-5 py-3",
-          open && "border-b border-border",
+          "flex min-h-15 flex-wrap items-center gap-3 bg-[#F4F0FF] px-5 py-3",
+          open && "border-b border-[#E9E3FF]",
         )}
       >
         <button
@@ -58,8 +61,9 @@ export function UnassignedBar({
               !open && "-rotate-90",
             )}
           />
+          <MapPinOff className="mt-1 h-4 w-4 shrink-0 text-neutral-muted" />
           <span>
-            <span className="block text-base font-semibold">Unassigned ({total})</span>
+            <span className="block text-base font-bold text-[#3B0764]">Unassigned ({total})</span>
             <span className="block text-sm text-neutral-muted">{subtitle}</span>
           </span>
         </button>
@@ -74,17 +78,23 @@ export function UnassignedBar({
             >
               <RoleHeader
                 role={role}
-                note={`${candidates.length} ${candidates.length === 1 ? "person" : "people"}`}
-              >
-                {roleActions?.(role, candidates)}
-              </RoleHeader>
+                note={count(candidates.length)}
+                select={
+                  <SelectRows
+                    label={`Select all unassigned ${role}`}
+                    people={candidates}
+                    selected={selected}
+                    onSelected={onSelected}
+                  />
+                }
+              />
               <ApplicantTable
-                label={`Select all unassigned ${role}`}
                 role={role}
                 people={candidates}
                 selected={selected}
                 onSelected={onSelected}
                 actions={rowActions}
+                shiftOf={shiftOf}
               />
             </section>
           ))}

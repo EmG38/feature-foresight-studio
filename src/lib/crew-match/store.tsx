@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { useMemo, useState, type ReactNode } from "react";
+import { applicants, crew } from "./copy";
 import { dsToast } from "@/components/ui/ds-toast";
 import { SUCCESS_MS } from "@/components/ui/popup-modal";
 import {
@@ -34,13 +35,10 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
   const [scenario, setScenarioId] = useState<ScenarioId>("normal");
   const [start] = useState(() => scenarioData("normal"));
   const [groups, setGroups] = useState<ZoneGroup[]>(start.groups);
-  const [applicants, setPending] = useState<PendingRoleGroup[]>(start.pending);
+  const [queue, setPending] = useState<PendingRoleGroup[]>(start.pending);
   const [joined, setJoined] = useState<JoinedEntry[]>(start.joined);
   // How full each role is always follows from the zones and the joined list, never kept by hand.
-  const pending = useMemo(
-    () => countFilled(applicants, groups, joined),
-    [applicants, groups, joined],
-  );
+  const pending = useMemo(() => countFilled(queue, groups, joined), [queue, groups, joined]);
   const [placed, setPlaced] = useState<MovedEntry[]>(start.placed);
   const [rejected, setRejected] = useState<MovedEntry[]>(start.rejected);
   const [removed, setRemoved] = useState<MovedEntry[]>(start.removed);
@@ -78,8 +76,6 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
   const notifyAfterPopup = (...args: Parameters<typeof notify>) =>
     window.setTimeout(() => notify(...args), SUCCESS_MS);
   const NO_REASON = "No reason given";
-  const rejectedMessage = (n: number) =>
-    n === 1 ? "Applicant rejected successfully." : `${n} applicants rejected successfully.`;
 
   /** Suggest by role: Pending -> Joined, no zone yet. */
   const acceptByRole = (ids: string[]) => {
@@ -88,16 +84,12 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setPending(r.pending);
     setJoined((j) => [...r.joined, ...j]);
     if (r.joined.length === 1)
-      notify(
-        `Accepted ${r.joined[0]!.candidate.name}`,
-        prev,
-        `${r.joined[0]!.role} · awaiting zone`,
-      );
+      notify(`${r.joined[0]!.candidate.name} accepted`, prev, r.joined[0]!.role);
     else if (r.joined.length > 1)
       notify(
-        `Accepted ${r.joined.length} people`,
+        `${applicants(r.joined.length)} accepted`,
         prev,
-        `${[...new Set(r.joined.map((j) => j.role))].join(", ")} · awaiting zone`,
+        [...new Set(r.joined.map((j) => j.role))].join(", "),
       );
   };
 
@@ -114,17 +106,13 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     const zoned = s.placed.length;
     if (zoned === 1)
       notify(
-        `Accepted and placed ${s.placed[0]!.candidate.name}`,
+        `${s.placed[0]!.candidate.name} accepted`,
         prev,
         `${s.placed[0]!.role} · ${s.placed[0]!.zone}`,
       );
-    else if (zoned > 1) notify(`Accepted and placed ${zoned} people into zones`, prev, role);
+    else if (zoned > 1) notify(`${applicants(zoned)} accepted`, prev, role);
     else if (a.joined.length > 0)
-      notify(
-        `Accepted ${a.joined.length} people`,
-        prev,
-        `${role} · awaiting zone — no open zone capacity yet`,
-      );
+      notify(`${applicants(a.joined.length)} accepted`, prev, "No open places in the zones yet");
   };
 
   /** AI "Pick and place them in zones": accept these ids across any roles and place only them into zones. */
@@ -139,18 +127,12 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setPlaced((p) => [...s.placed, ...p]);
     if (s.placed.length > 0)
       notify(
-        `Accepted and placed ${s.placed.length} ${s.placed.length === 1 ? "person" : "people"} into zones`,
+        `${applicants(s.placed.length)} accepted`,
         prev,
-        s.joined.length > 0
-          ? `${s.joined.length} joined without a zone (no open place)`
-          : undefined,
+        s.joined.length > 0 ? `${s.joined.length} joined without a zone` : undefined,
       );
     else if (a.joined.length > 0)
-      notify(
-        `Accepted ${a.joined.length} people`,
-        prev,
-        "No open zone place yet, they joined without a zone",
-      );
+      notify(`${applicants(a.joined.length)} accepted`, prev, "No open places in the zones yet");
   };
 
   const reject = (id: string, reason: string) => {
@@ -158,7 +140,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     const r = rejectPendingCandidate(pending, id, reason || NO_REASON, new Date());
     setPending(r.pending);
     setRejected((x) => [...r.moved, ...x]);
-    if (r.moved[0]) notify(rejectedMessage(1), prev);
+    if (r.moved[0]) notify(`${applicants(1)} rejected`, prev);
   };
 
   const remove = (id: string, reason: string) => {
@@ -168,7 +150,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setPlaced(next.placed);
     setRemoved(next.removed);
     setGroups(next.groups);
-    if (who) notify(`Removed ${who.candidate.name}`, prev);
+    if (who) notify(`${who.candidate.name} removed`, prev);
   };
 
   /** Split into zones: additive only, never touches anyone already zone-placed — safe to re-run anytime. */
@@ -180,20 +162,19 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setPlaced((p) => [...r.placed, ...p]);
     if (r.placed.length === 1)
       notify(
-        `Placed ${r.placed[0]!.candidate.name} into a zone`,
+        `${r.placed[0]!.candidate.name} assigned to ${r.placed[0]!.zone}`,
         prev,
-        `${r.placed[0]!.role} · ${r.placed[0]!.zone}`,
+        r.placed[0]!.role,
       );
     else if (r.placed.length > 1)
       notify(
-        `Placed ${r.placed.length} people into zones`,
+        `${crew(r.placed.length)} assigned to zones`,
         prev,
         [...new Set(r.placed.map((m) => `${m.role} · ${m.zone}`))].join(", "),
       );
     else
-      dsToast("info", "Nothing to place yet", {
-        description:
-          "No open zone capacity for the people waiting, or everyone waiting is already covered.",
+      dsToast("info", "No one to assign", {
+        description: "Everyone has a zone, or the zones are full.",
       });
   };
 
@@ -231,10 +212,9 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setPlaced((p) => [...moved, ...p]);
     notifyAfterPopup(
       moved.length === 1
-        ? `Placed ${moved[0]!.candidate.name} in ${moved[0]!.zone}`
-        : `Placed ${moved.length} people into zones`,
+        ? `${moved[0]!.candidate.name} assigned to ${moved[0]!.zone}`
+        : `${crew(moved.length)} assigned to zones`,
       prev,
-      "They've been notified of their zone",
     );
   };
 
@@ -310,12 +290,10 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setJoined((x) => [...stay, ...x]);
     setPlaced((x) => [...zoned, ...x]);
     notifyAfterPopup(
-      newJoined.length === 1
-        ? "Request approved. Contract sent to applicant."
-        : "Request approved. Contracts sent to selected applicants.",
+      `${applicants(newJoined.length)} accepted`,
       prev,
       missed
-        ? `Joined without a zone: ${missed.zone} doesn't need a ${missed.role}`
+        ? `Joined without a zone: ${missed.zone} has no ${missed.role} places`
         : newJoined.some((j) => j.keptWithoutZone)
           ? `${newJoined.filter((j) => j.keptWithoutZone).length} joined without a zone`
           : undefined,
@@ -334,7 +312,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     if (moved.length === 0) return;
     setPending(p);
     setRejected((x) => [...moved, ...x]);
-    notify(rejectedMessage(moved.length), prev);
+    notify(`${applicants(moved.length)} rejected`, prev);
   };
 
   /** Take joined people off the event, zoned or not. Their place reopens. */
@@ -364,12 +342,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setPlaced((x) => x.filter((m) => !want.has(m.candidate.id)));
     setJoined((x) => x.filter((j) => !want.has(j.candidate.id)));
     (to === "removed" ? setRemoved : setRejected)((x) => [...out, ...x]);
-    notify(
-      out.length === 1
-        ? `Applicant ${to} successfully.`
-        : `${out.length} applicants ${to} successfully.`,
-      prev,
-    );
+    notify(`${crew(out.length)} ${to}`, prev);
   };
   const removeJoined = (ids: string[], reason: string) => leaveEvent(ids, reason, "removed");
   const rejectJoined = (ids: string[], reason: string) => leaveEvent(ids, reason, "rejected");
@@ -414,16 +387,16 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     });
     const fromJoined = moved.filter((m) => !placed.includes(m));
     if (moved.length === 0) {
-      dsToast("info", `${g.zone} has no place for ${skipped === 1 ? "this role" : "these roles"}`);
+      dsToast("info", `${g.zone} has no places for ${skipped === 1 ? "this role" : "these roles"}`);
       return;
     }
     setGroups(gs);
     setJoined(keepJoined);
     setPlaced([...fromJoined, ...nextPlaced]);
     notify(
-      `Assigned ${moved.length} ${moved.length === 1 ? "person" : "people"} to ${g.zone}`,
+      `${crew(moved.length)} assigned to ${g.zone}`,
       prev,
-      skipped ? `${skipped} skipped: ${g.zone} doesn't need their role` : undefined,
+      skipped ? `${skipped} skipped: ${g.zone} has no places for their role` : undefined,
     );
   };
 
@@ -447,8 +420,8 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     ]);
     notify(
       back.length === 1
-        ? `${back[0]!.candidate.name} has no zone now`
-        : `Unassigned ${back.length} people`,
+        ? `${back[0]!.candidate.name} unassigned`
+        : `${crew(back.length)} unassigned`,
       prev,
     );
   };
@@ -460,11 +433,9 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
       x.map((j) => (want.has(j.candidate.id) ? { ...j, keptWithoutZone: true } : j)),
     );
     notify(
-      ids.length === 1
-        ? "Applicant kept without a zone."
-        : `${ids.length} applicants kept without a zone.`,
+      `${crew(ids.length)} kept without a zone`,
       prev,
-      "They stay in Joined. You can allocate them to a zone anytime.",
+      "You can assign them in Joined anytime.",
     );
   };
 
@@ -497,10 +468,10 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setPlaced(nextPlaced);
     setJoined([...unzoned, ...nextJoined]);
     notify(
-      n === 1 ? "Role updated. Applicant notified." : `Role updated for ${n} applicants.`,
+      `Role updated for ${crew(n)}`,
       prev,
       unzoned.length
-        ? `${unzoned.length} now without a zone: their zone doesn't need a ${change.role}`
+        ? `${unzoned.length} unassigned: their zone has no ${change.role} places`
         : undefined,
     );
   };

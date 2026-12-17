@@ -7,9 +7,9 @@ interface Props {
   role: string;
   /** How many more people the role needs; 0 shows "Filled". Leave out where it doesn't apply. */
   needed?: number;
-  /** In grey after the name, like "3 people". */
+  /** In grey after the name, like "3 applicants". */
   note?: string;
-  /** In amber: fewer people than needed, like "1 applicant". */
+  /** In amber: not enough people, like "1 applicant" or "1/8 places suggested". */
   shortage?: string | undefined;
   /** Leave out when the section doesn't fold. */
   open?: boolean;
@@ -18,10 +18,11 @@ interface Props {
   bare?: boolean;
   /** Inside the board's panel: says which zone, and can be closed. */
   panel?: { zone: string; onClose: () => void } | undefined;
-  children?: ReactNode;
+  /** The checkbox that selects everyone in the role. */
+  select?: ReactNode;
 }
 
-/** The plain role header of every AI view: "Usher  2 needed", or "Usher  ✓ Filled". */
+/** The plain role header of every AI view: "Usher · 2 needed", or "Usher ✓ Filled". */
 export function RoleHeader({
   role,
   needed,
@@ -31,10 +32,10 @@ export function RoleHeader({
   onToggle,
   bare = false,
   panel,
-  children,
+  select,
 }: Props) {
   const title = (
-    <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
       <span className="text-[15px] font-semibold text-[#111827]">
         {panel && `${panel.zone} · `}
         {role}
@@ -45,11 +46,10 @@ export function RoleHeader({
         </Chip>
       ) : (
         <span className="text-sm text-neutral-muted">
-          {needed ? `${needed} needed` : note}
+          {(needed || note) && <>· {needed ? `${needed} needed` : note} </>}
           {shortage && (
             <>
-              {" · "}
-              <span className="font-medium text-warning-700">{shortage}</span>
+              · <span className="font-medium text-warning-700">{shortage}</span>
             </>
           )}
         </span>
@@ -63,6 +63,7 @@ export function RoleHeader({
         !bare && "border-b border-[#E5E7EB]",
       )}
     >
+      {select}
       {onToggle ? (
         <button
           type="button"
@@ -78,7 +79,6 @@ export function RoleHeader({
       ) : (
         <div className="mr-auto">{title}</div>
       )}
-      {children}
       {panel && (
         <button
           type="button"

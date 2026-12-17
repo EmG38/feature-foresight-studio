@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Inbox, Search, Star } from "lucide-react";
+import { Inbox, Star } from "lucide-react";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,7 @@ import { initials, type Candidate, type PendingRoleGroup, type Role } from "@/li
 import { applicantMeta } from "@/lib/crew-match/score";
 import { ApproveDialog, type ApproveTarget } from "./ApproveDialog";
 import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
+import { SearchBox } from "./SearchBox";
 
 interface Props {
   pending: PendingRoleGroup[];
@@ -18,7 +19,7 @@ const PAGE = 10;
 
 /**
  * The original manual Pending table, as in Figma: select rows, then use the bulk bar to accept
- * (Approve Request pop-up, with an optional role and shift change) or reject.
+ * (with an optional role, shift and zone) or reject.
  */
 export function ManualPendingTable({ pending, initialQuery = "" }: Props) {
   const { groups, approve, rejectMany } = useCrewMatch();
@@ -63,25 +64,18 @@ export function ManualPendingTable({ pending, initialQuery = "" }: Props) {
   return (
     <div className="flex flex-col gap-4">
       {anyone && (
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex h-9 w-72 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm">
-            <Search className="h-4 w-4 text-neutral-subtle" />
-            <input
-              value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
-                setPage(0);
-              }}
-              placeholder="Search by Name/ID"
-              className="flex-1 bg-transparent outline-none"
-            />
-          </label>
-        </div>
+        <SearchBox
+          value={q}
+          onChange={(v) => {
+            setQ(v);
+            setPage(0);
+          }}
+        />
       )}
       <BulkToolbar
         kind="pending"
         count={ids.length}
-        onApprove={() =>
+        onAccept={() =>
           setApproving(
             rows.filter((r) => ids.includes(r.c.id)).map((r) => ({ c: r.c, role: r.role })),
           )
@@ -95,7 +89,7 @@ export function ManualPendingTable({ pending, initialQuery = "" }: Props) {
         <EmptyState
           icon={Inbox}
           title="No pending applicants"
-          body="New requests appear here as soon as people apply to this event."
+          body="New applicants will appear here."
         />
       ) : rows.length === 0 ? (
         <NoMatches query={q} onClear={() => setQ("")} />
@@ -116,10 +110,10 @@ export function ManualPendingTable({ pending, initialQuery = "" }: Props) {
                   <th className="px-3 py-3 font-medium">ID</th>
                   <th className="px-3 py-3 font-medium">Applicant</th>
                   <th className="px-3 py-3 font-medium">Nationality</th>
-                  <th className="px-3 py-3 font-medium">Requested Role</th>
-                  <th className="px-3 py-3 font-medium">Request Date</th>
+                  <th className="px-3 py-3 font-medium">Requested role</th>
+                  <th className="px-3 py-3 font-medium">Request date</th>
                   <th className="px-3 py-3 font-medium">Shift</th>
-                  <th className="px-3 py-3 font-medium">Working Hours</th>
+                  <th className="px-3 py-3 font-medium">Working hours</th>
                   <th className="px-3 py-3 font-medium">Rating</th>
                 </tr>
               </thead>
@@ -157,7 +151,7 @@ export function ManualPendingTable({ pending, initialQuery = "" }: Props) {
                       <td className="px-3 py-3">{role}</td>
                       <td className="px-3 py-3">{m.requestDate}</td>
                       <td className="px-3 py-3">{m.shift}</td>
-                      <td className="px-3 py-3">{m.hours} Hr</td>
+                      <td className="px-3 py-3">{m.hours} hr</td>
                       <td className="px-3 py-3">
                         <span className="inline-flex items-center gap-1">
                           {m.rating} <Star className="h-4 w-4 fill-amber-400 text-amber-400" />

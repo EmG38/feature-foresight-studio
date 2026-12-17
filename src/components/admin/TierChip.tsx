@@ -100,7 +100,14 @@ export function ScoreHeading() {
 }
 
 /** Amber note used in pop-ups for the same thing. It informs; it never blocks. */
-export function HeadsUpNote({ children }: { children: React.ReactNode }) {
+export function HeadsUpNote({
+  plain = false,
+  children,
+}: {
+  /** Without the "Heads up:" start. */
+  plain?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <div
       role="note"
@@ -108,7 +115,8 @@ export function HeadsUpNote({ children }: { children: React.ReactNode }) {
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-500" />
       <p>
-        <strong className="font-medium">Heads up:</strong> {children}
+        {!plain && <strong className="font-medium">Heads up: </strong>}
+        {children}
       </p>
     </div>
   );

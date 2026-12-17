@@ -4,7 +4,6 @@ import { HeadsUpNote } from "@/components/admin/TierChip";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { formatScoredAgo, type Candidate, type Role, type ZoneGroup } from "@/lib/crew-match/data";
 import { bandOf, scoreBreakdown, whyZone } from "@/lib/crew-match/score";
-import { DEFAULT_WEIGHTS, FACTORS } from "@/lib/weights/weights";
 
 interface Props {
   open: boolean;
@@ -39,9 +38,7 @@ export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, 
             >
               {c.score}
             </span>
-            <span className="mb-1 text-xs text-neutral-muted">
-              Match score out of 100 · {role} weight profile
-            </span>
+            <span className="mb-1 text-xs text-neutral-muted">out of 100</span>
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-pill bg-neutral-border/60">
             <div
@@ -98,22 +95,6 @@ export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, 
       )}
 
       <p className="mt-3 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
-
-      {c.score != null && (
-        <div className="mt-4 rounded-lg border border-border bg-muted/50 p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-neutral-muted">
-            Scored using these weights
-          </p>
-          <ul className="mt-2 flex flex-col gap-1">
-            {FACTORS.map((f) => (
-              <li key={f.id} className="flex items-center justify-between text-xs">
-                <span className="text-neutral-muted">{f.label}</span>
-                <span className="font-medium">{DEFAULT_WEIGHTS[f.id]}%</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </PopupModal>
   );
 }
