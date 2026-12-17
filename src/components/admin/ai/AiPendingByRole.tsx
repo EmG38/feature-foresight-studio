@@ -386,7 +386,6 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
         quota: b.quota,
         filled: b.filled,
         suggested: b.candidates.length,
-        review: b.candidates.filter((c) => c.tier !== "ready").length,
         status: b.filled >= b.quota ? "full" : isShort(b) ? "short" : "partial",
         // Nobody in place and nobody applied for the role.
         none:

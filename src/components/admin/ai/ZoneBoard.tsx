@@ -14,8 +14,6 @@ export interface BoardCell {
   filled: number;
   /** Suggested on top of them. */
   suggested: number;
-  /** People in this cell worth a second look: the amber count in the corner. */
-  review: number;
   status: CellStatus;
   /** Set when nobody is in place and nobody could be: what to say, like "No applicants". */
   none?: string | undefined;
@@ -178,9 +176,6 @@ export function ZoneBoard({ title, hint, groups, cells, open, onOpen, panel }: P
           <span className="flex h-3 w-3 items-center justify-center rounded bg-muted">-</span> Not
           needed
         </li>
-        <li className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-pill bg-warning-500" /> To review
-        </li>
       </ul>
     </section>
   );
@@ -197,7 +192,7 @@ function Cell({
   meaning: string;
   onClick: () => void;
 }) {
-  const { group, role, filled, quota, suggested, review, status, none } = cell;
+  const { group, role, filled, quota, suggested, status, none } = cell;
   const gap = Math.max(quota - filled - suggested, 0);
   // One short line at most: what is still missing comes before what is suggested.
   const line =
@@ -216,10 +211,10 @@ function Cell({
         aria-expanded={active}
         aria-label={`${group.zone}, ${role}: ${filled} of ${quota} filled${
           suggested ? `, ${suggested} suggested` : ""
-        }${gap ? `, ${gap} still needed` : ""}${review ? `, ${review} to review` : ""}. ${meaning}`}
+        }${gap ? `, ${gap} still needed` : ""}. ${meaning}`}
         onClick={onClick}
         className={cn(
-          "relative flex h-14 w-full flex-col items-center justify-center rounded-lg border-2 text-base font-semibold leading-5 tabular-nums transition-[background-color,border-color,opacity]",
+          "flex h-14 w-full flex-col items-center justify-center rounded-lg border-2 text-base font-semibold leading-5 tabular-nums transition-[background-color,border-color,opacity]",
           CELL[status],
           active ? "border-primary" : "border-transparent",
           cell.dim && !active && "opacity-35",
@@ -232,14 +227,6 @@ function Cell({
         {line && (
           <span className="whitespace-nowrap text-[11px] font-normal leading-4 tracking-tight">
             {line}
-          </span>
-        )}
-        {review > 0 && (
-          <span
-            title={`${review} to review`}
-            className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-pill bg-warning-500 px-1 text-[10px] font-semibold leading-none text-neutral-950 ring-2 ring-background"
-          >
-            {review}
           </span>
         )}
       </button>
