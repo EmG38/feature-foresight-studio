@@ -8,7 +8,6 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { ScoreChip } from "@/components/admin/TierChip";
 import { cn } from "@/lib/utils";
@@ -25,6 +24,7 @@ import { BulkRejectButton, RejectDialog, type BulkScope } from "./RejectDialog";
 import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
 import { MENU, MENU_ITEM, MenuItem, RowMenu } from "./RowMenu";
+import { ScopeButton } from "./ScopeButton";
 import { UnassignedBar } from "./UnassignedBar";
 import type { AiView } from "./useAiView";
 import { ZoneBoard, type BoardCell } from "./ZoneBoard";
@@ -303,16 +303,32 @@ function Suggestions({
               })
             }
           />
-          <Button
-            variant="brand"
-            size="ds-36"
-            type="button"
-            disabled={all.length === 0}
-            onClick={() => onConfirm(all)}
-            className="ai-accept-btn"
-          >
-            <ScoringSpark className="h-4 w-4" /> Confirm all and notify
-          </Button>
+          <ScopeButton
+            label="Confirm all"
+            scopes={[
+              {
+                key: "all",
+                label: "Everyone suggested",
+                n: all.length,
+                onSelect: () => onConfirm(all),
+              },
+              ...groups.map((g) => {
+                const here = byZone.get(g.id) ?? [];
+                return {
+                  key: g.id,
+                  label: `${g.zone} · ${g.area}`,
+                  n: here.length,
+                  onSelect: () => onConfirm(here),
+                };
+              }),
+              {
+                key: "none",
+                label: "Keep without a zone",
+                n: leftIds.length,
+                onSelect: () => keepWithoutZone(leftIds),
+              },
+            ]}
+          />
         </div>
       )}
 
@@ -378,20 +394,6 @@ function Suggestions({
                 })
               }
               count={`${filled}/${quota} filled`}
-              action={
-                <>
-                  {items.length > 0 && (
-                    <Button
-                      variant="brand-outline"
-                      size="ds-36"
-                      type="button"
-                      onClick={() => onConfirm(items)}
-                    >
-                      Confirm zone
-                    </Button>
-                  )}
-                </>
-              }
             />
             {isOpen && (
               <div className="flex flex-col gap-3 p-3">

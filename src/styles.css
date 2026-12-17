@@ -439,8 +439,6 @@
 .score-chip-btn:active { transform: translateY(0); }
 @media (prefers-reduced-motion: reduce) { .score-chip-btn:hover { transform: none; } }
 
-/* Accept All Ready — futuristic AI achievement burst */
-.ai-accept-btn:active { transform: scale(0.96); }
 
 /* Gradient achievement card: pops in, glows, sweeps, fades out. */
 .ai-burst-card {

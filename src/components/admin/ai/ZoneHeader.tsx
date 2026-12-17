@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { ChevronDown, MapPin } from "lucide-react";
 import { Chip } from "@/components/admin/Chip";
 import { cn } from "@/lib/utils";
@@ -10,12 +9,10 @@ interface Props {
   onToggle: () => void;
   /** The count chip, like "4/26 filled". */
   count: string;
-  /** The zone's action: an outlined button, as the page keeps one gradient button. */
-  action?: ReactNode;
 }
 
 /** Header of a zone section, the same in every AI view: light purple, one step above its roles. */
-export function ZoneHeader({ zone, open, onToggle, count, action }: Props) {
+export function ZoneHeader({ zone, open, onToggle, count }: Props) {
   return (
     <div
       className={cn(
@@ -37,7 +34,6 @@ export function ZoneHeader({ zone, open, onToggle, count, action }: Props) {
         <span className="text-sm text-neutral-muted">{zone.area}</span>
       </button>
       <Chip tone="white">{count}</Chip>
-      {action}
     </div>
   );
 }

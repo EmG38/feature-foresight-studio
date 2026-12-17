@@ -15,7 +15,7 @@ interface Props {
   /** A search is on: always show the people it found. */
   forceOpen?: boolean;
   /** Bulk buttons for everyone in the bar. */
-  actions: ReactNode;
+  actions?: ReactNode;
   rowActions: (c: Candidate) => ReactNode;
   /** The bulk button of one role. */
   roleActions?: (role: Role, people: Candidate[]) => ReactNode;

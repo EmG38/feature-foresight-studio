@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { CircleCheck, Inbox, Search, UserSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { Chip } from "@/components/admin/Chip";
@@ -25,6 +24,7 @@ import { BulkRejectButton, RejectDialog, type BulkScope } from "./RejectDialog";
 import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
 import { MenuItem, RowMenu } from "./RowMenu";
+import { ScopeButton, type Scope } from "./ScopeButton";
 import { UnassignedBar } from "./UnassignedBar";
 import type { AiView } from "./useAiView";
 import { ZoneBoard, type BoardCell } from "./ZoneBoard";
@@ -307,7 +307,6 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
     const isOpen = open.has(z.group.id) || !!needle;
     const quota = list.reduce((n, b) => n + b.quota, 0);
     const filled = list.reduce((n, b) => n + Math.min(b.filled, b.quota), 0);
-    const ready = readyIn(list);
     const refill = list.some((b) => b.filled < b.quota && spareIn(b.role) > 0);
     return (
       <section
@@ -319,20 +318,6 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
           open={isOpen}
           onToggle={() => flip(z.group.id)}
           count={`${filled}/${quota} filled`}
-          action={
-            <>
-              {ready.length > 0 && (
-                <Button
-                  variant="brand-outline"
-                  size="ds-36"
-                  type="button"
-                  onClick={() => askApprove(ready, "ready")}
-                >
-                  Accept all ready in zone
-                </Button>
-              )}
-            </>
-          }
         />
         {isOpen &&
           (anyone ? (
@@ -445,6 +430,23 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
     .map((b) => ({ role: b.role, candidates: b.candidates.filter(found) }))
     .filter((b) => b.candidates.length > 0);
   const leftoverIds = leftovers.flatMap((b) => b.candidates.map((c) => c.id));
+  const scope = (key: string, label: string, who: string[]): Scope => ({
+    key,
+    label,
+    n: who.length,
+    onSelect: () => askApprove(who, "ready"),
+  });
+  const scopes = [
+    scope("all", "Everything ready", allReady),
+    ...(mode === "zones"
+      ? [
+          ...zones.map((z) =>
+            scope(z.group.id, `${z.group.zone} · ${z.group.area}`, readyIn(zoneBlocks(z))),
+          ),
+          scope("none", "People without a zone", leftoverIds),
+        ]
+      : roleBlocks.map((b) => scope(b.key, b.role, readyIn([b])))),
+  ];
   const inView = [...visible(placesFor), ...leftovers.flatMap((b) => b.candidates)];
 
   return (
@@ -461,17 +463,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
             />
           </label>
           <BulkRejectButton onClick={() => setBulk({ people: inView, where: "this view" })} />
-          {allReady.length > 0 && (
-            <Button
-              variant="brand"
-              size="ds-36"
-              type="button"
-              onClick={() => askApprove(allReady, "ready")}
-              className="ai-accept-btn"
-            >
-              <ScoringSpark className="h-4 w-4" /> Accept all ready
-            </Button>
-          )}
+          <ScopeButton label="Accept all ready" scopes={scopes} />
         </div>
       )}
 
@@ -500,20 +492,6 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
           forceOpen={!!needle}
           selected={selected}
           onSelected={setSelected}
-          actions={
-            <>
-              {mode === "zones" && (
-                <Button
-                  variant="brand-outline"
-                  size="ds-36"
-                  type="button"
-                  onClick={() => askApprove(leftoverIds, "ready")}
-                >
-                  Accept without zone
-                </Button>
-              )}
-            </>
-          }
           rowActions={rowMenu}
           roleActions={(_, people) =>
             mode === "zones" && (
