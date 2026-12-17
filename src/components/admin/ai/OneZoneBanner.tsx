@@ -14,10 +14,8 @@ export function OneZoneBanner({ zone }: { zone: ZoneGroup }) {
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-500" />
       <div className="flex-1">
-        <p className="font-semibold">This event has one zone</p>
-        <p className="mt-0.5">
-          AI will place everyone in {zone.zone} · {zone.area}. If you want to split staff across
-          more areas, create more zones.{" "}
+        <p>
+          This event has one zone, so everyone goes to {zone.zone} · {zone.area}.{" "}
           <Link to="/zones" className="font-medium text-primary hover:underline">
             Create zone
           </Link>

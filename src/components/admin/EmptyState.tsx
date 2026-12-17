@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils";
 interface Props {
   icon: LucideIcon;
   title: string;
-  /** One line of help. */
-  body: string;
+  /** One line of help. Leave out when the title says it all. */
+  body?: string;
   action?: ReactNode;
   /** success: green circle, for "nothing left to do". */
   tone?: "neutral" | "success";
@@ -41,7 +41,7 @@ export function EmptyState({
         <Icon className="h-5 w-5" />
       </span>
       <p className={cn("font-semibold", nested ? "text-sm" : "text-base")}>{title}</p>
-      <p className="max-w-md text-sm text-neutral-muted">{body}</p>
+      {body && <p className="max-w-md text-sm text-neutral-muted">{body}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>
   );

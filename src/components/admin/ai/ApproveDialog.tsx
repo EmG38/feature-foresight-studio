@@ -168,20 +168,24 @@ export function ApproveDialog({
       onChange={setZone}
     />
   );
+  // The title names the role, and for people getting a zone the zone, when there is only one. The
+  // chips under it split several; the Zone field says the rest. Each thing once.
+  const zoneNames = [...new Set(shown.targets.map((t) => t.zone))];
+  const who = roles.length === 1 ? `${n} ${roles[0]} applicant${n === 1 ? "" : "s"}` : people(n);
   const title = place
-    ? `Confirm zones for ${people(n)}?`
+    ? single
+      ? "Confirm zone?"
+      : `Confirm ${zoneNames.length === 1 ? zoneNames[0] : "zones"} for ${who}?`
     : ai
-      ? `Accept ${people(n)}${noZone ? " without a zone" : ""}?`
+      ? `Accept ${single ? people(1) : who}?`
       : "Approve Request";
   const description = place
     ? "They'll be notified of their zone. You can still change it in the Joined list."
-    : noZone && ai
-      ? "They'll move to the Joined list without a zone. You can assign one there later."
-      : ai
-        ? "They'll move to the Joined list. You can still edit their role and zone there."
-        : single
-          ? "This action requires your attention. Please review the details before proceeding."
-          : "This action will apply to all selected applicants.";
+    : ai
+      ? "They'll move to the Joined list. You can still edit their role and zone there."
+      : single
+        ? "This action requires your attention. Please review the details before proceeding."
+        : undefined;
 
   return (
     <PopupModal
@@ -199,7 +203,7 @@ export function ApproveDialog({
             {single.c.headsUp && <HeadsUpNote>{single.c.headsUp}</HeadsUpNote>}
           </div>
         ) : ai ? (
-          <Breakdown targets={going} verb={place ? "placed" : "accepted"} />
+          breakdown(going)
         ) : (
           <p className="text-center">You are about to approve {n} selected applicants.</p>
         )
@@ -290,60 +294,34 @@ export function ApproveDialog({
 
 const MAX_CHIPS = 6;
 
-/** One plain sentence, plus read-only chips when several roles or zones are involved. */
-function Breakdown({ targets, verb }: { targets: ApproveTarget[]; verb: string }) {
-  const roles = new Set(targets.map((t) => t.role));
-  const zones = new Set(targets.flatMap((t) => (t.zone ? [t.zone] : [])));
-  const without = targets.filter((t) => t.noZone).length;
-  const mixed = without > 0 && without < targets.length;
+/** How several people split over roles and zones, as read-only chips. Nothing for a single group. */
+function breakdown(targets: ApproveTarget[]) {
+  const zones = new Set(targets.map((t) => t.zone));
   const tally = (label: (t: ApproveTarget) => string) => {
     const counts = new Map<string, number>();
     for (const t of targets) counts.set(label(t), (counts.get(label(t)) ?? 0) + 1);
     return [...counts];
   };
-  // The sentence already names a single zone. Too many zone and role pairs: one chip per zone.
-  let chips = tally((t) =>
-    zones.size > 1 || mixed ? `${t.zone ?? "No zone"} · ${t.role}` : t.role,
-  );
-  if ((zones.size > 1 || mixed) && chips.length > MAX_CHIPS)
-    chips = tally((t) => t.zone ?? "No zone");
-  const who = roles.size === 1 ? `${[...roles][0]} applicants` : "applicants";
-  const where = mixed
-    ? `, ${without} of them without a zone`
-    : without > 0
-      ? " without a zone"
-      : zones.size === 1
-        ? ` into ${[...zones][0]}`
-        : "";
-  const across = [
-    roles.size > 1 && `${roles.size} roles`,
-    zones.size > 1 && `${zones.size} zones`,
-  ].filter(Boolean);
+  // Too many zone and role pairs: one chip per zone.
+  let chips = tally((t) => (zones.size > 1 ? `${t.zone ?? "No zone"} · ${t.role}` : t.role));
+  if (zones.size > 1 && chips.length > MAX_CHIPS) chips = tally((t) => t.zone ?? "No zone");
+  if (chips.length < 2) return null;
   return (
-    <div className="text-center">
-      <p>
-        {targets.length} {who} will be {verb}
-        {where}
-        {!mixed && across.length > 0 && ` across ${across.join(" and ")}`}.
-      </p>
-      {chips.length > 1 && (
-        <ul className="mt-3 flex flex-wrap justify-center gap-1.5">
-          {chips.slice(0, MAX_CHIPS).map(([label, count]) => (
-            <li
-              key={label}
-              className="rounded-pill bg-[#F4F0FF] px-2.5 py-1 text-xs font-medium text-primary-hover"
-            >
-              {label} · {count}
-            </li>
-          ))}
-          {chips.length > MAX_CHIPS && (
-            <li className="px-1 py-1 text-xs font-medium text-neutral-muted">
-              +{chips.length - MAX_CHIPS} more
-            </li>
-          )}
-        </ul>
+    <ul className="flex flex-wrap justify-center gap-1.5">
+      {chips.slice(0, MAX_CHIPS).map(([label, count]) => (
+        <li
+          key={label}
+          className="rounded-pill bg-[#F4F0FF] px-2.5 py-1 text-xs font-medium text-primary-hover"
+        >
+          {label} · {count}
+        </li>
+      ))}
+      {chips.length > MAX_CHIPS && (
+        <li className="px-1 py-1 text-xs font-medium text-neutral-muted">
+          +{chips.length - MAX_CHIPS} more
+        </li>
       )}
-    </div>
+    </ul>
   );
 }
 

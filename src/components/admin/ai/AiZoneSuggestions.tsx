@@ -407,7 +407,7 @@ function Suggestions({
       {unassigned.length > 0 && (
         <UnassignedBar
           byRole={unassigned}
-          subtitle="Not suggested for any zone. Assign them by hand, or keep them without a zone."
+          subtitle="These crew members have no zone yet."
           defaultOpen
           selected={selected}
           onSelected={setSelected}
@@ -421,14 +421,17 @@ function Suggestions({
               >
                 Remove all
               </Button>
-              <Button
-                variant="brand-outline"
-                size="ds-36"
-                type="button"
-                onClick={() => keepWithoutZone(leftIds)}
-              >
-                Keep all without zone
-              </Button>
+              {/* Otherwise it's in the "Confirm all" menu. */}
+              {barOnly && (
+                <Button
+                  variant="brand-outline"
+                  size="ds-36"
+                  type="button"
+                  onClick={() => keepWithoutZone(leftIds)}
+                >
+                  Keep all without zone
+                </Button>
+              )}
               <Button
                 variant="brand-outline"
                 size="ds-36"

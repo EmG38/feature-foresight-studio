@@ -7,7 +7,7 @@ interface Props {
   role: string;
   /** How many more people the role needs; 0 shows "Filled". Leave out where it doesn't apply. */
   needed?: number;
-  /** In grey after the name, like "3 without a place". */
+  /** In grey after the name, like "3 people". */
   note?: string;
   /** In amber: fewer people than needed, like "1 applicant". */
   shortage?: string | undefined;

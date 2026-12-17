@@ -275,7 +275,7 @@ export function AllocateDialog({
           ? "Applicants whose role the zone doesn't need are skipped."
           : all.length > 0 && all.every((o) => o.full)
             ? "Every zone is full for this role. You can still pick one, and it will go over its number."
-            : "Pick the zone they will work in."
+            : undefined
       }
       confirmLabel={verb}
       confirmDisabled={!pick}

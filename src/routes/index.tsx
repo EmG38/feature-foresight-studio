@@ -316,26 +316,12 @@ function CrewMatchPage() {
             <>
               {overBanner}
               {unzoned > 0 && over.total === 0 && (
-                <div className="mb-4 flex flex-wrap items-center gap-3 rounded-card border border-warning-300 bg-warning-0 px-5 py-3.5 text-sm">
-                  <span className="flex-1">
-                    {proposal === 2 ? (
-                      <strong>{unzoned} crew have no zone. Split them into zones with AI</strong>
-                    ) : (
-                      <>
-                        <strong>{unzoned} joined applicants have no zone.</strong> Staff can't check
-                        in on the event day without a zone and a zone supervisor.
-                      </>
-                    )}
-                  </span>
-                  <Button
-                    variant="brand-text"
-                    size="ds-36"
-                    type="button"
-                    onClick={() => setAi({ tab: "Joined" })}
-                  >
-                    Split into zones with AI
-                  </Button>
-                </div>
+                <p className="mb-4 rounded-card border border-warning-300 bg-warning-0 px-5 py-3.5 text-sm">
+                  <strong>
+                    {unzoned} crew {unzoned === 1 ? "member has" : "members have"} no zone yet.
+                  </strong>
+                  {proposal === 1 && " They can't check in on the event day without one."}
+                </p>
               )}
               <ManualJoinedTable
                 key={eventRun}

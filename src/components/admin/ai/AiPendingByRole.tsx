@@ -226,7 +226,8 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
           role={b.role}
           needed={need}
           shortage={
-            gap > 0 && left === 0
+            // Open and empty: the message below already says nobody is there.
+            gap > 0 && left === 0 && (b.candidates.length > 0 || !isOpen)
               ? people(b.candidates.length, "applicant", "applicants")
               : undefined
           }
@@ -266,22 +267,21 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
               need === 0
                 ? "This role is fully staffed"
                 : left > 0
-                  ? `${need} ${need === 1 ? "place" : "places"} open`
+                  ? "No one is suggested here now"
                   : elsewhere
                     ? `No ${b.role} applicants left for this zone`
                     : applied(b.role)
                       ? "No applicants waiting for this role"
                       : "No applicants applied for this role"
             }
-            body={
-              need === 0
-                ? "It already has everyone it needs."
-                : left > 0
-                  ? "No one is suggested here now. Pick someone from Unassigned below, or use Suggest again."
+            {...(need > 0 && {
+              body:
+                left > 0
+                  ? "Pick someone from Unassigned below, or use Suggest again."
                   : elsewhere
-                    ? `${need} needed here. Everyone who applied is suggested for other zones.`
-                    : `${need} needed. New applicants will show here.`
-            }
+                    ? "Everyone who applied is suggested for other zones."
+                    : "New applicants will show here.",
+            })}
           />
         )}
         {isOpen && (
@@ -328,7 +328,6 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
               icon={CircleCheck}
               tone="success"
               title="This zone is fully staffed"
-              body="Every role here has the people it needs."
             />
           ) : (
             <EmptyState
@@ -400,7 +399,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
         icon={CircleCheck}
         tone="success"
         title={zonesFull ? "All zones are fully staffed" : "Every role has enough people"}
-        body={`No more places to fill. ${waiting} ${waiting === 1 ? "applicant has" : "applicants have"} no ${mode === "zones" ? "zone" : "open"} place. They're listed below.`}
+        body="Everyone still waiting is listed below."
         action={
           <Button variant="brand-outline" size="ds-36" type="button" onClick={onExit}>
             Back to Pending table
@@ -482,11 +481,10 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
       {leftovers.length > 0 && (
         <UnassignedBar
           byRole={leftovers}
-          zones={mode === "zones"}
           subtitle={
             mode === "zones"
-              ? "Not suggested for any zone. You can still accept them, into a zone with an open place or without one."
-              : "The AI picked people with better scores for their role. You can still accept them."
+              ? "No open zone place for these applicants."
+              : "No open place in their role."
           }
           defaultOpen={staffed}
           forceOpen={!!needle}

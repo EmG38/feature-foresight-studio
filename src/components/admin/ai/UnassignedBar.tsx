@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ChevronDown, MapPinOff } from "lucide-react";
-import { Chip } from "@/components/admin/Chip";
+import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Candidate, Role } from "@/lib/crew-match/data";
 import { ApplicantTable } from "./ApplicantTable";
@@ -9,8 +8,6 @@ import { RoleHeader } from "./RoleHeader";
 interface Props {
   byRole: { role: Role; candidates: Candidate[] }[];
   subtitle: string;
-  /** Off where the view has no zones: people are left over from a role, not from a zone. */
-  zones?: boolean;
   defaultOpen: boolean;
   /** A search is on: always show the people it found. */
   forceOpen?: boolean;
@@ -27,7 +24,6 @@ interface Props {
 export function UnassignedBar({
   byRole,
   subtitle,
-  zones = true,
   defaultOpen,
   forceOpen = false,
   actions,
@@ -62,12 +58,8 @@ export function UnassignedBar({
               !open && "-rotate-90",
             )}
           />
-          <MapPinOff className="mt-1 h-4 w-4 shrink-0 text-neutral-muted" />
           <span>
-            <span className="flex flex-wrap items-center gap-2 text-base font-bold">
-              Unassigned · no {zones ? "zone" : "open"} place ({total})
-              {zones && <Chip tone="warning">No zone</Chip>}
-            </span>
+            <span className="block text-base font-semibold">Unassigned ({total})</span>
             <span className="block text-sm text-neutral-muted">{subtitle}</span>
           </span>
         </button>
@@ -80,7 +72,10 @@ export function UnassignedBar({
               key={role}
               className="overflow-hidden rounded-lg border border-border bg-background"
             >
-              <RoleHeader role={role} note={`${candidates.length} without a place`}>
+              <RoleHeader
+                role={role}
+                note={`${candidates.length} ${candidates.length === 1 ? "person" : "people"}`}
+              >
                 {roleActions?.(role, candidates)}
               </RoleHeader>
               <ApplicantTable

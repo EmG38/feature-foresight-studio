@@ -24,10 +24,7 @@ export function OverCapacityBanner({ over, showing, onToggleShow, onDismiss }: P
             ? "1 joined applicant exceeds your zone capacity"
             : `${over.total} joined applicants exceed your zone capacity`}
         </p>
-        <p className="mt-0.5">
-          {over.roles.map((r) => `${r.role}: ${r.over} over`).join(", ")}. Add zone capacity in
-          Event settings or remove extra applicants.
-        </p>
+        <p className="mt-0.5">{over.roles.map((r) => `${r.role}: ${r.over} over`).join(", ")}</p>
       </div>
       <button
         type="button"
