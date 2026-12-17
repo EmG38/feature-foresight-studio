@@ -4,7 +4,6 @@ import { useCrewMatch } from "@/lib/crew-match/context";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { Chip } from "@/components/admin/Chip";
 import { cn } from "@/lib/utils";
-import { applicants } from "@/lib/crew-match/copy";
 import {
   isZoneFull,
   pendingByRole,
@@ -230,14 +229,6 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         <RoleHeader
           role={b.role}
           needed={need}
-          shortage={
-            // Open and empty: the message below already says nobody is there.
-            gap > 0 && left === 0 && (b.candidates.length > 0 || !isOpen)
-              ? b.candidates.length === 0
-                ? "no applicants"
-                : applicants(b.candidates.length)
-              : undefined
-          }
           bare={!panel && (!isOpen || (nested && need === 0))}
           panel={
             panel
@@ -487,7 +478,6 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
               ? "Applicants without a suggested place."
               : "Everyone has a suggested place."
           }
-          count={applicants}
           defaultOpen={staffed}
           forceOpen={!!needle}
           selected={selected}

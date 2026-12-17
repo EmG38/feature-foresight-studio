@@ -7,10 +7,6 @@ interface Props {
   role: string;
   /** How many more people the role needs; 0 shows "Filled". Leave out where it doesn't apply. */
   needed?: number;
-  /** In grey after the name, like "3 applicants". */
-  note?: string;
-  /** In amber: not enough people, like "1 applicant" or "1/8 places suggested". */
-  shortage?: string | undefined;
   /** Leave out when the section doesn't fold. */
   open?: boolean;
   onToggle?: () => void;
@@ -22,18 +18,8 @@ interface Props {
   select?: ReactNode;
 }
 
-/** The plain role header of every AI view: "Usher · 2 needed", or "Usher ✓ Filled". */
-export function RoleHeader({
-  role,
-  needed,
-  note,
-  shortage,
-  open,
-  onToggle,
-  bare = false,
-  panel,
-  select,
-}: Props) {
+/** The plain role header of every AI view: "Usher · 2 needed" or "Usher ✓ Filled", nothing else. */
+export function RoleHeader({ role, needed, open, onToggle, bare = false, panel, select }: Props) {
   const title = (
     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
       <span className="text-[15px] font-semibold text-[#111827]">
@@ -45,14 +31,7 @@ export function RoleHeader({
           <CircleCheck className="h-3.5 w-3.5" /> Filled
         </Chip>
       ) : (
-        <span className="text-sm text-neutral-muted">
-          {(needed || note) && <>· {needed ? `${needed} needed` : note} </>}
-          {shortage && (
-            <>
-              · <span className="font-medium text-warning-700">{shortage}</span>
-            </>
-          )}
-        </span>
+        needed && <span className="text-sm text-neutral-muted">· {needed} needed</span>
       )}
     </span>
   );

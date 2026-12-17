@@ -202,7 +202,6 @@ function Suggestions({
   };
   /** panel: opened from the board, which draws the box around it and has room for more actions. */
   const renderRole = (g: ZoneGroup, r: ZoneGroup["roles"][number], panel = false) => {
-    const here = suggestedIn(g, r.role).length;
     const people = suggestedIn(g, r.role)
       .map((s) => s.c)
       .filter(found);
@@ -210,7 +209,6 @@ function Suggestions({
     const gap = gapIn(g, r);
     const spare = spareIn(r.role);
     const need = openSlots(r);
-    const suggested = `${here}/${need} places suggested`;
     const openPlaces = !needle && gap > 0 && spare > 0;
     const nobody = panel && need > 0 && people.length === 0 && !openPlaces;
     const actions = (c: Candidate) => {
@@ -261,11 +259,7 @@ function Suggestions({
       >
         <RoleHeader
           role={r.role}
-          {...(need === 0
-            ? { needed: 0 }
-            : here < need
-              ? { shortage: suggested }
-              : { note: suggested })}
+          needed={need}
           bare={!panel && people.length === 0 && !openPlaces}
           select={
             <SelectRows
@@ -464,7 +458,6 @@ function Suggestions({
         subtitle={
           preview.left.length > 0 ? "Crew without a suggested zone." : "No one is unassigned."
         }
-        count={crew}
         shiftOf={shiftOf}
         joinedOf={joinedOf}
         defaultOpen

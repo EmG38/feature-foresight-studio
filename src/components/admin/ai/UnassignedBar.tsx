@@ -15,8 +15,6 @@ interface Props {
   /** Bulk buttons for everyone in the bar. */
   actions?: ReactNode;
   rowActions: (c: Candidate) => ReactNode;
-  /** "3 applicants" in Pending, "3 crew members" in Joined. */
-  count: (n: number) => string;
   shiftOf?: ((c: Candidate) => string | undefined) | undefined;
   /** Joined: the day they joined. Without it the tables show the request date. */
   joinedOf?: ((c: Candidate) => Date | undefined) | undefined;
@@ -35,7 +33,6 @@ export function UnassignedBar({
   forceOpen = false,
   actions,
   rowActions,
-  count,
   shiftOf,
   joinedOf,
   selected,
@@ -86,7 +83,6 @@ export function UnassignedBar({
             >
               <RoleHeader
                 role={role}
-                note={count(candidates.length)}
                 select={
                   <SelectRows
                     label={`Select all unassigned ${role}`}
