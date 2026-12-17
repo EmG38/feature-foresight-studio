@@ -20,6 +20,7 @@ import {
 /** Every situation the prototype can show. "normal" is the starting event. */
 export type ScenarioId =
   | "normal"
+  | "someFilled"
   | "oneZone"
   | "emptyZone"
   | "emptyRole"
@@ -49,6 +50,7 @@ export interface ScenarioOption {
 export const SCENARIOS: Record<ScenarioTab, ScenarioOption[]> = {
   Pending: [
     { id: "normal", label: "Normal (5 zones)" },
+    { id: "someFilled", label: "Some roles filled", opens: "ai" },
     { id: "oneZone", label: "Event with 1 zone", opens: "ai" },
     { id: "emptyZone", label: "A zone with no applicants", opens: "ai" },
     { id: "emptyRole", label: "A role nobody applied for", opens: "ai" },
@@ -61,6 +63,7 @@ export const SCENARIOS: Record<ScenarioTab, ScenarioOption[]> = {
   ],
   Joined: [
     { id: "normal", label: "Crew without a zone (5 zones)" },
+    { id: "someFilled", label: "Some roles filled", opens: "ai" },
     { id: "allZoned", label: "Everyone has a zone", opens: "ai" },
     { id: "overCapacity", label: "Over zone capacity" },
     { id: "extraCrew", label: "Every role covered, extra crew", opens: "ai" },
@@ -131,7 +134,17 @@ function leaveOpen(groups: ZoneGroup[], r: Role, open: number): ZoneGroup[] {
 }
 
 /**
- * The starting event shows every case of the board at once: filled, filled by suggestions, short
+ * The starting event has every place still open. These roles get fewer applicants than they need,
+ * so the board shows both cells that suggestions can fill and cells that stay short.
+ */
+const STARTING_APPLIED: Partial<Record<Role, number>> = {
+  Traffic: 2,
+  Supervisor: 6,
+  Photographer: 2,
+};
+
+/**
+ * "Some roles filled" shows every case of the board at once: filled, filled by suggestions, short
  * with people in place, and needed with nobody at all. Made up for the design, not realistic.
  */
 const SHOWCASE_FILLED: Record<string, Partial<Record<Role, number>>> = {
@@ -171,6 +184,10 @@ export function scenarioData(id: ScenarioId): ScenarioData {
   let applicants: (pg: PendingRoleGroup, open: number) => Candidate[] = (pg) => pg.candidates;
 
   if (id === "normal") {
+    groups = groups.map((g) => ({ ...g, roles: g.roles.map((r) => ({ ...r, filled: 0 })) }));
+    applicants = (pg) => pg.candidates.slice(0, STARTING_APPLIED[pg.role]);
+  }
+  if (id === "someFilled") {
     groups = groups.map((g) => ({
       ...g,
       roles: g.roles.map((r) => ({

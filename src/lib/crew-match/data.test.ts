@@ -190,8 +190,17 @@ describe("scenarios", () => {
       expect(splitIntoZones(d.groups, d.joined, now).joined).toEqual([]);
     }
   });
-  it("the starting event shows every case of the board", () => {
+  it("the starting event has no filled role, and someone to suggest for each", () => {
     const d = scenarioData("normal");
+    expect(d.groups.flatMap((g) => g.roles).every((r) => r.filled === 0)).toBe(true);
+    for (const p of d.pending) {
+      expect(p.filled).toBeLessThan(p.quota);
+      expect(p.candidates.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("some roles filled shows every case of the board", () => {
+    const d = scenarioData("someFilled");
     const { zones, unassigned } = pendingByZone(d.groups, d.pending);
     const cells = zones.flatMap((z) => z.roles);
     const gap = (r: (typeof cells)[number]) => r.quota - r.filled - r.candidates.length;
