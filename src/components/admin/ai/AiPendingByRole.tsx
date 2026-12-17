@@ -25,6 +25,7 @@ import { CoverageStrip, type CoverageFilter } from "./CoverageStrip";
 import { BulkRejectButton, RejectDialog, type BulkScope } from "./RejectDialog";
 import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
+import { MenuItem, RowMenu } from "./RowMenu";
 import { UnassignedBar } from "./UnassignedBar";
 import type { AiView } from "./useAiView";
 import { ZoneBoard, type BoardCell } from "./ZoneBoard";
@@ -57,7 +58,7 @@ const people = (n: number, one: string, many: string) => `${n || "no"} ${n === 1
 
 /**
  * AI mode on Pending, drawn in the manual table layout. By role: the original flow (role sections,
- * Accept all ready, Accept / Reject). By zone: the same role sections, grouped under each zone.
+ * Accept all ready, a menu per row). By zone: the same role sections, grouped under each zone.
  * Every section gets exactly the people it still needs; the rest are in the unassigned bar. The
  * suggestions are made once: a place someone leaves stays open until the AI runs again.
  * A row's Accept opens the Approve Request pop-up; bulk accepts open the AI confirmation.
@@ -71,7 +72,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
   const [filter, setFilter] = useState<CoverageFilter>(null);
   const [approving, setApproving] = useState<{
     targets: (ApproveTarget & { groupId?: string | undefined; suggested?: boolean })[];
-    /** row: one person, by hand. ready: Accept All Ready. bulk: the selection bar. */
+    /** row: one person, by hand. ready: a bulk accept button. bulk: the selection bar. */
     from: "row" | "ready" | "bulk";
   }>({ targets: [], from: "row" });
   const [rejecting, setRejecting] = useState<string[]>([]);
@@ -187,20 +188,13 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
     );
   const allReady = readyIn(blocks);
   const visible = (list: Block[]) => list.flatMap((b) => b.candidates.filter(match));
-  const acceptRejectRow = (c: Candidate) => (
-    <>
-      <Button
-        variant="brand-outline"
-        size="ds-36"
-        type="button"
-        onClick={() => askApprove([c.id], "row")}
-      >
-        Accept
-      </Button>
-      <Button variant="neutral" size="ds-36" type="button" onClick={() => setRejecting([c.id])}>
+  const rowMenu = (c: Candidate) => (
+    <RowMenu name={c.name}>
+      <MenuItem onSelect={() => askApprove([c.id], "row")}>Accept</MenuItem>
+      <MenuItem danger onSelect={() => setRejecting([c.id])}>
         Reject
-      </Button>
-    </>
+      </MenuItem>
+    </RowMenu>
   );
   const waiting = pending.reduce((n, pg) => n + pg.candidates.length, 0);
   const zonesFull = groups.every(isZoneFull);
@@ -301,7 +295,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
             people={rows}
             selected={selected}
             onSelected={setSelected}
-            actions={(c) => acceptRejectRow(c)}
+            actions={rowMenu}
             zone={groups.find((g) => g.id === b.groupId)}
           />
         )}
@@ -477,16 +471,11 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
     .filter((b) => b.candidates.length > 0);
   const leftoverIds = leftovers.flatMap((b) => b.candidates.map((c) => c.id));
   const inView = [...visible(placesFor), ...leftovers.flatMap((b) => b.candidates)];
-  const filledNow = placesFor.reduce((n, b) => n + Math.min(b.filled, b.quota), 0);
-  const needed = placesFor.reduce((n, b) => n + b.quota, 0);
 
   return (
     <div className="flex flex-col gap-4">
       {waiting > 0 && !staffed && (
         <CoverageStrip
-          filled={filledNow}
-          quota={needed}
-          label={`${filledNow} of ${needed} places filled`}
           suggested={suggestedNow.length}
           review={suggestedNow.filter((c) => c.tier !== "ready").length}
           active={filter}
@@ -558,7 +547,24 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
               )}
             </>
           }
-          rowActions={(c) => acceptRejectRow(c)}
+          rowActions={rowMenu}
+          roleActions={(_, people) =>
+            mode === "zones" && (
+              <Button
+                variant="brand-outline"
+                size="ds-36"
+                type="button"
+                onClick={() =>
+                  askApprove(
+                    people.map((c) => c.id),
+                    "ready",
+                  )
+                }
+              >
+                Accept without zone
+              </Button>
+            )
+          }
         />
       )}
 
@@ -578,14 +584,15 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
         targets={approving.targets}
         variant={approving.from === "row" ? "approve" : "accept"}
         allowChange={approving.from !== "ready"}
-        zones={mode === "zones" ? groups : undefined}
+        zones={groups}
         onClose={() => setApproving((a) => ({ ...a, targets: [] }))}
         onApprove={(change, zone) => {
           const zoneOf: Record<string, string | null> = {};
           for (const t of approving.targets) {
-            if (zone !== undefined) zoneOf[t.c.id] = zone;
-            else if (t.groupId) zoneOf[t.c.id] = t.groupId;
-            // Moved to another role, they may fit a zone after all: leave them waiting for one.
+            const to = zone === undefined ? t.groupId : zone;
+            if (to) zoneOf[t.c.id] = to;
+            // No zone has a place for them: they count as kept without one. Everyone else,
+            // also after a role change, waits for a zone.
             else if (t.noZone && !change) zoneOf[t.c.id] = null;
           }
           approve(

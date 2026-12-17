@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { dsToast } from "@/components/ui/ds-toast";
@@ -6,13 +6,13 @@ import { PopupModal } from "@/components/ui/popup-modal";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import type { Role, ZoneGroup } from "@/lib/crew-match/data";
+import { openSlots, type Role, type ZoneGroup } from "@/lib/crew-match/data";
 import { EditRoleDialog, type RoleChange } from "./ApproveDialog";
 import { RejectDialog } from "./RejectDialog";
+import { MENU, MenuItem } from "./RowMenu";
 
 interface PendingActions {
   kind: "pending";
@@ -112,18 +112,16 @@ export function BulkToolbar(props: Props) {
             <Pencil className="!size-3.5" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-40">
-          <DropdownMenuItem
-            onSelect={() => dsToast("success", `Tag updated for ${people(count)}.`)}
-          >
+        <DropdownMenuContent align="start" className={MENU}>
+          <MenuItem onSelect={() => dsToast("success", `Tag updated for ${people(count)}.`)}>
             Add/Edit Tag
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            className="text-error-500 focus:text-error-500"
+          </MenuItem>
+          <MenuItem
+            danger
             onSelect={() => dsToast("success", `Tag deleted from ${people(count)}.`)}
           >
             Delete Tag
-          </DropdownMenuItem>
+          </MenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <span className="ml-auto text-sm text-neutral-muted">{count} Selected</span>
@@ -139,7 +137,7 @@ export function BulkToolbar(props: Props) {
         <>
           <AllocateDialog
             open={popup === "allocate"}
-            count={count}
+            roles={props.roles}
             groups={props.groups}
             withSuggested={!!props.onAllocateSuggested}
             onCancel={close}
@@ -194,40 +192,92 @@ export function SelectAllCheckbox({
 
 const SUGGESTED = "__ai";
 
-function AllocateDialog({
+/** Pick one zone for people who already joined. A full zone can still be picked; it says so. */
+export function AllocateDialog({
   open,
-  count,
+  roles,
   groups,
-  withSuggested,
+  withSuggested = false,
+  verb = "Allocate",
   onCancel,
   onConfirm,
 }: {
   open: boolean;
-  count: number;
+  /** The role of each person. */
+  roles: Role[];
   groups: ZoneGroup[];
-  withSuggested: boolean;
+  withSuggested?: boolean;
+  verb?: "Allocate" | "Assign";
   onCancel: () => void;
   onConfirm: (groupId: string) => void;
 }) {
-  const [pick, setPick] = useState(withSuggested ? SUGGESTED : "");
+  const start = withSuggested ? SUGGESTED : "";
+  const [pick, setPick] = useState(start);
+  // Keep the last content on screen while the pop-up fades out.
+  const last = useRef(roles);
+  if (open) last.current = roles;
+  const shown = last.current;
+  useLayoutEffect(() => {
+    if (open) setPick(start);
+  }, [open, start]);
+  const need = [...new Set(shown)].map((role) => ({
+    role,
+    n: shown.filter((r) => r === role).length,
+  }));
   const options = [
     ...(withSuggested
-      ? [{ id: SUGGESTED, label: "AI suggested zone", sub: "Each applicant's suggested zone" }]
+      ? [
+          {
+            id: SUGGESTED,
+            label: "AI suggested zone",
+            sub: "Each applicant's suggested zone",
+            full: false,
+            disabled: false,
+          },
+        ]
       : []),
-    ...groups.map((g) => ({
-      id: g.id,
-      label: `${g.zone} · ${g.area}`,
-      sub: g.roles.map((r) => r.role).join(", "),
-    })),
+    ...groups.map((g) => {
+      const wanted = need.flatMap(({ role, n }) => {
+        const r = g.roles.find((x) => x.role === role);
+        return r ? [{ role, n, open: openSlots(r) }] : [];
+      });
+      return {
+        id: g.id,
+        label: `${g.zone} · ${g.area}`,
+        sub:
+          wanted.length === 0
+            ? `Doesn't need ${need.length === 1 ? need[0]!.role : "these roles"}`
+            : wanted
+                .map(({ role, n, open }) =>
+                  open >= n
+                    ? `${role} · ${open} open`
+                    : `${role} · ${open === 0 ? "full" : `${open} open`}, goes ${n - open} over`,
+                )
+                .join(", "),
+        full: wanted.some((w) => w.open < w.n),
+        disabled: wanted.length === 0,
+      };
+    }),
   ];
+  const all = options.filter((o) => o.id !== SUGGESTED && !o.disabled);
   return (
     <PopupModal
       open={open}
       onClose={onCancel}
-      title="Allocate to a zone"
-      lead={<p className="text-center">You are about to allocate {people(count)}.</p>}
-      description="Applicants whose role the zone doesn't need are skipped."
-      confirmLabel="Allocate"
+      title={`${verb} to a zone`}
+      lead={
+        <p className="text-center">
+          You are about to {verb.toLowerCase()} {people(shown.length)}.
+        </p>
+      }
+      description={
+        need.length > 1
+          ? "Applicants whose role the zone doesn't need are skipped."
+          : all.length > 0 && all.every((o) => o.full)
+            ? "Every zone is full for this role. You can still pick one, and it will go over its number."
+            : "Pick the zone they will work in."
+      }
+      confirmLabel={verb}
       confirmDisabled={!pick}
       onConfirm={() => onConfirm(pick)}
     >
@@ -236,7 +286,8 @@ function AllocateDialog({
           <label
             key={o.id}
             className={cn(
-              "flex cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-2.5 text-sm",
+              "flex items-start gap-3 rounded-lg border px-3.5 py-2.5 text-sm",
+              o.disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
               pick === o.id ? "border-primary bg-primary-subtle/60" : "border-border",
             )}
           >
@@ -244,12 +295,15 @@ function AllocateDialog({
               type="radio"
               name="allocate-zone"
               checked={pick === o.id}
+              disabled={o.disabled}
               onChange={() => setPick(o.id)}
               className="mt-0.5 h-4 w-4 accent-primary"
             />
             <span>
               <span className="block font-medium">{o.label}</span>
-              <span className="text-xs text-neutral-muted">{o.sub}</span>
+              <span className={cn("text-xs", o.full ? "text-warning-700" : "text-neutral-muted")}>
+                {o.sub}
+              </span>
             </span>
           </label>
         ))}

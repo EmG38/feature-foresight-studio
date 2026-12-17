@@ -1,23 +1,21 @@
 import { DEFAULT_WEIGHTS, type FactorId } from "@/lib/weights/weights";
 import { LOW_SCORE, type Candidate, type Role, type ZoneGroup } from "./data";
 
-/** Scores from this up are Ready. */
+/** Scores from this up show in green. */
 export const READY_SCORE = 75;
 export type Band = "ready" | "review" | "low";
 
-/** The three score bands, worded the same everywhere. */
-export const BANDS: Record<Band, { label: string; range: string; help: string }> = {
+/** What the three score colours mean: green, grey and red. */
+export const BANDS: Record<Band, { range: string; help: string }> = {
   ready: {
-    label: "Ready",
     range: `${READY_SCORE} and up`,
-    help: "Strong match. Accept with confidence.",
+    help: "Strong match.",
   },
   review: {
-    label: "Review",
     range: `${LOW_SCORE} to ${READY_SCORE - 1}`,
-    help: "Could fit. Look at the details first.",
+    help: "Could fit. Check the details.",
   },
-  low: { label: "Low", range: `Under ${LOW_SCORE}`, help: "Weak match for this role." },
+  low: { range: `Under ${LOW_SCORE}`, help: "Weak match." },
 };
 
 export const bandOf = (score: number): Band =>

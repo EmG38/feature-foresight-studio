@@ -15,9 +15,8 @@ interface Props {
   people: Candidate[];
   selected: Set<string>;
   onSelected: (next: Set<string>) => void;
+  /** The row's menu. */
   actions: (c: Candidate) => ReactNode;
-  /** Room for three buttons in Actions. */
-  wideActions?: boolean;
   /** Set when these people are in, or suggested for, one zone. */
   zone?: ZoneGroup | undefined;
 }
@@ -30,7 +29,6 @@ export function ApplicantTable({
   selected,
   onSelected,
   actions,
-  wideActions = false,
   zone,
 }: Props) {
   const on = people.filter((c) => selected.has(c.id)).length;
@@ -46,12 +44,7 @@ export function ApplicantTable({
   return (
     <TooltipProvider delayDuration={350}>
       <div className="overflow-x-auto">
-        <table
-          className={cn(
-            "w-full table-fixed text-sm",
-            wideActions ? "min-w-[820px]" : "min-w-[720px]",
-          )}
-        >
+        <table className="w-full min-w-[640px] table-fixed text-sm">
           <thead className="bg-muted text-xs text-neutral-muted">
             <tr className="text-left">
               <th className="w-12 px-4 py-3">
@@ -67,9 +60,7 @@ export function ApplicantTable({
               <th className="w-[22%] px-3 py-3 font-medium">
                 <ScoreHeading />
               </th>
-              <th className={cn("px-3 py-3 font-medium", wideActions ? "w-[348px]" : "w-64")}>
-                Actions
-              </th>
+              <th className="w-24 px-3 py-3 text-center font-medium">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -150,7 +141,7 @@ function Row({
         />
       </td>
       <td className="px-3 py-3">
-        <div className="flex gap-2">{actions}</div>
+        <div className="flex justify-center">{actions}</div>
       </td>
     </tr>
   );

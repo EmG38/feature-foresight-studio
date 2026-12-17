@@ -431,7 +431,7 @@
   transition: transform 150ms ease, box-shadow 150ms ease;
   box-shadow: 0 0 0 1px color-mix(in oklab, currentColor 18%, transparent);
 }
-.score-chip-btn:hover, .score-chip-btn:focus-visible {
+.score-chip-btn:hover, :focus-visible > .score-chip-btn {
   transform: translateY(-1px);
   box-shadow: 0 0 0 1px color-mix(in oklab, currentColor 35%, transparent), 0 4px 10px -2px color-mix(in oklab, currentColor 35%, transparent);
   outline: none;

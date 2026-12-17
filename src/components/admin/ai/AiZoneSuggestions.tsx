@@ -1,21 +1,16 @@
 import { useMemo, useState } from "react";
-import { CircleCheck, Ellipsis, MapPin, Pencil } from "lucide-react";
+import { CircleCheck, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { dsToast } from "@/components/ui/ds-toast";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuPortal,
-  DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { BANDS, bandOf } from "@/lib/crew-match/score";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { EmptyState } from "@/components/admin/EmptyState";
+import { ScoreChip } from "@/components/admin/TierChip";
 import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import {
@@ -25,11 +20,12 @@ import {
   type PlacementTarget,
 } from "./ApproveDialog";
 import { ApplicantTable } from "./ApplicantTable";
-import { BulkToolbar } from "./BulkToolbar";
+import { AllocateDialog, BulkToolbar } from "./BulkToolbar";
 import { CoverageStrip, type CoverageFilter } from "./CoverageStrip";
 import { BulkRejectButton, RejectDialog, type BulkScope } from "./RejectDialog";
 import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
+import { MENU, MENU_ITEM, MenuItem, RowMenu } from "./RowMenu";
 import { UnassignedBar } from "./UnassignedBar";
 import type { AiView } from "./useAiView";
 import { ZoneBoard, type BoardCell } from "./ZoneBoard";
@@ -135,6 +131,7 @@ function Suggestions({
   const pickedPeople = waiting.filter((j) => selected.has(j.candidate.id));
   const pickedIds = pickedPeople.map((j) => j.candidate.id);
   const [leaving, setLeaving] = useState<string[]>([]);
+  const [assigning, setAssigning] = useState<string[]>([]);
   const [bulk, setBulk] = useState<BulkScope | null>(null);
   const leftIds = preview.left.map((j) => j.candidate.id);
   const unassigned = ROLES.map((role) => ({
@@ -153,19 +150,8 @@ function Suggestions({
     gapIn(g, r) > 0 && spareIn(r.role) === 0;
   const shownZones = zones.filter((g) => byZone.get(g.id)!.some((s) => shows(s.c)));
   const barOnly = onlyOver && leftIds.length > 0;
-  const edit = (c: Candidate, role: Role, groupId?: string) => (
-    <Button
-      variant="neutral"
-      size="ds-36"
-      type="button"
-      aria-label={`Edit placement of ${c.name}`}
-      onClick={() =>
-        onEdit({ c, role, groupId, shift: joined.find((j) => j.candidate.id === c.id)?.shift })
-      }
-    >
-      <Pencil className="!size-3.5" /> Edit
-    </Button>
-  );
+  const edit = (c: Candidate, role: Role, groupId: string) =>
+    onEdit({ c, role, groupId, shift: joined.find((j) => j.candidate.id === c.id)?.shift });
   /** Who could take this place: same role, no zone yet. People without a suggestion come first. */
   const standIns = (c: Candidate, role: Role) => [
     ...preview.left.filter((j) => j.role === role).map((j) => ({ c: j.candidate, from: "" })),
@@ -196,72 +182,44 @@ function Suggestions({
     const actions = (c: Candidate) => {
       const others = standIns(c, r.role);
       return (
-        <>
-          <Button
-            variant="brand-outline"
-            size="ds-36"
-            type="button"
-            onClick={() => onConfirm([{ c, role: r.role, groupId: g.id }])}
-          >
+        <RowMenu name={c.name}>
+          <MenuItem onSelect={() => onConfirm([{ c, role: r.role, groupId: g.id }])}>
             Confirm
-          </Button>
-          {edit(c, r.role, g.id)}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="neutral"
-                size="ds-36"
-                type="button"
-                aria-label={`More actions for ${c.name}`}
-                className="w-9 px-0"
-              >
-                <Ellipsis className="!size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              {others.length > 0 ? (
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger>Replace</DropdownMenuSubTrigger>
-                  <DropdownMenuPortal>
-                    <DropdownMenuSubContent className="max-h-72 w-72 overflow-y-auto">
-                      {others.map((o) => (
-                        <DropdownMenuItem
-                          key={o.c.id}
-                          onSelect={() => replace(c, o.c, r.role, g)}
-                          className="justify-between gap-3"
-                        >
-                          <span className="min-w-0">
-                            <span className="block truncate">{o.c.name}</span>
-                            <span className="block text-xs text-neutral-muted">
-                              {o.from ? `Suggested for ${o.from}` : "Unassigned"}
-                            </span>
-                          </span>
-                          {o.c.score != null && (
-                            <span className="shrink-0 text-xs tabular-nums">
-                              {o.c.score} · {BANDS[bandOf(o.c.score)].label}
-                            </span>
-                          )}
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuSubContent>
-                  </DropdownMenuPortal>
-                </DropdownMenuSub>
-              ) : (
-                <DropdownMenuItem disabled>Replace (no other {r.role})</DropdownMenuItem>
-              )}
-              <DropdownMenuItem onSelect={() => keepWithoutZone([c.id])}>
-                Keep without zone
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="text-error-500 focus:text-error-500"
-                onSelect={() => setLeaving([c.id])}
-              >
-                Remove
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </>
+          </MenuItem>
+          <MenuItem onSelect={() => edit(c, r.role, g.id)}>Edit</MenuItem>
+          {others.length > 0 ? (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className={MENU_ITEM}>Replace</DropdownMenuSubTrigger>
+              <DropdownMenuPortal>
+                <DropdownMenuSubContent className={cn(MENU, "max-h-72 w-64 overflow-y-auto")}>
+                  {others.map((o) => (
+                    <MenuItem
+                      key={o.c.id}
+                      onSelect={() => replace(c, o.c, r.role, g)}
+                      className="justify-between gap-3 py-1.5"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate">{o.c.name}</span>
+                        <span className="block text-xs text-neutral-muted">
+                          {o.from ? `Suggested for ${o.from}` : "Unassigned"}
+                        </span>
+                      </span>
+                      <ScoreChip score={o.c.score} />
+                    </MenuItem>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuPortal>
+            </DropdownMenuSub>
+          ) : (
+            <MenuItem disabled title={`No other ${r.role} is waiting for a zone`}>
+              Replace
+            </MenuItem>
+          )}
+          <MenuItem onSelect={() => keepWithoutZone([c.id])}>Keep without zone</MenuItem>
+          <MenuItem danger onSelect={() => setLeaving([c.id])}>
+            Remove
+          </MenuItem>
+        </RowMenu>
       );
     };
     return (
@@ -293,7 +251,6 @@ function Suggestions({
           onSelected={setSelected}
           actions={actions}
           zone={g}
-          wideActions
         />
       </section>
     );
@@ -334,15 +291,10 @@ function Suggestions({
       />
     );
   }
-  const filledNow = groups.reduce((n, g) => n + zoneFilled(g), 0);
-  const needed = groups.reduce((n, g) => n + zoneQuota(g), 0);
   return (
     <div className="flex flex-col gap-4">
       {!barOnly && (
         <CoverageStrip
-          filled={filledNow}
-          quota={needed}
-          label={`${filledNow} of ${needed} placed · ${joined.length} without a zone`}
           suggested={all.length}
           review={all.filter((s) => s.c.tier !== "ready").length}
           active={filter}
@@ -350,8 +302,7 @@ function Suggestions({
         />
       )}
       {!barOnly && (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="mr-auto text-sm text-neutral-muted">Nothing changes until you confirm.</p>
+        <div className="flex flex-wrap items-center justify-end gap-3">
           {picked.length > 0 && (
             <Button
               variant="brand-outline"
@@ -475,7 +426,7 @@ function Suggestions({
       {unassigned.length > 0 && !filter && (
         <UnassignedBar
           byRole={unassigned}
-          subtitle="Not suggested for any zone. You can keep them without a zone and assign them later."
+          subtitle="Not suggested for any zone. Assign them by hand, or keep them without a zone."
           defaultOpen
           selected={selected}
           onSelected={setSelected}
@@ -497,33 +448,49 @@ function Suggestions({
               >
                 Keep all without zone
               </Button>
-            </>
-          }
-          wideActions
-          rowActions={(c) => (
-            <>
-              {edit(c, preview.left.find((j) => j.candidate.id === c.id)!.role)}
               <Button
                 variant="brand-outline"
                 size="ds-36"
                 type="button"
-                onClick={() => keepWithoutZone([c.id])}
+                onClick={() => setAssigning(leftIds)}
               >
-                Keep without zone
-              </Button>
-              <Button
-                variant="danger-outline"
-                size="ds-36"
-                type="button"
-                onClick={() => setLeaving([c.id])}
-              >
-                Remove
+                Assign
               </Button>
             </>
+          }
+          roleActions={(_, people) => (
+            <Button
+              variant="brand-outline"
+              size="ds-36"
+              type="button"
+              onClick={() => setAssigning(people.map((c) => c.id))}
+            >
+              Assign
+            </Button>
+          )}
+          rowActions={(c) => (
+            <RowMenu name={c.name}>
+              <MenuItem onSelect={() => setAssigning([c.id])}>Assign</MenuItem>
+              <MenuItem onSelect={() => keepWithoutZone([c.id])}>Keep without zone</MenuItem>
+              <MenuItem danger onSelect={() => setLeaving([c.id])}>
+                Remove
+              </MenuItem>
+            </RowMenu>
           )}
         />
       )}
 
+      <AllocateDialog
+        open={assigning.length > 0}
+        verb="Assign"
+        roles={waiting.filter((j) => assigning.includes(j.candidate.id)).map((j) => j.role)}
+        groups={groups}
+        onCancel={() => setAssigning([])}
+        onConfirm={(gid) => {
+          assignZone(assigning, gid);
+          setAssigning([]);
+        }}
+      />
       <RejectDialog
         open={leaving.length > 0}
         count={leaving.length}

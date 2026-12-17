@@ -3,7 +3,7 @@ import { MapPin } from "lucide-react";
 import { HeadsUpNote } from "@/components/admin/TierChip";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { formatScoredAgo, type Candidate, type Role, type ZoneGroup } from "@/lib/crew-match/data";
-import { BANDS, bandOf, scoreBreakdown, whyZone } from "@/lib/crew-match/score";
+import { bandOf, scoreBreakdown, whyZone } from "@/lib/crew-match/score";
 import { DEFAULT_WEIGHTS, FACTORS } from "@/lib/weights/weights";
 
 interface Props {
@@ -38,7 +38,6 @@ export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, 
               className={`text-3xl font-semibold ${band === "low" ? "text-error-500" : band === "ready" ? "text-success" : ""}`}
             >
               {c.score}
-              <span className="text-base font-medium"> · {BANDS[band].label}</span>
             </span>
             <span className="mb-1 text-xs text-neutral-muted">
               Match score out of 100 · {role} weight profile

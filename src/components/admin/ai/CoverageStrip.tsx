@@ -5,26 +5,14 @@ import { cn } from "@/lib/utils";
 export type CoverageFilter = "suggested" | "review" | null;
 
 interface Props {
-  filled: number;
-  quota: number;
-  /** The one sentence, like "8 of 130 places filled". */
-  label: string;
   suggested: number;
   review: number;
   active: CoverageFilter;
   onChange: (f: CoverageFilter) => void;
 }
 
-/** One line under the AI banner: how full the event is. Each chip filters the list below. */
-export function CoverageStrip({
-  filled,
-  quota,
-  label,
-  suggested,
-  review,
-  active,
-  onChange,
-}: Props) {
+/** Two chips under the AI banner. Each filters the list below. */
+export function CoverageStrip({ suggested, review, active, onChange }: Props) {
   const chips = [
     { id: "suggested", text: `${suggested} suggested`, n: suggested },
     { id: "review", text: `${review} to review`, n: review },
@@ -33,15 +21,8 @@ export function CoverageStrip({
     <div
       role="group"
       aria-label="Coverage"
-      className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-border bg-background px-4 py-2 text-sm"
+      className="flex flex-wrap items-center justify-end gap-3"
     >
-      <div aria-hidden="true" className="h-1.5 w-40 overflow-hidden rounded-pill bg-primary-soft">
-        <div
-          className="h-full rounded-pill bg-primary transition-[width] duration-500"
-          style={{ width: `${quota ? Math.min(filled / quota, 1) * 100 : 100}%` }}
-        />
-      </div>
-      <span className="mr-auto font-medium tabular-nums">{label}</span>
       {chips.map((chip) => {
         const on = active === chip.id;
         return (

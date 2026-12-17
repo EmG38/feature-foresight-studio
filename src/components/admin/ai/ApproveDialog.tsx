@@ -39,30 +39,53 @@ interface Props {
   variant?: "approve" | "accept" | "place";
   /** Offer "Change role before approving". Always on for approve. */
   allowChange?: boolean;
-  /** approve only: lets the admin choose the zone, starting on the one the person is shown in. */
+  /** The zones to choose from. Starts on the zone the people are shown in, if there is one. */
   zones?: ZoneGroup[] | undefined;
   /** Cancelled, or the success state has finished. */
   onClose: () => void;
   /** Runs at once on confirm; the pop-up then shows the success check and calls onClose. */
-  /** zone: the picked zone's id, null for "No zone yet", undefined when there was nothing to pick. */
+  /**
+   * zone: the picked zone's id, null for "No zone yet", undefined when everyone keeps their own
+   * suggested zone (or there was nothing to pick).
+   */
   onApprove: (change: RoleChange | null, zone?: string | null) => void;
 }
 
 const NO_ZONE = "none";
-/** Every zone with its open places for a role. Zones that can't take `n` more are listed, disabled. */
-const zoneOptions = (groups: ZoneGroup[], role: Role, n = 1): Option[] =>
-  groups.map((g) => {
-    const r = g.roles.find((x) => x.role === role);
-    const open = r ? openSlots(r) : 0;
-    const state = !r
-      ? `no ${role} needed`
-      : open === 0
-        ? "full"
-        : open < n
-          ? `only ${open} open`
-          : `${open} open`;
-    return { value: g.id, label: `${g.zone} · ${g.area} (${state})`, disabled: open < n };
+/** Several people, each with their own suggested zone. */
+const OWN_ZONE = "own";
+/** Every zone with its open places. One that can't take all these people is listed, disabled. */
+const zoneOptions = (groups: ZoneGroup[], roles: Role[]): Option[] => {
+  const need = new Map<Role, number>();
+  for (const r of roles) need.set(r, (need.get(r) ?? 0) + 1);
+  const only = need.size === 1 ? roles[0] : undefined;
+  return groups.map((g) => {
+    const openFor = (role: Role) => {
+      const r = g.roles.find((x) => x.role === role);
+      return r ? openSlots(r) : 0;
+    };
+    const fits = [...need].every(([role, n]) => openFor(role) >= n);
+    const open = only ? openFor(only) : 0;
+    const state = !only
+      ? fits
+        ? `room for all ${roles.length}`
+        : `no room for all ${roles.length}`
+      : !g.roles.some((r) => r.role === only)
+        ? `no ${only} needed`
+        : open === 0
+          ? "full"
+          : fits
+            ? `${open} open`
+            : `only ${open} open`;
+    return { value: g.id, label: `${g.zone} · ${g.area} (${state})`, disabled: !fits };
   });
+};
+/** The zone everyone here is shown in; "own" when they differ. */
+const startZone = (targets: ApproveTarget[]) => {
+  const ids = new Set(targets.map((t) => t.groupId));
+  if (ids.size > 1) return OWN_ZONE;
+  return [...ids][0] ?? NO_ZONE;
+};
 
 const people = (n: number) => `${n} applicant${n === 1 ? "" : "s"}`;
 
@@ -88,7 +111,7 @@ export function ApproveDialog({
   const [shift, setShift] = useState("");
   const [zone, setZone] = useState(NO_ZONE);
   const [done, setDone] = useState(false);
-  const firstZone = single?.groupId ?? NO_ZONE;
+  const firstZone = startZone(shown.targets);
   useLayoutEffect(() => {
     if (open) {
       setMode("same");
@@ -103,26 +126,45 @@ export function ApproveDialog({
 
   const roles = [...new Set(shown.targets.map((t) => t.role))];
   const change = mode === "change" && role && shift ? { role, shift } : null;
-  // People with different roles don't share one zone choice, unless they all get the same new role.
-  const zoneRole = (mode === "change" && role) || (roles.length === 1 ? roles[0] : undefined);
+  const newRole = mode === "change" && role ? role : undefined;
   const choices =
-    zones && shown.variant === "approve" && zoneRole ? zoneOptions(zones, zoneRole, n) : null;
+    zones && shown.variant !== "place"
+      ? zoneOptions(
+          zones,
+          shown.targets.map((t) => newRole ?? t.role),
+        )
+      : null;
+  // With a new role for everyone, their own suggested zones no longer apply.
+  const ownZone = firstZone === OWN_ZONE && mode === "same";
+  const pick = zone === OWN_ZONE && !ownZone ? NO_ZONE : zone;
   const zoneOk =
-    !choices || zone === NO_ZONE || choices.some((o) => o.value === zone && !o.disabled);
+    !choices ||
+    pick === NO_ZONE ||
+    pick === OWN_ZONE ||
+    choices.some((o) => o.value === pick && !o.disabled);
   // Frozen once approved: the groups have moved on by then.
-  const zoneName = choices && zones?.find((g) => g.id === zone)?.zone;
+  const zoneName = choices ? zones?.find((g) => g.id === pick)?.zone : undefined;
   const ready = (mode === "same" || change !== null) && zoneOk;
   const flagged = shown.targets.filter((t) => t.c.headsUp).length;
   const ai = shown.variant !== "approve";
   const place = shown.variant === "place";
-  const noZone = n > 0 && shown.targets.every((t) => t.noZone);
+  // What will happen, with the zone chosen here.
+  const going =
+    choices && pick !== OWN_ZONE
+      ? shown.targets.map((t) => ({ ...t, zone: zoneName, noZone: pick === NO_ZONE }))
+      : shown.targets;
+  const noZone = n > 0 && going.every((t) => t.noZone);
   const low = shown.targets.filter((t) => isLowScore(t.c)).length;
   const zoneField = choices && (
     <Select
       label="Zone"
       showLabel
-      value={zoneOk ? zone : ""}
-      options={[...choices, { value: NO_ZONE, label: "No zone yet" }]}
+      value={zoneOk ? pick : ""}
+      options={[
+        ...(ownZone ? [{ value: OWN_ZONE, label: "Each person's suggested zone" }] : []),
+        ...choices,
+        { value: NO_ZONE, label: "No zone yet" },
+      ]}
       onChange={setZone}
     />
   );
@@ -133,7 +175,7 @@ export function ApproveDialog({
       : "Approve Request";
   const description = place
     ? "They'll be notified of their zone. You can still change it in the Joined list."
-    : noZone && !choices
+    : noZone && ai
       ? "They'll move to the Joined list without a zone. You can assign one there later."
       : ai
         ? "They'll move to the Joined list. You can still edit their role and zone there."
@@ -157,7 +199,7 @@ export function ApproveDialog({
             {single.c.headsUp && <HeadsUpNote>{single.c.headsUp}</HeadsUpNote>}
           </div>
         ) : ai ? (
-          <Breakdown targets={shown.targets} verb={place ? "placed" : "accepted"} />
+          <Breakdown targets={going} verb={place ? "placed" : "accepted"} />
         ) : (
           <p className="text-center">You are about to approve {n} selected applicants.</p>
         )
@@ -166,7 +208,10 @@ export function ApproveDialog({
       confirmLabel={place ? "Confirm" : ai ? "Accept" : "Approve"}
       confirmDisabled={!ready}
       onConfirm={() => {
-        onApprove(change, choices ? (zone === NO_ZONE ? null : zone) : undefined);
+        onApprove(
+          change,
+          !choices || pick === OWN_ZONE ? undefined : pick === NO_ZONE ? null : pick,
+        );
         setDone(true);
         fireConfetti();
       }}
@@ -188,7 +233,7 @@ export function ApproveDialog({
               }
       }
     >
-      {(shown.allowChange || (!single && (flagged > 0 || (ai && low > 0)))) && (
+      {(shown.allowChange || choices || (!single && (flagged > 0 || (ai && low > 0)))) && (
         <div className="flex flex-col gap-4">
           {!single && flagged > 0 && (
             <HeadsUpNote>
@@ -448,7 +493,7 @@ export function EditPlacementDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   if (!shown) return null;
-  const options = zoneOptions(groups, role);
+  const options = zoneOptions(groups, [role]);
   const zoneOk = options.some((o) => o.value === zone && !o.disabled);
   const nameOf = (id: string | undefined) => groups.find((g) => g.id === id)?.zone;
   return (

@@ -31,7 +31,7 @@ const buttonVariants = cva(
         danger:
           "bg-error-500 text-white hover:bg-error-600 active:bg-error-800 disabled:bg-neutral-100 disabled:text-neutral-300 disabled:opacity-100",
         "danger-outline":
-          "border border-error-200 bg-background text-error-500 hover:border-error-300 active:text-error-700 disabled:border-neutral-200 disabled:text-neutral-300 disabled:opacity-100",
+          "border border-error-500 bg-background text-error-500 hover:bg-error-0 active:bg-error-50 active:text-error-700 disabled:border-neutral-200 disabled:text-neutral-300 disabled:opacity-100",
         "brand-text":
           "text-brand-500 hover:text-brand-600 active:text-brand-700 disabled:text-neutral-300 disabled:opacity-100",
         success:

@@ -10,7 +10,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
-import { isZoneFull, overCapacity } from "@/lib/crew-match/data";
+import { isZoneFull, overCapacity, zoneFilled, zoneQuota } from "@/lib/crew-match/data";
 import { NO_RESULTS_QUERY, type ScenarioOption } from "@/lib/crew-match/scenarios";
 import { ZONES } from "@/lib/crew-match/zones";
 import { AiTriggerButton } from "@/components/admin/ai/AiTriggerButton";
@@ -144,6 +144,15 @@ function CrewMatchPage() {
       }}
     />
   );
+  const inZones = {
+    filled: groups.reduce((n, g) => n + zoneFilled(g), 0),
+    quota: groups.reduce((n, g) => n + zoneQuota(g), 0),
+  };
+  // By role, people who joined without a zone count too.
+  const inRoles = {
+    filled: pending.reduce((n, pg) => n + Math.min(pg.filled, pg.quota), 0),
+    quota: pending.reduce((n, pg) => n + pg.quota, 0),
+  };
   const unzoned = joined.filter((j) => !j.keptWithoutZone).length;
   const filterGroup = zone ? groups.find((g) => g.id === zone) : undefined;
   const filterZone = zone ? ZONES.find((item) => item.id === zone) : undefined;
@@ -254,21 +263,13 @@ function CrewMatchPage() {
         </div>
         <div className="mt-6">
           {tab === "Pending" && !aiOn && (
-            <ManualPendingTable
-              key={eventRun}
-              pending={pending}
-              initialQuery={initialQuery}
-              pickZone={proposal === 2}
-            />
+            <ManualPendingTable key={eventRun} pending={pending} initialQuery={initialQuery} />
           )}
           {tab === "Pending" && ai?.tab === "Pending" && (
             <AiModeFrame
-              title={
-                ai.mode === "zones"
-                  ? "AI suggestion · Best applicants, placed in zones"
-                  : "AI suggestion · Best applicants per role"
-              }
-              subtitle="Every applicant is scored and ranked. Nothing reaches applicants until you accept."
+              title={ai.mode === "zones" ? "AI suggestions · by zone" : "AI suggestions · by role"}
+              subtitle="Nothing is sent until you accept."
+              progress={{ ...(ai.mode === "zones" ? inZones : inRoles), word: "filled" }}
               onExit={() => setAi(null)}
               actions={
                 <>
@@ -346,8 +347,9 @@ function CrewMatchPage() {
           )}
           {tab === "Joined" && ai?.tab === "Joined" && (
             <AiModeFrame
-              title="Split into zones with AI"
-              subtitle="Suggested zones for joined people without one. No one already in a zone moves."
+              title="AI zone split"
+              subtitle="Nothing changes until you confirm."
+              progress={{ ...inZones, word: "placed" }}
               actions={
                 unzoned > 0 && (
                   <>

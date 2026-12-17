@@ -17,8 +17,8 @@ interface Props {
   /** Bulk buttons for everyone in the bar. */
   actions: ReactNode;
   rowActions: (c: Candidate) => ReactNode;
-  /** Room for three buttons per row. */
-  wideActions?: boolean;
+  /** The bulk button of one role. */
+  roleActions?: (role: Role, people: Candidate[]) => ReactNode;
   selected: Set<string>;
   onSelected: (next: Set<string>) => void;
 }
@@ -32,7 +32,7 @@ export function UnassignedBar({
   forceOpen = false,
   actions,
   rowActions,
-  wideActions = false,
+  roleActions,
   selected,
   onSelected,
 }: Props) {
@@ -80,7 +80,9 @@ export function UnassignedBar({
               key={role}
               className="overflow-hidden rounded-lg border border-border bg-background"
             >
-              <RoleHeader role={role} note={`${candidates.length} without a place`} />
+              <RoleHeader role={role} note={`${candidates.length} without a place`}>
+                {roleActions?.(role, candidates)}
+              </RoleHeader>
               <ApplicantTable
                 label={`Select all unassigned ${role}`}
                 role={role}
@@ -88,7 +90,6 @@ export function UnassignedBar({
                 selected={selected}
                 onSelected={onSelected}
                 actions={rowActions}
-                wideActions={wideActions}
               />
             </section>
           ))}
