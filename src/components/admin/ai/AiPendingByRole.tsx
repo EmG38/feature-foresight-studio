@@ -21,7 +21,6 @@ import {
 import { ApproveDialog, type ApproveTarget } from "./ApproveDialog";
 import { ApplicantTable } from "./ApplicantTable";
 import { BulkToolbar } from "./BulkToolbar";
-import { CoverageStrip, type CoverageFilter } from "./CoverageStrip";
 import { BulkRejectButton, RejectDialog, type BulkScope } from "./RejectDialog";
 import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
@@ -69,7 +68,6 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
   const [q, setQ] = useState(initialQuery);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [openCell, setOpenCell] = useState<string | null>(null);
-  const [filter, setFilter] = useState<CoverageFilter>(null);
   const [approving, setApproving] = useState<{
     targets: (ApproveTarget & { groupId?: string | undefined; suggested?: boolean })[];
     /** row: one person, by hand. ready: a bulk accept button. bulk: the selection bar. */
@@ -140,7 +138,6 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
     !needle ||
     c.name.toLowerCase().includes(needle) ||
     c.staffId.toLowerCase().replace(/^#/, "").includes(needle);
-  const match = (c: Candidate) => found(c) && (filter !== "review" || c.tier !== "ready");
 
   const blocks = [...(mode === "zones" ? zones.flatMap(zoneBlocks) : roleBlocks), ...noPlace];
   // Where each person sits in this view (role, and zone in zones mode).
@@ -165,7 +162,6 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
       });
   }
   const placesFor = blocks.filter((b) => !b.spare);
-  const suggestedNow = placesFor.flatMap((b) => b.candidates);
   const ids = [...selected].filter((id) => where.has(id));
 
   const askApprove = (who: string[], from: "row" | "ready" | "bulk") =>
@@ -183,11 +179,11 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
     list.flatMap((b) =>
       picks
         .get(b.key)!
-        .filter(match)
+        .filter(found)
         .map((c) => c.id),
     );
   const allReady = readyIn(blocks);
-  const visible = (list: Block[]) => list.flatMap((b) => b.candidates.filter(match));
+  const visible = (list: Block[]) => list.flatMap((b) => b.candidates.filter(found));
   const rowMenu = (c: Candidate) => (
     <RowMenu name={c.name}>
       <MenuItem onSelect={() => askApprove([c.id], "row")}>Accept</MenuItem>
@@ -207,11 +203,11 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
     !b.spare && b.quota - b.filled > b.candidates.length && spareIn(b.role) === 0;
   /** panel: opened from the board, which draws the box around it. */
   const renderBlock = (b: Block, nested: boolean, panel = false) => {
-    const rows = b.candidates.filter(match);
-    const narrowed = !!needle || !!filter;
+    const rows = b.candidates.filter(found);
+    const narrowed = !!needle;
     const nobody = narrowed && rows.length === 0;
     if (nobody && !panel) return null;
-    const isOpen = nested || open.has(b.key) || !!needle || !!filter;
+    const isOpen = nested || open.has(b.key) || !!needle;
     const ready = readyIn([b]);
     const need = Math.max(b.quota - b.filled, 0);
     // Zones view: people did apply for this role, but they're listed under other zones.
@@ -258,7 +254,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
         </RoleHeader>
         {nobody && (
           <p className="px-4 py-4 text-sm text-neutral-muted">
-            No one here matches the {needle ? "search" : "filter"}. Clear it to see everyone.
+            No one here matches the search. Clear it to see everyone.
           </p>
         )}
         {isOpen && !narrowed && rows.length > 0 && gap > 0 && left > 0 && <OpenPlaces n={gap} />}
@@ -307,8 +303,8 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
     const list = zoneBlocks(z);
     const anyone = list.some((b) => b.candidates.length > 0);
     const shown = list.map((b) => renderBlock(b, true)).filter(Boolean);
-    if ((needle || filter) && shown.length === 0) return null;
-    const isOpen = open.has(z.group.id) || !!needle || !!filter;
+    if (needle && shown.length === 0) return null;
+    const isOpen = open.has(z.group.id) || !!needle;
     const quota = list.reduce((n, b) => n + b.quota, 0);
     const filled = list.reduce((n, b) => n + Math.min(b.filled, b.quota), 0);
     const ready = readyIn(list);
@@ -382,7 +378,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
 
   const boardCells: BoardCell[] = zones.flatMap((z) =>
     zoneBlocks(z).map((b) => {
-      const shown = b.candidates.filter(match).length > 0;
+      const shown = b.candidates.filter(found).length > 0;
       return {
         key: b.key,
         group: z.group,
@@ -397,7 +393,7 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
           b.filled === 0 && !pending.some((p) => p.role === b.role && p.candidates.length > 0)
             ? "No applicants"
             : undefined,
-        dim: (!!filter || !!needle) && !shown,
+        dim: !!needle && !shown,
       };
     }),
   );
@@ -443,45 +439,17 @@ export function AiPendingByRole({ mode, view = "list", initialQuery = "", onExit
   else {
     const list =
       mode === "role" ? roleBlocks.map((b) => renderBlock(b, false)) : zones.map(renderZone);
-    content =
-      filter && !list.some(Boolean) ? (
-        <EmptyState
-          icon={CircleCheck}
-          title={needle ? "No one here matches your search" : "Nothing left here"}
-          body="Clear the filter to see everyone again."
-          action={
-            <Button
-              variant="brand-outline"
-              size="ds-36"
-              type="button"
-              onClick={() => setFilter(null)}
-            >
-              Clear filter
-            </Button>
-          }
-        />
-      ) : (
-        list
-      );
+    content = list;
   }
 
-  // The filters are about suggestions, so they hide the people without a place.
-  const leftovers = (filter ? [] : noPlace)
-    .map((b) => ({ role: b.role, candidates: b.candidates.filter(match) }))
+  const leftovers = noPlace
+    .map((b) => ({ role: b.role, candidates: b.candidates.filter(found) }))
     .filter((b) => b.candidates.length > 0);
   const leftoverIds = leftovers.flatMap((b) => b.candidates.map((c) => c.id));
   const inView = [...visible(placesFor), ...leftovers.flatMap((b) => b.candidates)];
 
   return (
     <div className="flex flex-col gap-4">
-      {waiting > 0 && !staffed && (
-        <CoverageStrip
-          suggested={suggestedNow.length}
-          review={suggestedNow.filter((c) => c.tier !== "ready").length}
-          active={filter}
-          onChange={setFilter}
-        />
-      )}
       {waiting > 0 && (
         <div className="flex flex-wrap items-center gap-3">
           <label className="mr-auto flex h-9 w-72 items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm">

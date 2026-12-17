@@ -21,7 +21,6 @@ import {
 } from "./ApproveDialog";
 import { ApplicantTable } from "./ApplicantTable";
 import { AllocateDialog, BulkToolbar } from "./BulkToolbar";
-import { CoverageStrip, type CoverageFilter } from "./CoverageStrip";
 import { BulkRejectButton, RejectDialog, type BulkScope } from "./RejectDialog";
 import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
@@ -139,8 +138,6 @@ function Suggestions({
     candidates: preview.left.filter((j) => j.role === role).map((j) => j.candidate),
   })).filter((g) => g.candidates.length > 0);
   const [openCell, setOpenCell] = useState<string | null>(null);
-  const [filter, setFilter] = useState<CoverageFilter>(null);
-  const shows = (c: Candidate) => filter !== "review" || c.tier !== "ready";
   const suggestedIn = (g: ZoneGroup, role: Role) =>
     (byZone.get(g.id) ?? []).filter((s) => s.role === role);
   const spareIn = (role: Role) => unassigned.find((u) => u.role === role)?.candidates.length ?? 0;
@@ -148,7 +145,6 @@ function Suggestions({
     Math.max(openSlots(r) - suggestedIn(g, r.role).length, 0);
   const isShort = (g: ZoneGroup, r: ZoneGroup["roles"][number]) =>
     gapIn(g, r) > 0 && spareIn(r.role) === 0;
-  const shownZones = zones.filter((g) => byZone.get(g.id)!.some((s) => shows(s.c)));
   const barOnly = onlyOver && leftIds.length > 0;
   const edit = (c: Candidate, role: Role, groupId: string) =>
     onEdit({ c, role, groupId, shift: joined.find((j) => j.candidate.id === c.id)?.shift });
@@ -173,9 +169,7 @@ function Suggestions({
   };
   /** panel: opened from the board, which draws the box around it and has room for more actions. */
   const renderRole = (g: ZoneGroup, r: ZoneGroup["roles"][number], panel = false) => {
-    const people = suggestedIn(g, r.role)
-      .map((s) => s.c)
-      .filter(shows);
+    const people = suggestedIn(g, r.role).map((s) => s.c);
     const here = suggestedIn(g, r.role).length;
     const gap = gapIn(g, r);
     const left = spareIn(r.role);
@@ -233,16 +227,14 @@ function Suggestions({
           shortage={gap > 0 && left === 0 ? `${here || "no one"} joined` : undefined}
           panel={panel ? { zone: g.zone, onClose: () => setOpenCell(null) } : undefined}
         />
-        {panel && people.length === 0 && !(gap > 0 && left > 0 && !filter) && (
+        {panel && people.length === 0 && !(gap > 0 && left > 0) && (
           <p className="px-4 py-4 text-sm text-neutral-muted">
-            {filter
-              ? "No one here matches the filter. Clear it to see everyone."
-              : openSlots(r) === 0
-                ? "This role has everyone it needs."
-                : `No joined ${r.role} is waiting for a zone. Accept more people from Pending.`}
+            {openSlots(r) === 0
+              ? "This role has everyone it needs."
+              : `No joined ${r.role} is waiting for a zone. Accept more people from Pending.`}
           </p>
         )}
-        {gap > 0 && !filter && left > 0 && <OpenPlaces n={gap} />}
+        {gap > 0 && left > 0 && <OpenPlaces n={gap} />}
         <ApplicantTable
           label={`Select all suggested ${r.role} for ${g.zone}`}
           role={r.role}
@@ -269,7 +261,6 @@ function Suggestions({
         status: openSlots(r) === 0 ? "full" : isShort(g, r) ? "short" : "partial",
         none:
           r.filled === 0 && !waiting.some((j) => j.role === r.role) ? "No one joined" : undefined,
-        dim: !!filter && !here.some((s) => shows(s.c)),
       };
     }),
   );
@@ -294,14 +285,6 @@ function Suggestions({
   return (
     <div className="flex flex-col gap-4">
       {!barOnly && (
-        <CoverageStrip
-          suggested={all.length}
-          review={all.filter((s) => s.c.tier !== "ready").length}
-          active={filter}
-          onChange={setFilter}
-        />
-      )}
-      {!barOnly && (
         <div className="flex flex-wrap items-center justify-end gap-3">
           {picked.length > 0 && (
             <Button
@@ -316,10 +299,7 @@ function Suggestions({
           <BulkRejectButton
             onClick={() =>
               setBulk({
-                people: [
-                  ...all.map((s) => s.c).filter(shows),
-                  ...(filter ? [] : preview.left.map((j) => j.candidate)),
-                ],
+                people: [...all.map((s) => s.c), ...preview.left.map((j) => j.candidate)],
                 where: "this view",
               })
             }
@@ -374,13 +354,13 @@ function Suggestions({
           }
         />
       )}
-      {(barOnly || board ? [] : shownZones).map((g) => {
+      {(barOnly || board ? [] : zones).map((g) => {
         const items = byZone.get(g.id) ?? [];
-        const isOpen = open.has(g.id) || !!filter;
+        const isOpen = open.has(g.id);
         const quota = zoneQuota(g);
         const filled = zoneFilled(g);
         const roles = g.roles
-          .map((r) => ({ r, list: items.filter((s) => s.role === r.role && shows(s.c)) }))
+          .map((r) => ({ r, list: items.filter((s) => s.role === r.role) }))
           .filter((x) => x.list.length > 0);
         return (
           <section
@@ -423,7 +403,7 @@ function Suggestions({
         );
       })}
 
-      {unassigned.length > 0 && !filter && (
+      {unassigned.length > 0 && (
         <UnassignedBar
           byRole={unassigned}
           subtitle="Not suggested for any zone. Assign them by hand, or keep them without a zone."
