@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ActionButton, WhyOff } from "@/components/ui/why-off";
 import { dsToast } from "@/components/ui/ds-toast";
 import { PopupModal } from "@/components/ui/popup-modal";
 import {
@@ -28,97 +29,89 @@ interface JoinedActions {
   /** Roles of the selected people, for the Edit Role summary. */
   roles: Role[];
   onAssign: (groupId: string) => void;
-  /** AI mode: puts the selected people in their suggested zones. */
-  onConfirm?: (() => void) | undefined;
-  /** undefined: nobody selected has a zone, so it's disabled. null: not offered in this view. */
-  onUnassign?: (() => void) | undefined | null;
+  /** AI mode only: puts the selected people in their suggested zones. off: why it can't. */
+  accept?: { onClick: () => void; off?: string | undefined };
+  /** Left out when nobody selected has a zone: the button is off. */
+  onUnassign?: (() => void) | undefined;
   onEditRole: (change: RoleChange) => void;
   onRemove: (reason: string) => void;
 }
 
 type Props = { count: number } & (PendingActions | JoinedActions);
 
-/** Figma's bulk toolbar: a white card between the search row and the table while rows are selected. */
+/**
+ * Figma's bulk toolbar: a white card between the search row and the table. With nobody
+ * selected its buttons are off, never hidden.
+ */
 export function BulkToolbar(props: Props) {
   const { count } = props;
   const [popup, setPopup] = useState<"reject" | "assign" | "role" | null>(null);
-  if (count === 0) return null;
   const close = () => setPopup(null);
   const people = props.kind === "pending" ? applicants : crew;
+  const off =
+    count === 0 ? `Select ${props.kind === "pending" ? "applicants" : "crew"} first` : undefined;
   return (
     <div
       role="toolbar"
       aria-label="Bulk actions"
-      className="enter-rise sticky top-14 z-20 flex flex-wrap items-center gap-2 rounded-card border border-border bg-background px-6 py-3 shadow-sm"
+      className={cn(
+        "flex flex-wrap items-center gap-2 rounded-card border border-border bg-background px-6 py-3",
+        !off && "sticky top-14 z-20 shadow-sm",
+      )}
     >
       {props.kind === "pending" ? (
         <>
-          <Button variant="success-outline" size="ds-36" type="button" onClick={props.onAccept}>
+          <ActionButton variant="success-outline" off={off} onClick={props.onAccept}>
             Accept
-          </Button>
-          <Button
-            variant="danger-outline"
-            size="ds-36"
-            type="button"
-            onClick={() => setPopup("reject")}
-          >
+          </ActionButton>
+          <ActionButton variant="danger-outline" off={off} onClick={() => setPopup("reject")}>
             Reject
-          </Button>
+          </ActionButton>
         </>
       ) : (
         <>
-          {props.onConfirm && (
-            <Button variant="success-outline" size="ds-36" type="button" onClick={props.onConfirm}>
-              Confirm
-            </Button>
-          )}
-          <Button
-            variant="neutral"
-            size="ds-36"
-            type="button"
-            disabled={props.groups.length === 0}
-            onClick={() => setPopup("assign")}
-          >
-            Assign
-          </Button>
-          {props.onUnassign !== null && (
-            <Button
-              variant="neutral"
-              size="ds-36"
-              type="button"
-              disabled={!props.onUnassign}
-              onClick={props.onUnassign}
+          {props.accept && (
+            <ActionButton
+              variant="success-outline"
+              off={off ?? props.accept.off}
+              onClick={props.accept.onClick}
             >
-              Unassign
-            </Button>
+              Accept
+            </ActionButton>
           )}
-          <Button
+          <ActionButton variant="neutral" off={off} onClick={() => setPopup("assign")}>
+            Assign
+          </ActionButton>
+          <ActionButton
             variant="neutral"
-            size="ds-36"
-            type="button"
+            off={off ?? (props.onUnassign ? undefined : "No one selected has a zone")}
+            onClick={props.onUnassign ?? undefined}
+          >
+            Unassign
+          </ActionButton>
+          <ActionButton
+            variant="neutral"
+            off={off}
             onClick={() => dsToast("success", `${people(count)} exported`)}
           >
             Export
-          </Button>
-          <Button variant="neutral" size="ds-36" type="button" onClick={() => setPopup("role")}>
+          </ActionButton>
+          <ActionButton variant="neutral" off={off} onClick={() => setPopup("role")}>
             Edit role
-          </Button>
-          <Button
-            variant="danger-outline"
-            size="ds-36"
-            type="button"
-            onClick={() => setPopup("reject")}
-          >
+          </ActionButton>
+          <ActionButton variant="danger-outline" off={off} onClick={() => setPopup("reject")}>
             Remove
-          </Button>
+          </ActionButton>
         </>
       )}
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="neutral" size="ds-36" type="button" aria-label="Tag actions">
-            <Pencil className="!size-3.5" />
-          </Button>
-        </DropdownMenuTrigger>
+        <WhyOff reason={off}>
+          <DropdownMenuTrigger asChild disabled={!!off}>
+            <Button variant="neutral" size="ds-36" type="button" aria-label="Tag actions">
+              <Pencil className="!size-3.5" />
+            </Button>
+          </DropdownMenuTrigger>
+        </WhyOff>
         <DropdownMenuContent align="start" className={MENU}>
           <MenuItem onSelect={() => dsToast("success", `Tag updated for ${people(count)}`)}>
             Add or edit tag
@@ -187,8 +180,9 @@ export function SelectAllCheckbox({
       }}
       checked={total > 0 && selected === total}
       disabled={total === 0}
+      title={total === 0 ? "No one to select" : undefined}
       onChange={onChange}
-      className="h-4 w-4 accent-primary"
+      className="h-4 w-4 accent-primary disabled:cursor-not-allowed"
     />
   );
 }
@@ -205,7 +199,6 @@ export function SelectRows({
   selected: Set<string>;
   onSelected: (next: Set<string>) => void;
 }) {
-  if (people.length === 0) return null;
   const on = people.filter((c) => selected.has(c.id)).length;
   return (
     <SelectAllCheckbox
@@ -287,7 +280,7 @@ export function AssignDialog({
             : undefined
       }
       confirmLabel="Assign"
-      confirmDisabled={!pick}
+      confirmOff={pick ? undefined : "Pick a zone first"}
       onConfirm={() => onConfirm(pick)}
     >
       <div className="flex max-h-72 flex-col gap-2 overflow-y-auto">

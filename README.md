@@ -12,6 +12,11 @@ Continue developing this project in the [Lovable editor](https://lovable.dev/pro
 - **Stay in sync**: every change made in Lovable is committed straight to this repository.
 - **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
+## Design rules
+
+- **Buttons never disappear.** When there is nothing to act on, keep the button where it is, disabled, with a short reason in its tooltip ("No suggested applicants left"). Use `ActionButton` or `WhyOff` from `src/components/ui/why-off.tsx`; menu items take the same reason in `off`.
+- **One name per action, everywhere.** Accept, Reject, Assign, Unassign, Remove, Reshuffle, Create zone, Bulk rejection. Never "Confirm" or "Approve" for accepting people.
+
 ## Development
 
 Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).

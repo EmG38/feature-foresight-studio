@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Search, SlidersHorizontal, UserMinus, UserX } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ActionButton } from "@/components/ui/why-off";
 import { SelectAllCheckbox } from "@/components/admin/ai/BulkToolbar";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { cn } from "@/lib/utils";
@@ -42,21 +42,6 @@ export function MovedTable({ entries, kind }: Props) {
   const picked = rows.filter((e) => selected.has(e.candidate.id)).length;
   const columns = COLUMNS[kind];
 
-  if (entries.length === 0)
-    return kind === "rejected" ? (
-      <EmptyState
-        icon={UserX}
-        title="No rejected applicants"
-        body="Applicants you reject will appear here, with the reason."
-      />
-    ) : (
-      <EmptyState
-        icon={UserMinus}
-        title="No removed crew"
-        body="Crew you remove will appear here, with the reason."
-      />
-    );
-
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
@@ -64,18 +49,37 @@ export function MovedTable({ entries, kind }: Props) {
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-subtle" />
           <input
             value={q}
+            disabled={entries.length === 0}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search by name or ID"
             aria-label="Search"
-            className="w-full rounded-lg border border-border bg-background py-2 pl-9 pr-3 text-sm outline-none placeholder:text-neutral-subtle focus:border-primary"
+            className="w-full rounded-lg border border-border bg-background py-2 pl-9 pr-3 text-sm outline-none placeholder:text-neutral-subtle disabled:cursor-not-allowed focus:border-primary"
           />
         </label>
-        <Button variant="neutral" size="ds-md" type="button">
+        <ActionButton
+          variant="neutral"
+          size="ds-md"
+          off={entries.length === 0 ? "Nothing to filter yet" : undefined}
+        >
           <SlidersHorizontal className="h-4 w-4" />
           Filter
-        </Button>
+        </ActionButton>
       </div>
-      {rows.length === 0 ? (
+      {entries.length === 0 ? (
+        kind === "rejected" ? (
+          <EmptyState
+            icon={UserX}
+            title="No rejected applicants"
+            body="Applicants you reject will appear here, with the reason."
+          />
+        ) : (
+          <EmptyState
+            icon={UserMinus}
+            title="No removed crew"
+            body="Crew you remove will appear here, with the reason."
+          />
+        )
+      ) : rows.length === 0 ? (
         <NoMatches query={q} onClear={() => setQ("")} />
       ) : (
         <div className="overflow-x-auto rounded-card border border-border bg-card">

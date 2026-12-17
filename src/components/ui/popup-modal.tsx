@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { WhyOff } from "@/components/ui/why-off";
 import { DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { cn } from "@/lib/utils";
@@ -26,7 +27,8 @@ interface Props {
   cancelLabel?: string;
   /** Leave out onConfirm for an information-only pop-up with one close button. */
   confirmLabel?: string;
-  confirmDisabled?: boolean;
+  /** Why the main button is off: shown as its tooltip. */
+  confirmOff?: string | undefined;
   onConfirm?: () => void;
   /** When set, the pop-up shows the animated check and closes itself after SUCCESS_MS. */
   success?: { title: string; text: string } | null;
@@ -44,7 +46,7 @@ export function PopupModal({
   children,
   cancelLabel,
   confirmLabel = "Confirm",
-  confirmDisabled = false,
+  confirmOff,
   onConfirm,
   success,
 }: Props) {
@@ -103,14 +105,17 @@ export function PopupModal({
                     {cancelLabel ?? (onConfirm ? "Cancel" : "Close")}
                   </Button>
                   {onConfirm && (
-                    <Button
-                      variant={tone === "danger" ? "danger" : "brand"}
-                      type="button"
-                      disabled={confirmDisabled}
-                      onClick={onConfirm}
-                    >
-                      {confirmLabel}
-                    </Button>
+                    <WhyOff reason={confirmOff}>
+                      <Button
+                        variant={tone === "danger" ? "danger" : "brand"}
+                        type="button"
+                        className="w-full"
+                        disabled={!!confirmOff}
+                        onClick={onConfirm}
+                      >
+                        {confirmLabel}
+                      </Button>
+                    </WhyOff>
                   )}
                 </div>
               </>

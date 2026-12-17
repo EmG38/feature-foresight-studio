@@ -172,8 +172,8 @@ export function ApproveDialog({
   const who = roles.length === 1 ? people(n).replace(" ", ` ${roles[0]} `) : people(n);
   const title = place
     ? single
-      ? "Confirm zone?"
-      : `Confirm ${zoneNames.length === 1 ? zoneNames[0] : "zones"} for ${who}?`
+      ? `Accept ${zoneNames[0] ?? "zone"}?`
+      : `Accept ${zoneNames.length === 1 ? zoneNames[0] : "zones"} for ${who}?`
     : single
       ? "Accept applicant?"
       : `Accept ${who}?`;
@@ -201,8 +201,14 @@ export function ApproveDialog({
         )
       }
       description={description}
-      confirmLabel={place ? "Confirm" : "Accept"}
-      confirmDisabled={!ready}
+      confirmLabel="Accept"
+      confirmOff={
+        ready
+          ? undefined
+          : zoneOk
+            ? "Pick a role and a shift first"
+            : "Pick a zone with open places"
+      }
       onConfirm={() => {
         onApprove(
           change,
@@ -216,7 +222,7 @@ export function ApproveDialog({
           ? null
           : place
             ? {
-                title: `${crew(n)} assigned`,
+                title: `${crew(n)} placed in zones`,
                 text: "They've been notified of their zone.",
               }
             : {
@@ -384,7 +390,7 @@ export function EditRoleDialog({
       title={`Change role for ${crew(count)}`}
       description="Anyone whose zone doesn't need the new role becomes unassigned."
       confirmLabel="Save"
-      confirmDisabled={!role || !shift}
+      confirmOff={role && shift ? undefined : "Pick a role and a shift first"}
       onConfirm={() => {
         if (!role) return;
         onSave({ role, shift });
@@ -462,8 +468,8 @@ export function EditPlacementDialog({
         />
       }
       description="They'll be notified of their zone, role and shift."
-      confirmLabel="Confirm"
-      confirmDisabled={!zoneOk || !shift}
+      confirmLabel="Accept"
+      confirmOff={zoneOk && shift ? undefined : "Pick a zone with open places and a shift"}
       onConfirm={() => {
         onSave({ groupId: zone, role, shift });
         setDone(true);
@@ -472,7 +478,7 @@ export function EditPlacementDialog({
       success={
         done
           ? {
-              title: `${shown.c.name} assigned to ${nameOf(zone)}`,
+              title: `${shown.c.name} placed in ${nameOf(zone)}`,
               text: `${role} · ${shift}`,
             }
           : null

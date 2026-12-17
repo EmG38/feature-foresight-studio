@@ -13,14 +13,22 @@ export const MENU =
 export const MENU_ITEM =
   "min-h-9 cursor-pointer whitespace-nowrap rounded-none px-4 py-0 text-sm font-normal text-[#111827] focus:bg-neutral-100 focus:text-[#111827] data-[state=open]:bg-neutral-100";
 
+/** off: why the item can't be used now. It stays in the menu, greyed. */
 export function MenuItem({
   danger = false,
+  off,
   className,
   ...rest
-}: ComponentProps<typeof DropdownMenuItem> & { danger?: boolean }) {
+}: ComponentProps<typeof DropdownMenuItem> & { danger?: boolean; off?: string | undefined }) {
   return (
     <DropdownMenuItem
-      className={cn(MENU_ITEM, danger && "text-error-500 focus:text-error-500", className)}
+      className={cn(
+        MENU_ITEM,
+        danger && "text-error-500 focus:text-error-500",
+        off && "data-[disabled]:pointer-events-auto data-[disabled]:cursor-not-allowed",
+        className,
+      )}
+      {...(off ? { disabled: true, title: off } : {})}
       {...rest}
     />
   );

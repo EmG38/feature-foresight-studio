@@ -1,6 +1,6 @@
 import { useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { CircleCheck, MapPin } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ActionButton } from "@/components/ui/why-off";
 import { dsToast } from "@/components/ui/ds-toast";
 import {
   DropdownMenuPortal,
@@ -43,7 +43,6 @@ import {
   zoneQuota,
   type Candidate,
   type JoinedEntry,
-  type Plan,
   type Role,
   type ZoneGroup,
 } from "@/lib/crew-match/data";
@@ -120,13 +119,9 @@ function Suggestions({
   const waiting = useMemo(() => joined.filter((j) => !j.keptWithoutZone), [joined]);
   // A place someone leaves stays open until the admin reshuffles.
   const [plan, setPlan] = useState(() => suggestForJoined(groups, waiting));
-  const rolesIn = (p: Plan) =>
-    waiting.flatMap((j) => (p.has(j.candidate.id) ? [`${p.get(j.candidate.id)}:${j.role}`] : []));
-  // Zone roles that ever had a suggestion stay listed, so a finished one can say "Filled".
-  const [seen, setSeen] = useState(() => new Set(rolesIn(plan)));
   const rounds = useRef(0);
   useImperativeHandle(handle, () => ({
-    // Only who still waits for a zone takes part, so confirmed people never move.
+    // Only who still waits for a zone takes part, so accepted people never move.
     reshuffle: () => {
       const roleOf = (id: string) => waiting.find((j) => j.candidate.id === id)?.role;
       rounds.current += 1;
@@ -134,7 +129,6 @@ function Suggestions({
       const waitingPlan = new Map([...plan].filter(([id]) => roleOf(id)));
       toastReshuffled(next.size, samePlan(waitingPlan, next));
       setPlan(next);
-      setSeen((s) => new Set([...s, ...rolesIn(next)]));
     },
   }));
   const [q, setQ] = useState("");
@@ -153,10 +147,12 @@ function Suggestions({
       ]);
     return m;
   }, [preview]);
-  const zones = groups.filter((g) => g.roles.some((r) => seen.has(`${g.id}:${r.role}`)));
   const all = groups.flatMap((g) => byZone.get(g.id) ?? []);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [open, setOpen] = useState<Set<string>>(() => new Set(zones[0] ? [zones[0].id] : []));
+  const [open, setOpen] = useState<Set<string>>(() => {
+    const first = groups.find((g) => byZone.has(g.id));
+    return new Set(first ? [first.id] : []);
+  });
   const picked = all.filter((s) => selected.has(s.c.id));
   const pickedPeople = waiting.filter((j) => selected.has(j.candidate.id));
   const pickedIds = pickedPeople.map((j) => j.candidate.id);
@@ -197,7 +193,7 @@ function Suggestions({
     next.set(by.id, g.id);
     setPlan(next);
     dsToast("success", `${by.name} replaces ${out.name}`, {
-      description: `${role} · ${g.zone}. Not sent until you confirm.`,
+      description: `${role} · ${g.zone}. Not sent until you accept.`,
       duration: 6000,
       action: { label: "Undo", onClick: () => setPlan(before) },
     });
@@ -220,7 +216,7 @@ function Suggestions({
       return (
         <RowMenu name={c.name}>
           <MenuItem onSelect={() => onConfirm([{ c, role: r.role, groupId: g.id }])}>
-            Confirm
+            Accept
           </MenuItem>
           <MenuItem onSelect={() => edit(c, r.role, g.id)}>Edit</MenuItem>
           {others.length > 0 ? (
@@ -247,9 +243,7 @@ function Suggestions({
               </DropdownMenuPortal>
             </DropdownMenuSub>
           ) : (
-            <MenuItem disabled title={`No other ${r.role} without a zone`}>
-              Replace
-            </MenuItem>
+            <MenuItem off={`No other ${r.role} without a zone`}>Replace</MenuItem>
           )}
           <MenuItem onSelect={() => keepWithoutZone([c.id])}>Keep without zone</MenuItem>
           <MenuItem danger onSelect={() => setLeaving([c.id])}>
@@ -317,70 +311,62 @@ function Suggestions({
       };
     }),
   );
-  const board = view === "board" && !barOnly;
+  const board = view === "board" && !barOnly && waiting.length > 0;
 
-  if (waiting.length === 0) {
-    return (
-      <div className="flex flex-col gap-4">
-        {notice}
-        {joined.length > 0 ? (
-          <EmptyState
-            icon={MapPin}
-            title="No one is waiting for a zone"
-            body={`${crew(joined.length)} kept without a zone. You can assign them in Joined anytime.`}
-          />
-        ) : (
-          <EmptyState
-            icon={CircleCheck}
-            tone="success"
-            title="Everyone has a zone"
-            body="Applicants you accept without a zone will appear here."
-          />
-        )}
-      </div>
-    );
-  }
-  // While searching, "confirm all" only takes the people on screen.
-  const shownAll = all.filter((s) => found(s.c));
-  const nobodyFound = !!needle && shownAll.length === 0 && left.length === 0;
+  // While searching, "accept all" only takes the people on screen.
+  const shownAll = barOnly ? [] : all.filter((s) => found(s.c));
+  const inView = [...shownAll.map((s) => s.c), ...left];
+  const nobodyFound = !!needle && waiting.length > 0 && inView.length === 0;
+  const nobody = waiting.length === 0 ? "No crew waiting for a zone" : "No one matches your search";
   return (
     <div className="flex flex-col gap-4">
       <AiToolbar
-        view={barOnly ? undefined : { value: view, onChange: onView }}
+        view={{
+          value: view,
+          onChange: onView,
+          off: waiting.length === 0 ? nobody : barOnly ? "Show all crew first" : undefined,
+        }}
+        empty={waiting.length === 0}
         query={q}
         onQuery={setQ}
       >
         <BulkRejectButton
-          onClick={() => setBulk([...(barOnly ? [] : shownAll.map((s) => s.c)), ...left])}
+          onClick={() => setBulk(inView)}
+          off={inView.length > 0 ? undefined : nobody}
         />
-        {!barOnly && (
-          <ScopeButton
-            label="Confirm all"
-            scopes={[
-              {
-                key: "all",
-                label: "Everything",
-                n: shownAll.length,
-                onSelect: () => onConfirm(shownAll),
-              },
-              ...groups.map((g) => {
-                const here = shownAll.filter((s) => s.groupId === g.id);
-                return {
-                  key: g.id,
-                  label: `${g.zone} · ${g.area}`,
-                  n: here.length,
-                  onSelect: () => onConfirm(here),
-                };
-              }),
-              {
-                key: "none",
-                label: "No zone",
-                n: leftIds.length,
-                onSelect: () => keepWithoutZone(leftIds),
-              },
-            ]}
-          />
-        )}
+        <ScopeButton
+          label="Accept all"
+          none={
+            inView.length === 0
+              ? nobody
+              : barOnly
+                ? "Show all crew first"
+                : "No suggested crew left"
+          }
+          scopes={[
+            {
+              key: "all",
+              label: "Everything",
+              n: shownAll.length,
+              onSelect: () => onConfirm(shownAll),
+            },
+            ...groups.map((g) => {
+              const here = shownAll.filter((s) => s.groupId === g.id);
+              return {
+                key: g.id,
+                label: `${g.zone} · ${g.area}`,
+                n: here.length,
+                onSelect: () => onConfirm(here),
+              };
+            }),
+            {
+              key: "none",
+              label: "No zone",
+              n: leftIds.length,
+              onSelect: () => keepWithoutZone(leftIds),
+            },
+          ]}
+        />
       </AiToolbar>
 
       <BulkToolbar
@@ -388,8 +374,10 @@ function Suggestions({
         count={pickedIds.length}
         groups={groups}
         roles={pickedPeople.map((j) => j.role)}
-        onConfirm={picked.length > 0 ? () => onConfirm(picked) : undefined}
-        onUnassign={null}
+        accept={{
+          onClick: () => onConfirm(picked),
+          off: picked.length > 0 ? undefined : "No one selected has a suggested zone",
+        }}
         onAssign={(gid) => {
           assignZone(pickedIds, gid);
           setSelected(new Set());
@@ -405,6 +393,21 @@ function Suggestions({
       />
 
       {notice}
+      {waiting.length === 0 &&
+        (joined.length > 0 ? (
+          <EmptyState
+            icon={MapPin}
+            title="No one is waiting for a zone"
+            body={`${crew(joined.length)} kept without a zone. You can assign them in Joined anytime.`}
+          />
+        ) : (
+          <EmptyState
+            icon={CircleCheck}
+            tone="success"
+            title="Everyone has a zone"
+            body="Applicants you accept without a zone will appear here."
+          />
+        ))}
       {nobodyFound && <NoMatches query={q} onClear={() => setQ("")} />}
 
       {board && !nobodyFound && (
@@ -422,13 +425,12 @@ function Suggestions({
           }
         />
       )}
-      {(barOnly || board ? [] : zones).map((g) => {
+      {(barOnly || board || waiting.length === 0 ? [] : groups).map((g) => {
         const items = byZone.get(g.id) ?? [];
         if (needle && !items.some((s) => found(s.c))) return null;
         const isOpen = open.has(g.id) || !!needle;
         const quota = zoneQuota(g);
         const filled = zoneFilled(g);
-        const roles = g.roles.filter((r) => seen.has(`${g.id}:${r.role}`));
         return (
           <section
             key={g.id}
@@ -448,64 +450,51 @@ function Suggestions({
               count={`${filled}/${quota} filled`}
             />
             {isOpen && (
-              <div className="flex flex-col gap-3 p-3">{roles.map((r) => renderRole(g, r))}</div>
+              <div className="flex flex-col gap-3 p-3">{g.roles.map((r) => renderRole(g, r))}</div>
             )}
           </section>
         );
       })}
 
-      {unassigned.length > 0 && (
-        <UnassignedBar
-          byRole={unassigned}
-          subtitle="Crew without a suggested zone."
-          count={crew}
-          shiftOf={shiftOf}
-          defaultOpen
-          forceOpen={!!needle}
-          selected={selected}
-          onSelected={setSelected}
-          actions={
-            <>
-              <Button
-                variant="danger-outline"
-                size="ds-36"
-                type="button"
-                onClick={() => setLeaving(leftIds)}
-              >
-                Remove all
-              </Button>
-              {/* Otherwise it's in the "Confirm all" menu. */}
-              {barOnly && (
-                <Button
-                  variant="brand-outline"
-                  size="ds-36"
-                  type="button"
-                  onClick={() => keepWithoutZone(leftIds)}
-                >
-                  Keep all without zone
-                </Button>
-              )}
-              <Button
-                variant="brand-outline"
-                size="ds-36"
-                type="button"
-                onClick={() => setAssigning(leftIds)}
-              >
-                Assign all
-              </Button>
-            </>
-          }
-          rowActions={(c) => (
-            <RowMenu name={c.name}>
-              <MenuItem onSelect={() => setAssigning([c.id])}>Assign</MenuItem>
-              <MenuItem onSelect={() => keepWithoutZone([c.id])}>Keep without zone</MenuItem>
-              <MenuItem danger onSelect={() => setLeaving([c.id])}>
-                Remove
-              </MenuItem>
-            </RowMenu>
-          )}
-        />
-      )}
+      <UnassignedBar
+        byRole={unassigned}
+        subtitle={
+          preview.left.length > 0 ? "Crew without a suggested zone." : "No one is unassigned."
+        }
+        count={crew}
+        shiftOf={shiftOf}
+        defaultOpen
+        forceOpen={!!needle}
+        selected={selected}
+        onSelected={setSelected}
+        actions={
+          <>
+            <ActionButton
+              variant="danger-outline"
+              off={leftIds.length > 0 ? undefined : "No one is unassigned"}
+              onClick={() => setLeaving(leftIds)}
+            >
+              Remove all
+            </ActionButton>
+            <ActionButton
+              variant="brand-outline"
+              off={leftIds.length > 0 ? undefined : "No one is unassigned"}
+              onClick={() => setAssigning(leftIds)}
+            >
+              Assign all
+            </ActionButton>
+          </>
+        }
+        rowActions={(c) => (
+          <RowMenu name={c.name}>
+            <MenuItem onSelect={() => setAssigning([c.id])}>Assign</MenuItem>
+            <MenuItem onSelect={() => keepWithoutZone([c.id])}>Keep without zone</MenuItem>
+            <MenuItem danger onSelect={() => setLeaving([c.id])}>
+              Remove
+            </MenuItem>
+          </RowMenu>
+        )}
+      />
 
       <AssignDialog
         open={assigning.length > 0}

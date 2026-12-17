@@ -337,13 +337,15 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
               }
               action={
                 <ul className="flex flex-wrap justify-center gap-1.5">
-                  {list.map((b) => (
-                    <li key={b.key}>
-                      <Chip>
-                        {b.role} · {Math.max(b.quota - b.filled, 0)} needed
-                      </Chip>
-                    </li>
-                  ))}
+                  {list
+                    .filter((b) => b.quota > b.filled)
+                    .map((b) => (
+                      <li key={b.key}>
+                        <Chip>
+                          {b.role} · {b.quota - b.filled} needed
+                        </Chip>
+                      </li>
+                    ))}
                 </ul>
               }
             />
@@ -420,7 +422,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
     n: who.length,
     onSelect: () => askApprove(who, "all"),
   });
-  const scopes = [
+  const scopes: [Scope, ...Scope[]] = [
     scope("all", "Everything", idsIn(placesFor)),
     ...(mode === "zones"
       ? [
@@ -431,20 +433,38 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         ]
       : roleBlocks.map((b) => scope(b.key, b.role, idsIn([b])))),
   ];
+  const nobody = waiting === 0 ? "No pending applicants" : "No one matches your search";
   const inView = [...visible(placesFor), ...leftovers.flatMap((b) => b.candidates)];
 
   return (
     <div className="flex flex-col gap-4">
-      {waiting > 0 && (
-        <AiToolbar
-          view={mode === "zones" && !staffed ? { value: view, onChange: onView } : undefined}
-          query={q}
-          onQuery={setQ}
-        >
-          <BulkRejectButton onClick={() => setBulk(inView)} />
-          <ScopeButton label="Accept all" scopes={scopes} />
-        </AiToolbar>
-      )}
+      <AiToolbar
+        view={{
+          value: mode === "zones" ? view : "list",
+          onChange: onView,
+          off:
+            mode === "role"
+              ? "The board is only available by zone"
+              : waiting === 0
+                ? "No pending applicants"
+                : staffed
+                  ? "All places are filled"
+                  : undefined,
+        }}
+        empty={waiting === 0}
+        query={q}
+        onQuery={setQ}
+      >
+        <BulkRejectButton
+          onClick={() => setBulk(inView)}
+          off={inView.length > 0 ? undefined : nobody}
+        />
+        <ScopeButton
+          label="Accept all"
+          scopes={scopes}
+          none={inView.length > 0 ? "No suggested applicants left" : nobody}
+        />
+      </AiToolbar>
 
       <BulkToolbar
         kind="pending"
@@ -459,10 +479,14 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
       {notice}
       {content}
 
-      {leftovers.length > 0 && (
+      {waiting > 0 && (
         <UnassignedBar
           byRole={leftovers}
-          subtitle="Applicants without a suggested place."
+          subtitle={
+            noPlace.length > 0
+              ? "Applicants without a suggested place."
+              : "Everyone has a suggested place."
+          }
           count={applicants}
           defaultOpen={staffed}
           forceOpen={!!needle}

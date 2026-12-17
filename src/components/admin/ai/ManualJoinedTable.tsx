@@ -53,13 +53,9 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
   const picked = rows.filter((r) => selected.has(r.c.id));
   const ids = picked.map((r) => r.c.id);
   const done = () => setSelected(new Set());
-  if (all.length === 0)
-    return (
-      <EmptyState icon={Users} title="No crew yet" body="Applicants you accept will appear here." />
-    );
   return (
     <div className="flex flex-col gap-4">
-      <SearchBox value={q} onChange={setQ} />
+      <SearchBox value={q} onChange={setQ} disabled={all.length === 0} />
       <BulkToolbar
         kind="joined"
         count={ids.length}
@@ -86,7 +82,13 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
           done();
         }}
       />
-      {rows.length === 0 ? (
+      {all.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="No crew yet"
+          body="Applicants you accept will appear here."
+        />
+      ) : rows.length === 0 ? (
         <NoMatches query={q} onClear={() => setQ("")} />
       ) : (
         <div className="overflow-x-auto rounded-card border border-border bg-background">

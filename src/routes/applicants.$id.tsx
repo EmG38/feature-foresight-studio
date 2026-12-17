@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { ActionButton } from "@/components/ui/why-off";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import {
@@ -136,11 +137,14 @@ function ProfilePage() {
             <Button variant="neutral" size="icon" type="button" aria-label="Download profile">
               <Download className="h-4 w-4" />
             </Button>
-            {!editing && (
-              <Button variant="neutral" size="ds-md" type="button" onClick={() => setEditing(true)}>
-                Edit Profile
-              </Button>
-            )}
+            <ActionButton
+              variant="neutral"
+              size="ds-md"
+              off={editing ? "You're already editing this profile" : undefined}
+              onClick={() => setEditing(true)}
+            >
+              Edit Profile
+            </ActionButton>
             <Button variant="neutral" size="ds-md" type="button">
               Pending Requests
             </Button>

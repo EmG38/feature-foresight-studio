@@ -22,7 +22,10 @@ interface Props {
   onSelected: (next: Set<string>) => void;
 }
 
-/** Last section of every AI view: people there is no place for, so nobody gets lost. */
+/**
+ * Last section of every AI view: people there is no place for, so nobody gets lost. It stays, with its
+ * buttons off, when nobody is in it.
+ */
 export function UnassignedBar({
   byRole,
   subtitle,
@@ -36,8 +39,8 @@ export function UnassignedBar({
   onSelected,
 }: Props) {
   const [expanded, setExpanded] = useState(defaultOpen);
-  const open = expanded || forceOpen;
   const total = byRole.reduce((n, g) => n + g.candidates.length, 0);
+  const open = total > 0 && (expanded || forceOpen);
   return (
     <section
       aria-label="Unassigned"
@@ -52,8 +55,10 @@ export function UnassignedBar({
         <button
           type="button"
           aria-expanded={open}
+          disabled={total === 0}
+          title={total === 0 ? "No one is unassigned" : undefined}
           onClick={() => setExpanded(!open)}
-          className="flex min-w-72 flex-1 items-start gap-2 text-left"
+          className="flex min-w-72 flex-1 items-start gap-2 text-left disabled:cursor-not-allowed"
         >
           <ChevronDown
             className={cn(

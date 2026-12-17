@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Shuffle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ActionButton } from "@/components/ui/why-off";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 
 interface Props {
@@ -10,13 +11,15 @@ interface Props {
   /** Places filled in the whole event. */
   progress: { filled: number; quota: number };
   onRules: () => void;
-  /** Left out when there is nothing to reshuffle. */
-  onReshuffle?: (() => void) | undefined;
+  onReshuffle: () => void;
+  /** Why there is nothing to reshuffle now. */
+  reshuffleOff?: string | undefined;
   onExit: () => void;
   children: ReactNode;
 }
 
-const GLASS = "border-white/60 bg-white/10 text-white hover:border-white hover:text-white";
+const GLASS =
+  "border-white/60 bg-white/10 text-white hover:border-white hover:text-white disabled:border-white/25 disabled:bg-white/5 disabled:text-white/45";
 
 /**
  * AI mode wrapper: the same table area, with a purple glow pulsing around this section only
@@ -28,6 +31,7 @@ export function AiModeFrame({
   progress: { filled, quota },
   onRules,
   onReshuffle,
+  reshuffleOff,
   onExit,
   children,
 }: Props) {
@@ -64,17 +68,14 @@ export function AiModeFrame({
           >
             How scoring works
           </Button>
-          {onReshuffle && (
-            <Button
-              variant="brand-outline"
-              size="ds-36"
-              type="button"
-              onClick={onReshuffle}
-              className={GLASS}
-            >
-              <Shuffle className="h-3.5 w-3.5" /> Reshuffle
-            </Button>
-          )}
+          <ActionButton
+            variant="brand-outline"
+            off={reshuffleOff}
+            onClick={onReshuffle}
+            className={GLASS}
+          >
+            <Shuffle className="h-3.5 w-3.5" /> Reshuffle
+          </ActionButton>
           <Button
             variant="brand-outline"
             size="ds-36"

@@ -10,7 +10,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
-import { overCapacity, zoneFilled, zoneQuota } from "@/lib/crew-match/data";
+import { isZoneFull, overCapacity, zoneFilled, zoneQuota } from "@/lib/crew-match/data";
 import { crew } from "@/lib/crew-match/copy";
 import { NO_RESULTS_QUERY, type ScenarioOption } from "@/lib/crew-match/scenarios";
 import { ZONES } from "@/lib/crew-match/zones";
@@ -243,20 +243,28 @@ function CrewMatchPage() {
             ))}
           </div>
           <div className="ml-auto">
-            {tab === "Pending" && !aiOn && (
+            {tab === "Pending" && (
               <AiTriggerButton
                 onClick={() =>
                   proposal === 2 ? setAi({ tab: "Pending", mode: "zones" }) : setSetupOpen(true)
                 }
-                disabled={pendingCount === 0}
+                off={
+                  aiOn
+                    ? "AI mode is already on"
+                    : pendingCount === 0
+                      ? "No pending applicants"
+                      : undefined
+                }
               >
                 Suggest with AI
               </AiTriggerButton>
             )}
-            {tab === "Joined" && !aiOn && (
+            {tab === "Joined" && (
               <AiTriggerButton
                 onClick={() => setAi({ tab: "Joined" })}
-                disabled={counts.Joined === 0}
+                off={
+                  aiOn ? "AI mode is already on" : counts.Joined === 0 ? "No crew yet" : undefined
+                }
               >
                 Split into zones with AI
               </AiTriggerButton>
@@ -273,7 +281,18 @@ function CrewMatchPage() {
               note="Nothing is sent until you accept"
               progress={ai.mode === "zones" ? inZones : inRoles}
               onRules={() => setRulesOpen(true)}
-              onReshuffle={pendingCount > 0 ? reshuffle : undefined}
+              onReshuffle={reshuffle}
+              reshuffleOff={
+                pendingCount === 0
+                  ? "No applicants left to reshuffle"
+                  : (
+                        ai.mode === "zones"
+                          ? groups.every(isZoneFull)
+                          : inRoles.filled === inRoles.quota
+                      )
+                    ? "All places are filled"
+                    : undefined
+              }
               onExit={() => setAi(null)}
             >
               <AiPendingByRole
@@ -307,10 +326,17 @@ function CrewMatchPage() {
           {tab === "Joined" && ai?.tab === "Joined" && (
             <AiModeFrame
               title="AI zone split"
-              note="Nothing changes until you confirm"
+              note="Nothing changes until you accept"
               progress={inZones}
               onRules={() => setRulesOpen(true)}
-              onReshuffle={unzoned > 0 && !showOver ? reshuffle : undefined}
+              onReshuffle={reshuffle}
+              reshuffleOff={
+                unzoned === 0
+                  ? "No crew waiting for a zone"
+                  : showOver
+                    ? "Show all crew first"
+                    : undefined
+              }
               onExit={() => setAi(null)}
             >
               {zone && (

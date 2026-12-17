@@ -212,8 +212,8 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setPlaced((p) => [...moved, ...p]);
     notifyAfterPopup(
       moved.length === 1
-        ? `${moved[0]!.candidate.name} assigned to ${moved[0]!.zone}`
-        : `${crew(moved.length)} assigned to zones`,
+        ? `${moved[0]!.candidate.name} placed in ${moved[0]!.zone}`
+        : `${crew(moved.length)} placed in zones`,
       prev,
     );
   };

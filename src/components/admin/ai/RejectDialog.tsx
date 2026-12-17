@@ -1,17 +1,24 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { ActionButton } from "@/components/ui/why-off";
 import { PopupModal } from "@/components/ui/popup-modal";
 import { LOW_SCORE, type Candidate } from "@/lib/crew-match/data";
 import { applicants, crew } from "@/lib/crew-match/copy";
 import { cn } from "@/lib/utils";
 import { Select } from "./Select";
 
-/** Opens the bulk rejection of the view. Once per view, and always there, also when nobody matches. */
-export function BulkRejectButton({ onClick }: { onClick: () => void }) {
+/** Opens the bulk rejection of the view. Once per view, and always there. */
+export function BulkRejectButton({
+  onClick,
+  off,
+}: {
+  onClick: () => void;
+  /** Why there is nobody to reject. */
+  off?: string | undefined;
+}) {
   return (
-    <Button variant="danger-outline" size="ds-36" type="button" onClick={onClick}>
+    <ActionButton variant="danger-outline" off={off} onClick={onClick}>
       Bulk rejection
-    </Button>
+    </ActionButton>
   );
 }
 
@@ -84,7 +91,7 @@ export function RejectDialog({
             : "They'll move to Removed, and their place opens again."
       }
       confirmLabel={verb}
-      confirmDisabled={!!scope && ids.length === 0}
+      confirmOff={scope && ids.length === 0 ? "No one scores below this" : undefined}
       onConfirm={() => {
         onReject(reason.trim(), ids);
         onClose();

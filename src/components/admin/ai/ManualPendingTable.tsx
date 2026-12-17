@@ -63,15 +63,14 @@ export function ManualPendingTable({ pending, initialQuery = "" }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      {anyone && (
-        <SearchBox
-          value={q}
-          onChange={(v) => {
-            setQ(v);
-            setPage(0);
-          }}
-        />
-      )}
+      <SearchBox
+        value={q}
+        disabled={!anyone}
+        onChange={(v) => {
+          setQ(v);
+          setPage(0);
+        }}
+      />
       <BulkToolbar
         kind="pending"
         count={ids.length}
