@@ -4,6 +4,7 @@ import { ApplicantDetailDialog } from "@/components/admin/ApplicantDetailDialog"
 import { ScoreHeading, TierChip } from "@/components/admin/TierChip";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { dayLabel } from "@/lib/crew-match/copy";
 import { initials, type Candidate, type Role, type ZoneGroup } from "@/lib/crew-match/data";
 import { applicantMeta, whyPerson } from "@/lib/crew-match/score";
 
@@ -16,12 +17,14 @@ interface Props {
   actions: (c: Candidate) => ReactNode;
   /** Their shift, when it isn't the one they applied for. */
   shiftOf?: ((c: Candidate) => string | undefined) | undefined;
+  /** Joined: the day they joined. Without it the table shows the request date. */
+  joinedOf?: ((c: Candidate) => Date | undefined) | undefined;
   /** Set when these people are in, or suggested for, one zone. */
   zone?: ZoneGroup | undefined;
 }
 
 /**
- * The one table of every AI view: checkbox, ID, Applicant, Shift, Score, Actions.
+ * The one table of every AI view: checkbox, ID, Applicant, date, Shift, Score, Actions.
  * The role header above it has the select-all checkbox.
  */
 export function ApplicantTable({
@@ -31,6 +34,7 @@ export function ApplicantTable({
   onSelected,
   actions,
   shiftOf,
+  joinedOf,
   zone,
 }: Props) {
   const toggle = (id: string) => {
@@ -42,34 +46,42 @@ export function ApplicantTable({
   return (
     <TooltipProvider delayDuration={350}>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] table-fixed text-sm">
+        <table className="w-full min-w-[760px] table-fixed text-sm">
           <thead className="bg-muted text-xs text-neutral-muted">
             <tr className="text-left">
               <th className="w-12 px-4 py-3">
                 <span className="sr-only">Select</span>
               </th>
-              <th className="w-[16%] px-3 py-3 font-medium">ID</th>
+              <th className="w-[12%] px-3 py-3 font-medium">ID</th>
               <th className="px-3 py-3 font-medium">Applicant</th>
-              <th className="w-[16%] px-3 py-3 font-medium">Shift</th>
-              <th className="w-[16%] px-3 py-3 font-medium">
+              <th className="w-[15%] px-3 py-3 font-medium">
+                {joinedOf ? "Joined date" : "Request date"}
+              </th>
+              <th className="w-[13%] px-3 py-3 font-medium">Shift</th>
+              <th className="w-[13%] px-3 py-3 font-medium">
                 <ScoreHeading />
               </th>
               <th className="w-24 px-3 py-3 text-center font-medium">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {people.map((c) => (
-              <Row
-                key={c.id}
-                c={c}
-                role={role}
-                selected={selected.has(c.id)}
-                onToggle={() => toggle(c.id)}
-                shift={shiftOf?.(c) ?? applicantMeta(c.id, c.score).shift}
-                actions={actions(c)}
-                zone={zone}
-              />
-            ))}
+            {people.map((c) => {
+              const meta = applicantMeta(c.id, c.score);
+              const joined = joinedOf?.(c);
+              return (
+                <Row
+                  key={c.id}
+                  c={c}
+                  role={role}
+                  selected={selected.has(c.id)}
+                  onToggle={() => toggle(c.id)}
+                  shift={shiftOf?.(c) ?? meta.shift}
+                  date={joinedOf ? (joined ? dayLabel(joined) : "–") : meta.requestDate}
+                  actions={actions(c)}
+                  zone={zone}
+                />
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -82,6 +94,7 @@ function Row({
   role,
   selected,
   onToggle,
+  date,
   shift,
   actions,
   zone,
@@ -90,6 +103,7 @@ function Row({
   role: Role;
   selected: boolean;
   onToggle: () => void;
+  date: string;
   shift: string;
   actions: ReactNode;
   zone?: ZoneGroup | undefined;
@@ -127,6 +141,7 @@ function Row({
           </TooltipContent>
         </Tooltip>
       </td>
+      <td className="whitespace-nowrap px-3 py-3">{date}</td>
       <td className="px-3 py-3">{shift}</td>
       <td className="px-3 py-3">
         <TierChip c={c} onClick={c.score != null ? () => setDetailsOpen(true) : undefined} />

@@ -18,6 +18,8 @@ interface Props {
   /** "3 applicants" in Pending, "3 crew members" in Joined. */
   count: (n: number) => string;
   shiftOf?: ((c: Candidate) => string | undefined) | undefined;
+  /** Joined: the day they joined. Without it the tables show the request date. */
+  joinedOf?: ((c: Candidate) => Date | undefined) | undefined;
   selected: Set<string>;
   onSelected: (next: Set<string>) => void;
 }
@@ -35,6 +37,7 @@ export function UnassignedBar({
   rowActions,
   count,
   shiftOf,
+  joinedOf,
   selected,
   onSelected,
 }: Props) {
@@ -100,6 +103,7 @@ export function UnassignedBar({
                 onSelected={onSelected}
                 actions={rowActions}
                 shiftOf={shiftOf}
+                joinedOf={joinedOf}
               />
             </section>
           ))}

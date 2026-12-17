@@ -161,7 +161,9 @@ function Suggestions({
   const [bulk, setBulk] = useState<Candidate[] | null>(null);
   const left = preview.left.map((j) => j.candidate).filter(found);
   const leftIds = left.map((c) => c.id);
-  const shiftOf = (c: Candidate) => joined.find((j) => j.candidate.id === c.id)?.shift;
+  const entryOf = (c: Candidate) => joined.find((j) => j.candidate.id === c.id);
+  const shiftOf = (c: Candidate) => entryOf(c)?.shift;
+  const joinedOf = (c: Candidate) => entryOf(c)?.date;
   const unassigned = ROLES.map((role) => ({
     role,
     candidates: preview.left
@@ -290,6 +292,7 @@ function Suggestions({
           onSelected={setSelected}
           actions={actions}
           shiftOf={shiftOf}
+          joinedOf={joinedOf}
           zone={g}
         />
       </section>
@@ -463,6 +466,7 @@ function Suggestions({
         }
         count={crew}
         shiftOf={shiftOf}
+        joinedOf={joinedOf}
         defaultOpen
         forceOpen={!!needle}
         selected={selected}

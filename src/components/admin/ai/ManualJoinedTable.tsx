@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
 import { SearchBox } from "./SearchBox";
 import { initials, type JoinedEntry, type MovedEntry, type Role } from "@/lib/crew-match/data";
+import { dayLabel } from "@/lib/crew-match/copy";
 import { applicantMeta } from "@/lib/crew-match/score";
 
 interface Props {
@@ -113,7 +114,7 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
                 <th className="px-3 py-3 font-medium">Role</th>
                 <th className="px-3 py-3 font-medium">Shift</th>
                 <th className="px-3 py-3 font-medium">Zone</th>
-                <th className="px-3 py-3 font-medium">Joined</th>
+                <th className="px-3 py-3 font-medium">Joined date</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -178,7 +179,7 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
 
 /** The date, and on hover who accepted them and how. */
 function JoinedDate({ date, label }: { date: Date; label: string | null }) {
-  const text = date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const text = dayLabel(date);
   if (!label) return <>{text}</>;
   return (
     <TooltipProvider delayDuration={150}>
