@@ -1,5 +1,5 @@
 import { useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
-import { CircleCheck, Inbox, UserSearch } from "lucide-react";
+import { CircleCheck, Inbox, MapPinOff, UserSearch, UserX } from "lucide-react";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { Chip } from "@/components/admin/Chip";
@@ -56,15 +56,34 @@ interface Block {
   spare?: boolean;
 }
 
+/** The people left over: without zones, what they miss is an open role, not a zone. */
+const LEFTOVERS = {
+  zones: {
+    name: "Unassigned",
+    icon: MapPinOff,
+    subtitle: "Applicants without a suggested place.",
+    empty: "Everyone has a suggested place.",
+    none: "No one is unassigned",
+  },
+  role: {
+    name: "No matching role",
+    icon: UserX,
+    subtitle: "Applicants who don't fit any open role.",
+    empty: "Everyone fits an open role.",
+    none: "Everyone fits an open role",
+  },
+};
+
 /**
  * AI mode on Pending, drawn in the manual table layout: one section per role, and by zone the same
  * sections grouped under each zone. Every section gets exactly the people it still needs; the rest
- * are in the unassigned bar. A place someone leaves stays open until the admin reshuffles.
+ * are in the bar at the end (Unassigned, or No matching role). A place someone leaves stays open until the admin reshuffles.
  * Every accept, for one person or many, opens the same pop-up.
  */
 export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice, handle }: Props) {
   const { pending, groups, joined, placed, rejected, removed, approve, rejectMany } =
     useCrewMatch();
+  const rest = LEFTOVERS[mode];
   const [q, setQ] = useState(initialQuery);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [openCell, setOpenCell] = useState<string | null>(null);
@@ -161,6 +180,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
       role: Role;
       groupId?: string | undefined;
       noZone?: boolean | undefined;
+      noRole?: boolean | undefined;
       suggested: boolean;
     }
   >();
@@ -171,6 +191,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         role: b.role,
         groupId: b.groupId,
         noZone: mode === "zones" && !!b.spare,
+        noRole: mode === "role" && !!b.spare,
         suggested: !b.spare,
       });
   }
@@ -251,7 +272,9 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         {nobody && (
           <p className="px-4 py-4 text-sm text-neutral-muted">No one here matches your search.</p>
         )}
-        {isOpen && !narrowed && rows.length > 0 && gap > 0 && left > 0 && <OpenPlaces n={gap} />}
+        {isOpen && !narrowed && rows.length > 0 && gap > 0 && left > 0 && (
+          <OpenPlaces n={gap} from={rest.name} />
+        )}
         {isOpen && rows.length === 0 && !narrowed && (panel || !nested || need > 0) && (
           <EmptyState
             nested
@@ -270,7 +293,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
             {...(need > 0 && {
               body:
                 left > 0
-                  ? "Reshuffle, or pick someone from Unassigned."
+                  ? `Reshuffle, or pick someone from ${rest.name}.`
                   : elsewhere
                     ? "They're all suggested for other zones."
                     : "New applicants will appear here.",
@@ -323,7 +346,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
               title={refill ? "No suggestions for this zone" : "No applicants for this zone"}
               body={
                 refill
-                  ? "Reshuffle, or pick someone from Unassigned."
+                  ? `Reshuffle, or pick someone from ${rest.name}.`
                   : "New applicants will appear here."
               }
               action={
@@ -422,7 +445,10 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
           ),
           scope("none", "No zone", leftoverIds),
         ]
-      : roleBlocks.map((b) => scope(b.key, b.role, idsIn([b])))),
+      : [
+          ...roleBlocks.map((b) => scope(b.key, b.role, idsIn([b]))),
+          scope("none", rest.name, leftoverIds),
+        ]),
   ];
   const nobody = waiting === 0 ? "No pending applicants" : "No one matches your search";
   const inView = [...visible(placesFor), ...leftovers.flatMap((b) => b.candidates)];
@@ -473,11 +499,10 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
       {waiting > 0 && (
         <UnassignedBar
           byRole={leftovers}
-          subtitle={
-            noPlace.length > 0
-              ? "Applicants without a suggested place."
-              : "Everyone has a suggested place."
-          }
+          name={rest.name}
+          icon={rest.icon}
+          subtitle={noPlace.length > 0 ? rest.subtitle : rest.empty}
+          none={rest.none}
           defaultOpen={staffed}
           forceOpen={!!needle}
           selected={selected}
@@ -503,6 +528,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         variant={approving.from === "row" ? "approve" : "accept"}
         allowChange={approving.from !== "all"}
         zones={groups}
+        laterLabel={mode === "role" ? "Assign later" : undefined}
         onClose={() => setApproving((a) => ({ ...a, targets: [] }))}
         onApprove={(change, zone) => {
           const zoneOf: Record<string, string | null> = {};

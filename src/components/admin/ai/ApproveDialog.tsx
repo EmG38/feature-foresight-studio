@@ -24,6 +24,8 @@ export interface ApproveTarget {
   groupId?: string | undefined;
   /** No zone has a place for them: they join without one. */
   noZone?: boolean | undefined;
+  /** By role: they don't fit any open role. */
+  noRole?: boolean | undefined;
 }
 
 export type RoleChange = { role: Role; shift: string };
@@ -40,6 +42,8 @@ interface Props {
   allowChange?: boolean;
   /** The zones to choose from. Starts on the zone the people are shown in, if there is one. */
   zones?: ZoneGroup[] | undefined;
+  /** The choice that picks no zone. By role it says "Assign later": that view has no zones. */
+  laterLabel?: string | undefined;
   /** Cancelled, or the success state has finished. */
   onClose: () => void;
   /** Runs at once on confirm; the pop-up then shows the success check and calls onClose. */
@@ -92,6 +96,7 @@ export function ApproveDialog({
   variant = "approve",
   allowChange = variant === "approve",
   zones,
+  laterLabel = "No zone yet",
   onClose,
   onApprove,
 }: Props) {
@@ -160,7 +165,7 @@ export function ApproveDialog({
       options={[
         ...(ownZone ? [{ value: OWN_ZONE, label: "Suggested zones" }] : []),
         ...choices,
-        { value: NO_ZONE, label: "No zone yet" },
+        { value: NO_ZONE, label: laterLabel },
       ]}
       onChange={setZone}
     />
@@ -179,7 +184,9 @@ export function ApproveDialog({
       : `Accept ${who}?`;
   const description = place
     ? "They'll be notified. You can change the zone later in Joined."
-    : "They'll move to Joined. You can change their role and zone there.";
+    : n > 0 && shown.targets.every((t) => t.noRole)
+      ? `${n === 1 ? "This applicant doesn't" : "These applicants don't"} fit any open role. They'll move to Joined, where you can change their role.`
+      : "They'll move to Joined. You can change their role and zone there.";
 
   return (
     <PopupModal

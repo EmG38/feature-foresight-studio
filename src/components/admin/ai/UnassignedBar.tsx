@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ChevronDown, MapPinOff } from "lucide-react";
+import { ChevronDown, MapPinOff, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Candidate, Role } from "@/lib/crew-match/data";
 import { ApplicantTable } from "./ApplicantTable";
@@ -8,7 +8,12 @@ import { RoleHeader } from "./RoleHeader";
 
 interface Props {
   byRole: { role: Role; candidates: Candidate[] }[];
+  /** "No matching role" where there are no zones. */
+  name?: string;
+  icon?: LucideIcon;
   subtitle: string;
+  /** Why it can't be opened when nobody is in it. */
+  none?: string;
   defaultOpen: boolean;
   /** A search is on: always show the people it found. */
   forceOpen?: boolean;
@@ -28,7 +33,10 @@ interface Props {
  */
 export function UnassignedBar({
   byRole,
+  name = "Unassigned",
+  icon: Icon = MapPinOff,
   subtitle,
+  none = "No one is unassigned",
   defaultOpen,
   forceOpen = false,
   actions,
@@ -43,7 +51,7 @@ export function UnassignedBar({
   const open = total > 0 && (expanded || forceOpen);
   return (
     <section
-      aria-label="Unassigned"
+      aria-label={name}
       className="overflow-hidden rounded-card border border-[#E9E3FF] bg-background"
     >
       <div
@@ -56,7 +64,7 @@ export function UnassignedBar({
           type="button"
           aria-expanded={open}
           disabled={total === 0}
-          title={total === 0 ? "No one is unassigned" : undefined}
+          title={total === 0 ? none : undefined}
           onClick={() => setExpanded(!open)}
           className="flex min-w-72 flex-1 items-start gap-2 text-left disabled:cursor-not-allowed"
         >
@@ -66,9 +74,11 @@ export function UnassignedBar({
               !open && "-rotate-90",
             )}
           />
-          <MapPinOff className="mt-1 h-4 w-4 shrink-0 text-neutral-muted" />
+          <Icon className="mt-1 h-4 w-4 shrink-0 text-neutral-muted" />
           <span>
-            <span className="block text-base font-bold text-[#3B0764]">Unassigned ({total})</span>
+            <span className="block text-base font-bold text-[#3B0764]">
+              {name} ({total})
+            </span>
             <span className="block text-sm text-neutral-muted">{subtitle}</span>
           </span>
         </button>
@@ -85,7 +95,7 @@ export function UnassignedBar({
                 role={role}
                 select={
                   <SelectRows
-                    label={`Select all unassigned ${role}`}
+                    label={`Select all ${name.toLowerCase()} ${role}`}
                     people={candidates}
                     selected={selected}
                     onSelected={onSelected}
