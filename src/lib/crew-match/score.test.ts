@@ -2,13 +2,7 @@ import { describe, expect, it } from "vitest";
 import { READY_SCORE, scoreFactors } from "./score";
 import { SCENARIOS, scenarioData, type ScenarioId } from "./scenarios";
 
-const IDS = [
-  ...new Set(
-    Object.values(SCENARIOS)
-      .flat()
-      .map((s) => s.id),
-  ),
-];
+const IDS = [...new Set(Object.values(SCENARIOS).flat())];
 const everyone = (id: ScenarioId) => {
   const d = scenarioData(id);
   return [

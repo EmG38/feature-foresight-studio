@@ -607,7 +607,6 @@ const NAMES: string[] = (() => {
 })();
 /** Where each mock list starts taking names, so no two people ever share one. */
 const JOINED_NAMES = 220;
-export const REMOVED_NAMES = 500;
 const NAT = ["Saudi Arabia", "Saudi Arabia", "Saudi Arabia", "Yemen", "Egypt", "Jordan"];
 const REASONS: Record<Candidate["tier"], string[]> = {
   ready: [
@@ -1154,7 +1153,7 @@ export function overCapacity(
 }
 
 /** Mock people who already joined, so many per role. */
-export const joinedCrew = (counts: [Role, number][], firstName = JOINED_NAMES): JoinedEntry[] =>
+export const joinedCrew = (counts: [Role, number][]): JoinedEntry[] =>
   counts
     .flatMap(([r, n]) => Array.from({ length: n }, () => r))
     .map((r, i) => ({
@@ -1169,7 +1168,7 @@ export const joinedCrew = (counts: [Role, number][], firstName = JOINED_NAMES): 
         id: `j${i}`,
         staffId: `#${110800 + i * 13}`,
         nationality: NAT[(i * 2) % NAT.length]!,
-        name: NAMES[firstName + i]!,
+        name: NAMES[JOINED_NAMES + i]!,
         tier: i % 4 === 3 ? "review" : "ready",
         // Every eighth person joined with a score under 40, for example through a manual approve.
         score: i % 8 === 7 ? 31 + (i % 7) : i % 4 === 3 ? 58 + (i % 16) : 97 - (i % 16),

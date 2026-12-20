@@ -179,7 +179,7 @@ describe("Suggest by role", () => {
   });
 });
 
-const ALL = [...new Set(Object.values(SCENARIOS).flatMap((l) => l.map((s) => s.id)))];
+const ALL = [...new Set(Object.values(SCENARIOS).flat())];
 
 describe("scenarios", () => {
   it("starts with joined crew who have no zone, and the AI can place all of them", () => {
@@ -212,22 +212,40 @@ describe("scenarios", () => {
     expect(short.some((r) => r.filled === 0 && r.candidates.length === 0)).toBe(true);
     expect(cells.some((r) => r.candidates.some((c) => c.tier === "review"))).toBe(true);
   });
-  it("every scenario has a zone, and only the two over-capacity ones are over capacity", () => {
+  it("every scenario has a zone, and only one is over capacity", () => {
     for (const id of ALL) {
       const d = scenarioData(id);
       expect(d.groups.length).toBeGreaterThan(0);
       expect(overCapacity(d.groups, d.joined, d.placed).total).toBe(
-        id === "overCapacity" ? 8 : id === "extraCrew" ? 7 : 0,
+        id === "overCapacity" ? 8 : 0,
       );
     }
+  });
+  it("only the scenarios about filled places start with any, and each has a person in it", () => {
+    const some = ["someFilled", "fullZone", "allFilled", "oneZoneFilled", "overCapacity", "allZoned"];
+    for (const id of ALL) {
+      const d = scenarioData(id);
+      const filled = d.groups.flatMap((g) => g.roles).reduce((n, r) => n + r.filled, 0);
+      expect(filled > 0, id).toBe(some.includes(id));
+      expect(d.placed, id).toHaveLength(filled);
+      for (const g of d.groups)
+        for (const r of g.roles)
+          expect(d.placed.filter((p) => p.zone === g.zone && p.role === r.role)).toHaveLength(
+            r.filled,
+          );
+    }
+  });
+  it("by role offers nothing about zones", () => {
+    for (const id of ["oneZone", "oneZoneFilled", "fullZone", "emptyZone"] as const)
+      expect(SCENARIOS.role).not.toContain(id);
   });
   it("each empty or full case really is one", () => {
     const people = (id: ScenarioId) => scenarioData(id).pending.flatMap((p) => p.candidates);
     expect(people("noPending")).toEqual([]);
     expect(scenarioData("allZoned").joined).toEqual([]);
     expect([...scenarioData("noJoined").joined, ...scenarioData("noJoined").placed]).toEqual([]);
-    expect(scenarioData("noRejected").rejected).toEqual([]);
-    expect(scenarioData("someRemoved").removed).toHaveLength(3);
+    expect(scenarioData("allKept").joined.every((j) => j.keptWithoutZone)).toBe(true);
+    expect(scenarioData("fullZone").groups.filter(isZoneFull)).toHaveLength(1);
     expect(scenarioData("allFilled").groups.every(isZoneFull)).toBe(true);
     expect(people("headsUp").filter((c) => c.headsUp).length).toBeGreaterThan(50);
 
@@ -263,10 +281,12 @@ describe("zones get exactly what they need", () => {
     }
   });
   it("Joined: fills every role to its exact need, and only the extras have no place", () => {
-    const d = scenarioData("extraCrew");
+    const d = scenarioData("enoughCrew");
     const s = splitIntoZones(d.groups, d.joined, now);
     for (const g of s.groups) for (const r of g.roles) expect(r.filled).toBe(r.quota);
-    expect(s.joined).toHaveLength(7);
+    expect(s.joined).toEqual([]);
+    const over = scenarioData("overCapacity");
+    expect(splitIntoZones(over.groups, over.joined, now).joined).toHaveLength(8);
   });
   it("a full event leaves every applicant unassigned, with 5 zones or 1", () => {
     for (const id of ["allFilled", "oneZoneFilled"] as const) {
@@ -332,18 +352,18 @@ describe("a place someone leaves stays open", () => {
   });
 
   it("Joined: everyone planned is in their zone, the rest have no place", () => {
-    const x = scenarioData("extraCrew");
+    const x = scenarioData("overCapacity");
     const plan = suggestForJoined(x.groups, x.joined);
     const { placed, left } = joinedByZone(x.groups, x.joined, plan);
     expect(placed).toHaveLength(plan.size);
-    expect(left).toHaveLength(7);
+    expect(left).toHaveLength(8);
     const gone = placed[0]!.entry.candidate.id;
     const again = joinedByZone(
       x.groups,
       x.joined.filter((j) => j.candidate.id !== gone),
       plan,
     );
-    expect([again.placed.length, again.left.length]).toEqual([plan.size - 1, 7]);
+    expect([again.placed.length, again.left.length]).toEqual([plan.size - 1, 8]);
   });
 });
 

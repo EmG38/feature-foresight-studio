@@ -1,5 +1,5 @@
 import { useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
-import { CircleCheck, MapPin } from "lucide-react";
+import { CircleCheck, MapPin, Users } from "lucide-react";
 import { ActionButton } from "@/components/ui/why-off";
 import { dsToast } from "@/components/ui/ds-toast";
 import {
@@ -58,6 +58,7 @@ interface Props {
   /** The same suggestions as a list of zones, or on a board. */
   view: AiView;
   onView: (v: AiView) => void;
+  initialQuery?: string;
   /** Hints for the whole view, under the toolbar. */
   notice?: ReactNode;
   /** Lets the AI bar's Reshuffle button reach these suggestions. */
@@ -109,6 +110,7 @@ function Suggestions({
   onlyOver,
   view,
   onView,
+  initialQuery = "",
   notice,
   handle,
   onConfirm,
@@ -117,7 +119,8 @@ function Suggestions({
   onConfirm: (items: Suggestion[]) => void;
   onEdit: (who: PlacementTarget) => void;
 }) {
-  const { assignZone, removeJoined, rejectJoined, editRole, keepWithoutZone } = useCrewMatch();
+  const { placed, assignZone, removeJoined, rejectJoined, editRole, keepWithoutZone } =
+    useCrewMatch();
   const waiting = useMemo(() => joined.filter((j) => !j.keptWithoutZone), [joined]);
   // A place someone leaves stays open until the admin reshuffles.
   const [plan, setPlan] = useState(() => suggestForJoined(groups, waiting));
@@ -134,7 +137,7 @@ function Suggestions({
     },
   }));
   const tagging = useTagPopup();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuery);
   const needle = q.trim().toLowerCase().replace(/^#/, "");
   const found = (c: Candidate) =>
     !needle ||
@@ -401,6 +404,12 @@ function Suggestions({
             icon={MapPin}
             title="No one is waiting for a zone"
             body={`${crew(joined.length)} kept without a zone. You can assign them in Joined anytime.`}
+          />
+        ) : placed.length === 0 ? (
+          <EmptyState
+            icon={Users}
+            title="No crew yet"
+            body="Applicants you accept will appear here."
           />
         ) : (
           <EmptyState

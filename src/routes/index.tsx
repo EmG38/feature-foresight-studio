@@ -12,7 +12,13 @@ import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
 import { isZoneFull, overCapacity, zoneFilled, zoneQuota } from "@/lib/crew-match/data";
 import { crew } from "@/lib/crew-match/copy";
-import { NO_RESULTS_QUERY, type ScenarioOption } from "@/lib/crew-match/scenarios";
+import {
+  BLANK_SCENARIOS,
+  NO_RESULTS_QUERY,
+  SCENARIOS,
+  type ScenarioId,
+  type ScenarioView,
+} from "@/lib/crew-match/scenarios";
 import { ZONES } from "@/lib/crew-match/zones";
 import { AiTriggerButton } from "@/components/admin/ai/AiTriggerButton";
 import { AiModeFrame } from "@/components/admin/ai/AiModeFrame";
@@ -69,6 +75,8 @@ const EVENT_TABS = [
 ];
 const TABS = ["Pending", "Joined", "Rejected", "Removed"] as const;
 type Tab = (typeof TABS)[number];
+const viewOf = (ai: NonNullable<AiState>): ScenarioView =>
+  ai.tab === "Joined" ? "joined" : ai.mode;
 type AiState = null | { tab: "Pending"; mode: SuggestMode } | { tab: "Joined" };
 
 function CrewMatchPage() {
@@ -99,25 +107,34 @@ function CrewMatchPage() {
   const suggestions = useRef<Reshuffler>(null);
   const reshuffle = () => suggestions.current?.reshuffle();
   const switchProposal = (next: 1 | 2) => {
-    setAi(null);
+    exitAi();
     navigate({ search: (s) => ({ ...s, p: next === 1 ? undefined : next }) });
   };
   const onlyZone = groups.length === 1 ? groups[0] : undefined;
-  const setTab = (t: Tab) => {
-    setTabRaw(t);
-    setOnlyOver(false);
-    setAi(null);
-  };
   // Every scenario pick is a fresh event: start its tables with nothing selected.
   const [eventRun, setEventRun] = useState(0);
   const initialQuery = scenario === "noResults" ? NO_RESULTS_QUERY : "";
-  const pickScenario = (s: ScenarioOption) => {
-    setScenario(s.id);
+  const pickScenario = (id: ScenarioId) => {
+    setScenario(id);
     setEventRun((n) => n + 1);
     setOnlyOver(false);
-    if (s.opens === "table") setAi(null);
-    else if (s.opens === "ai" && tab === "Pending") setAi({ tab, mode: "zones" });
-    else if (s.opens === "ai" && tab === "Joined") setAi({ tab });
+  };
+  /** Opens an AI view. A scenario it can't show goes back to the normal event. */
+  const enterAi = (next: NonNullable<AiState>) => {
+    setAi(next);
+    if (!SCENARIOS[viewOf(next)].includes(scenario)) pickScenario("normal");
+  };
+  const exitAi = () => {
+    setAi(null);
+    if (scenario !== "normal") pickScenario("normal");
+  };
+  /** Another tab keeps the scenario, so people accepted in Pending can be followed to Joined. */
+  const setTab = (t: Tab) => {
+    if (t === tab) return exitAi();
+    setTabRaw(t);
+    setOnlyOver(false);
+    setAi(null);
+    if (BLANK_SCENARIOS.includes(scenario)) pickScenario("normal");
   };
   const pendingCount = pending.reduce((n, pg) => n + pg.candidates.length, 0);
   const counts: Record<Tab, number> = {
@@ -160,6 +177,16 @@ function CrewMatchPage() {
   const filterZone = zone ? ZONES.find((item) => item.id === zone) : undefined;
   const placedRows = zone ? placed.filter((e) => e.zone === filterGroup?.zone) : placed;
   const aiOn = ai !== null && ai.tab === tab;
+  const scenarioView = aiOn
+    ? viewOf(ai)
+    : {
+        off:
+          tab === "Pending"
+            ? "Start Suggest with AI to pick a scenario"
+            : tab === "Joined"
+              ? "Start Split into zones with AI to pick a scenario"
+              : "Scenarios are only for the AI views in Pending and Joined",
+      };
 
   return (
     <AdminShell active="Events">
@@ -219,7 +246,7 @@ function CrewMatchPage() {
         <PrototypeBar
           proposal={proposal}
           onProposal={switchProposal}
-          tab={tab}
+          view={scenarioView}
           scenario={scenario}
           onScenario={pickScenario}
         />
@@ -246,7 +273,7 @@ function CrewMatchPage() {
             {tab === "Pending" && (
               <AiTriggerButton
                 onClick={() =>
-                  proposal === 2 ? setAi({ tab: "Pending", mode: "zones" }) : setSetupOpen(true)
+                  proposal === 2 ? enterAi({ tab: "Pending", mode: "zones" }) : setSetupOpen(true)
                 }
                 off={
                   aiOn
@@ -261,7 +288,7 @@ function CrewMatchPage() {
             )}
             {tab === "Joined" && (
               <AiTriggerButton
-                onClick={() => setAi({ tab: "Joined" })}
+                onClick={() => enterAi({ tab: "Joined" })}
                 off={
                   aiOn ? "AI mode is already on" : counts.Joined === 0 ? "No crew yet" : undefined
                 }
@@ -272,9 +299,7 @@ function CrewMatchPage() {
           </div>
         </div>
         <div className="mt-6">
-          {tab === "Pending" && !aiOn && (
-            <ManualPendingTable key={eventRun} pending={pending} initialQuery={initialQuery} />
-          )}
+          {tab === "Pending" && !aiOn && <ManualPendingTable key={eventRun} pending={pending} />}
           {tab === "Pending" && ai?.tab === "Pending" && (
             <AiModeFrame
               title={ai.mode === "zones" ? "AI suggestions · by zone" : "AI suggestions · by role"}
@@ -293,7 +318,7 @@ function CrewMatchPage() {
                     ? "All places are filled"
                     : undefined
               }
-              onExit={() => setAi(null)}
+              onExit={exitAi}
             >
               <AiPendingByRole
                 key={`${aiRun}-${ai.mode}-${eventRun}`}
@@ -337,7 +362,7 @@ function CrewMatchPage() {
                     ? "Show all crew first"
                     : undefined
               }
-              onExit={() => setAi(null)}
+              onExit={exitAi}
             >
               {zone && (
                 <div className="mb-4">
@@ -366,6 +391,7 @@ function CrewMatchPage() {
                 onlyOver={showOver}
                 view={view}
                 onView={setView}
+                initialQuery={initialQuery}
                 notice={
                   <>
                     {overBanner}
@@ -385,7 +411,7 @@ function CrewMatchPage() {
         onOpenChange={setSetupOpen}
         onSuggest={(mode) => {
           setSetupOpen(false);
-          setAi({ tab: "Pending", mode });
+          enterAi({ tab: "Pending", mode });
         }}
       />
       <ScoringRulesDialog open={rulesOpen} onOpenChange={setRulesOpen} />

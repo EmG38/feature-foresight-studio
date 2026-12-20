@@ -10,22 +10,29 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import {
+  SCENARIO_LABEL,
   SCENARIOS,
-  scenarioLabel,
   type ScenarioId,
-  type ScenarioOption,
-  type ScenarioTab,
+  type ScenarioView,
 } from "@/lib/crew-match/scenarios";
+import { WhyOff } from "@/components/ui/why-off";
 import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "prototype-bar-collapsed";
 
+const VIEW_LABEL: Record<ScenarioView, string> = {
+  role: "Pending, by role",
+  zones: "Pending, by zone",
+  joined: "Joined, zone split",
+};
+
 interface Props {
   proposal: 1 | 2;
   onProposal: (p: 1 | 2) => void;
-  tab: ScenarioTab;
+  /** The AI view on screen, or why there is none to pick a scenario for. */
+  view: ScenarioView | { off: string };
   scenario: ScenarioId;
-  onScenario: (s: ScenarioOption) => void;
+  onScenario: (s: ScenarioId) => void;
 }
 
 /**
@@ -33,11 +40,13 @@ interface Props {
  * above the page on purpose and looks nothing like it, so nobody takes it for part of the design.
  * styles.css hides it while a pop-up is open.
  */
-export function PrototypeBar({ proposal, onProposal, tab, scenario, onScenario }: Props) {
+export function PrototypeBar({ proposal, onProposal, view, scenario, onScenario }: Props) {
   // Rendered only in the browser: it's portaled to <body> and remembers if it was collapsed.
   const [collapsed, setCollapsed] = useState<boolean | null>(null);
   useEffect(() => setCollapsed(localStorage.getItem(STORAGE_KEY) === "1"), []);
   if (collapsed === null) return null;
+  const off = typeof view === "string" ? undefined : view.off;
+  const options = typeof view === "string" ? SCENARIOS[view] : [];
   const toggle = () => {
     localStorage.setItem(STORAGE_KEY, collapsed ? "0" : "1");
     setCollapsed(!collapsed);
@@ -74,27 +83,32 @@ export function PrototypeBar({ proposal, onProposal, tab, scenario, onScenario }
               ]}
             />
             <DropdownMenu modal={false}>
-              <DropdownMenuTrigger className="flex h-7 items-center gap-2 rounded-full bg-white/10 px-3 outline-none hover:bg-white/20 focus-visible:ring-1 focus-visible:ring-white">
-                <span className="text-white/60">Scenario</span>
-                {scenarioLabel(scenario, tab)}
-                <ChevronDown className="h-3.5 w-3.5 text-white/70" />
-              </DropdownMenuTrigger>
+              <WhyOff reason={off}>
+                <DropdownMenuTrigger
+                  disabled={!!off}
+                  className="flex h-7 items-center gap-2 rounded-full bg-white/10 px-3 outline-none enabled:hover:bg-white/20 focus-visible:ring-1 focus-visible:ring-white disabled:pointer-events-none disabled:opacity-45"
+                >
+                  <span className="text-white/60">Scenario</span>
+                  {SCENARIO_LABEL[scenario]}
+                  <ChevronDown className="h-3.5 w-3.5 text-white/70" />
+                </DropdownMenuTrigger>
+              </WhyOff>
               <DropdownMenuContent
                 align="start"
                 sideOffset={10}
                 className="z-[70] w-64 rounded-xl border-white/15 bg-[#111827] p-1.5 font-sans text-white"
               >
                 <DropdownMenuLabel className="text-xs font-medium text-white/50">
-                  {tab} tab
+                  {typeof view === "string" && VIEW_LABEL[view]}
                 </DropdownMenuLabel>
-                {SCENARIOS[tab].map((s) => (
+                {options.map((id) => (
                   <DropdownMenuItem
-                    key={s.id}
-                    onSelect={() => onScenario(s)}
+                    key={id}
+                    onSelect={() => onScenario(id)}
                     className="gap-2 rounded-lg text-[13px] text-white/85 focus:bg-white/10 focus:text-white"
                   >
-                    <Check className={cn("!size-3.5", s.id !== scenario && "invisible")} />
-                    {s.label}
+                    <Check className={cn("!size-3.5", id !== scenario && "invisible")} />
+                    {SCENARIO_LABEL[id]}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>

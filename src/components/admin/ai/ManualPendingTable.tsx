@@ -14,7 +14,6 @@ import { useTagPopup } from "./useTagPopup";
 
 interface Props {
   pending: PendingRoleGroup[];
-  initialQuery?: string;
 }
 
 const PAGE = 10;
@@ -23,12 +22,12 @@ const PAGE = 10;
  * The original manual Pending table, as in Figma: select rows, then use the bulk bar to accept
  * (with an optional role, shift and zone) or reject.
  */
-export function ManualPendingTable({ pending, initialQuery = "" }: Props) {
+export function ManualPendingTable({ pending }: Props) {
   const { groups, tags, approve, rejectMany } = useCrewMatch();
   const tagging = useTagPopup();
   const [approving, setApproving] = useState<ApproveTarget[]>([]);
   const navigate = useNavigate();
-  const [q, setQ] = useState(initialQuery);
+  const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 

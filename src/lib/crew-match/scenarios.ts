@@ -4,7 +4,6 @@ import {
   MOCK_PENDING,
   MOCK_REJECTED,
   ONE_ZONE_GROUPS,
-  REMOVED_NAMES,
   joinedCrew,
   openSlots,
   splitIntoZones,
@@ -18,107 +17,94 @@ import {
 } from "./data";
 import { seedTags, type Tags } from "./tags";
 
-/** Every situation the prototype can show. "normal" is the starting event. */
-export type ScenarioId =
-  | "normal"
-  | "someFilled"
-  | "oneZone"
-  | "emptyZone"
-  | "emptyRole"
-  | "allFilled"
-  | "oneZoneFilled"
-  | "notEnough"
-  | "noPending"
-  | "noResults"
-  | "headsUp"
-  | "allZoned"
-  | "overCapacity"
-  | "extraCrew"
-  | "noJoined"
-  | "noRejected"
-  | "someRemoved";
+/** Every situation the prototype can show, with its name. "normal" is the starting event. */
+export const SCENARIO_LABEL = {
+  normal: "Normal, nothing filled yet",
+  oneZone: "Event with 1 zone",
+  someFilled: "Some roles filled",
+  fullZone: "1 of 5 zones is full",
+  allFilled: "All roles filled",
+  oneZoneFilled: "Event with 1 zone, all filled",
+  notEnough: "Not enough applicants",
+  emptyZone: "A zone with no applicants",
+  emptyRole: "A role with no applicants",
+  headsUp: "Many applicants to check",
+  noResults: "Search with no results",
+  noPending: "No pending applicants",
+  enoughCrew: "Crew for every place",
+  overCapacity: "Over zone capacity",
+  allZoned: "Everyone has a zone",
+  allKept: "Everyone kept without a zone",
+  noJoined: "No crew yet",
+} as const;
+export type ScenarioId = keyof typeof SCENARIO_LABEL;
 
-export type ScenarioTab = "Pending" | "Joined" | "Rejected" | "Removed";
+/** The AI views. Scenarios can only be picked inside one of them. */
+export type ScenarioView = "role" | "zones" | "joined";
 
-export interface ScenarioOption {
-  id: ScenarioId;
-  label: string;
-  /** Where the situation is visible. Left out: stay in the current view. */
-  opens?: "table" | "ai";
-}
-
-/** What the navigator offers on each tab in both proposals. */
-export const SCENARIOS: Record<ScenarioTab, ScenarioOption[]> = {
-  Pending: [
-    { id: "normal", label: "Normal (5 zones)" },
-    { id: "someFilled", label: "Some roles filled", opens: "ai" },
-    { id: "oneZone", label: "Event with 1 zone", opens: "ai" },
-    { id: "emptyZone", label: "A zone with no applicants", opens: "ai" },
-    { id: "emptyRole", label: "A role nobody applied for", opens: "ai" },
-    { id: "allFilled", label: "All roles filled, extra applicants", opens: "ai" },
-    { id: "oneZoneFilled", label: "1 zone, all roles filled", opens: "ai" },
-    { id: "notEnough", label: "Not enough applicants", opens: "ai" },
-    { id: "headsUp", label: "Applicants with a heads up", opens: "ai" },
-    { id: "noResults", label: "Search with no results" },
-    { id: "noPending", label: "No pending applicants", opens: "table" },
+/** What the navigator offers in each view: only what that view can really show. */
+export const SCENARIOS: Record<ScenarioView, ScenarioId[]> = {
+  role: [
+    "normal",
+    "someFilled",
+    "allFilled",
+    "notEnough",
+    "emptyRole",
+    "headsUp",
+    "noResults",
+    "noPending",
   ],
-  Joined: [
-    { id: "normal", label: "Crew without a zone (5 zones)" },
-    { id: "someFilled", label: "Some roles filled", opens: "ai" },
-    { id: "allZoned", label: "Everyone has a zone", opens: "ai" },
-    { id: "overCapacity", label: "Over zone capacity" },
-    { id: "extraCrew", label: "Every role covered, extra crew", opens: "ai" },
-    { id: "oneZone", label: "Event with 1 zone", opens: "ai" },
-    { id: "noJoined", label: "No one joined yet", opens: "table" },
+  zones: [
+    "normal",
+    "oneZone",
+    "someFilled",
+    "fullZone",
+    "allFilled",
+    "oneZoneFilled",
+    "notEnough",
+    "emptyZone",
+    "emptyRole",
+    "headsUp",
+    "noResults",
+    "noPending",
   ],
-  Rejected: [
-    { id: "normal", label: "Some rejected" },
-    { id: "noRejected", label: "No one rejected yet" },
-  ],
-  Removed: [
-    { id: "normal", label: "No one removed yet" },
-    { id: "someRemoved", label: "Some removed" },
+  joined: [
+    "normal",
+    "oneZone",
+    "someFilled",
+    "fullZone",
+    "enoughCrew",
+    "overCapacity",
+    "allZoned",
+    "allKept",
+    "noResults",
+    "noJoined",
   ],
 };
 
-/** The name to show for a scenario: this tab's wording first, as "normal" reads differently per tab. */
-export const scenarioLabel = (id: ScenarioId, tab: ScenarioTab) =>
-  [...SCENARIOS[tab], ...Object.values(SCENARIOS).flat()].find((s) => s.id === id)!.label;
+/** Nothing on screen to keep: leaving the tab goes back to the normal event. */
+export const BLANK_SCENARIOS: ScenarioId[] = ["noResults", "noPending", "noJoined"];
 
 /** What "Search with no results" types into the search box. */
 export const NO_RESULTS_QUERY = "Layan Qureshi";
 
+type Counts = [Role, number][];
 /** Crew who already joined but have no zone yet: where the Joined tab starts. */
-export const MOCK_JOINED = joinedCrew([
+const STARTING_CREW: Counts = [
   ["Usher", 5],
   ["Security", 5],
   ["Cleaner", 3],
   ["Host", 3],
-]);
+];
+export const MOCK_JOINED = joinedCrew(STARTING_CREW);
 
 /** Over-capacity event: 14 Security for 8 places left and 7 Ushers for 5. */
-const OVER_JOINED = joinedCrew([
+const TOO_MANY_CREW: Counts = [
   ["Security", 14],
   ["Usher", 7],
   ["Cleaner", 3],
   ["Host", 3],
-]);
-
-const MOCK_REMOVED: MovedEntry[] = joinedCrew(
-  [
-    ["Usher", 1],
-    ["Security", 2],
-  ],
-  REMOVED_NAMES,
-).map((j, i) => ({
-  candidate: { ...j.candidate, id: `x${i}`, staffId: `#${112900 + i * 17}` },
-  role: j.role,
-  date: j.date,
-  zone: MOCK_GROUPS[i]!.zone,
-  shift: "Full Time",
-  reason: ["No show on the first day", "Asked to leave the event", "No reason given"][i]!,
-  source: i === 1 ? "admin" : "superAdmin",
-}));
+];
 
 /** Fill a role's places, zone by zone, until only `open` are left across the event. */
 function leaveOpen(groups: ZoneGroup[], r: Role, open: number): ZoneGroup[] {
@@ -177,69 +163,75 @@ export interface ScenarioData {
   tags: Tags;
 }
 
-/** The starting data for one scenario. */
-export function scenarioData(id: ScenarioId): ScenarioData {
-  let groups: ZoneGroup[] =
-    id === "oneZone" || id === "oneZoneFilled" ? ONE_ZONE_GROUPS : MOCK_GROUPS;
-  let joined: JoinedEntry[] = MOCK_JOINED;
-  let placed: MovedEntry[] = [];
-  let applicants: (pg: PendingRoleGroup, open: number) => Candidate[] = (pg) => pg.candidates;
+const mapFilled = (
+  groups: ZoneGroup[],
+  filled: (g: ZoneGroup, r: ZoneGroup["roles"][number]) => number,
+): ZoneGroup[] =>
+  groups.map((g) => ({
+    ...g,
+    roles: g.roles.map((r) => ({ ...r, filled: Math.min(filled(g, r), r.quota) })),
+  }));
 
-  if (id === "normal") {
-    groups = groups.map((g) => ({ ...g, roles: g.roles.map((r) => ({ ...r, filled: 0 })) }));
-    applicants = (pg) => pg.candidates.slice(0, STARTING_APPLIED[pg.role]);
-  }
+/** Crew without a zone, plus one real person for every place the zones count as filled. */
+function crewFor(waiting: Counts, groups: ZoneGroup[]) {
+  const seats = groups.flatMap((g) =>
+    g.roles.flatMap((r) =>
+      Array.from({ length: r.filled }, () => ({ role: r.role as Role, zone: g.zone })),
+    ),
+  );
+  const all = joinedCrew([...waiting, ...seats.map((s): [Role, number] => [s.role, 1])]);
+  const joined = all.slice(0, all.length - seats.length);
+  const placed: MovedEntry[] = all
+    .slice(joined.length)
+    .map((j, i) => ({ ...j, zone: seats[i]!.zone }));
+  return { joined, placed };
+}
+
+/** The starting data for one scenario. Unless it's about filled places, every place is open. */
+export function scenarioData(id: ScenarioId): ScenarioData {
+  const oneZone = id === "oneZone" || id === "oneZoneFilled";
+  const full = id === "allFilled" || id === "oneZoneFilled";
+  let groups = mapFilled(oneZone ? ONE_ZONE_GROUPS : MOCK_GROUPS, (_, r) => (full ? r.quota : 0));
+  let waiting: Counts = full || id === "noJoined" ? [] : STARTING_CREW;
+  let applicants = (pg: PendingRoleGroup, _open: number): Candidate[] =>
+    full ? pg.candidates : pg.candidates.slice(0, STARTING_APPLIED[pg.role]);
+
   if (id === "someFilled") {
-    groups = groups.map((g) => ({
-      ...g,
-      roles: g.roles.map((r) => ({
-        ...r,
-        filled: Math.min(SHOWCASE_FILLED[g.id]?.[r.role] ?? r.filled, r.quota),
-      })),
-    }));
+    groups = mapFilled(MOCK_GROUPS, (g, r) => SHOWCASE_FILLED[g.id]?.[r.role as Role] ?? r.filled);
     applicants = (pg) => pg.candidates.slice(0, SHOWCASE_APPLIED[pg.role]);
   }
+  if (id === "fullZone") groups = mapFilled(groups, (g, r) => (g === groups[0] ? r.quota : 0));
   if (id === "overCapacity") {
-    joined = OVER_JOINED;
+    waiting = TOO_MANY_CREW;
     groups = leaveOpen(leaveOpen(groups, "Security", 8), "Usher", 5);
   }
-  if (id === "extraCrew") {
-    // Enough joined people for every open place, plus a few more than the zones can take.
-    const extra: Partial<Record<Role, number>> = { Security: 3, Usher: 2, Host: 2 };
-    joined = joinedCrew(
-      MOCK_PENDING.map((pg) => [pg.role, zoneOpenForRole(groups, pg.role) + (extra[pg.role] ?? 0)]),
-    );
-  }
-  if (id === "noJoined") {
-    joined = [];
-    groups = groups.map((g) => ({ ...g, roles: g.roles.map((r) => ({ ...r, filled: 0 })) }));
-  }
+  if (id === "enoughCrew")
+    waiting = MOCK_PENDING.map((pg) => [pg.role, zoneOpenForRole(groups, pg.role)]);
   if (id === "emptyZone") {
-    const only = (r: { role: Role }) => EMPTY_ZONE_ROLES.includes(r.role);
+    const only = (role: string) => EMPTY_ZONE_ROLES.includes(role as Role);
     groups = groups.map((g, i) => ({
       ...g,
-      roles: g.roles.filter((r) => (i === 0 ? only(r) : !only(r))),
+      roles: g.roles.filter((r) => only(r.role) === (i === 0)),
     }));
-    joined = joined.filter((j) => !only(j));
-    applicants = (pg) => (only(pg) ? [] : pg.candidates);
+    applicants = (pg) => (only(pg.role) ? [] : pg.candidates.slice(0, STARTING_APPLIED[pg.role]));
   }
-  if (id === "emptyRole") applicants = (pg) => (pg.role === EMPTY_ROLE ? [] : pg.candidates);
+  if (id === "emptyRole")
+    applicants = (pg) =>
+      pg.role === EMPTY_ROLE ? [] : pg.candidates.slice(0, STARTING_APPLIED[pg.role]);
   if (id === "noPending") applicants = () => [];
   if (id === "notEnough")
     applicants = (pg, open) => pg.candidates.slice(0, Math.max(1, Math.floor(open * 0.6)));
   if (id === "headsUp")
     applicants = (pg) =>
-      pg.candidates.map((c, i) =>
-        i % 2 ? c : { ...c, tier: "review", headsUp: c.headsUp ?? HEADS_UP[(i / 2) % 3]! },
-      );
-  const full = id === "allFilled" || id === "oneZoneFilled";
-  if (id === "allZoned" || full)
-    ({ groups, joined, placed } = splitIntoZones(groups, joined, new Date()));
-  if (full)
-    groups = groups.map((g) => ({
-      ...g,
-      roles: g.roles.map((r) => ({ ...r, filled: Math.max(r.filled, r.quota) })),
-    }));
+      pg.candidates
+        .slice(0, STARTING_APPLIED[pg.role])
+        .map((c, i) =>
+          i % 2 ? c : { ...c, tier: "review", headsUp: c.headsUp ?? HEADS_UP[(i / 2) % 3]! },
+        );
+
+  let { joined, placed } = crewFor(waiting, groups);
+  if (id === "allZoned") ({ groups, joined, placed } = splitIntoZones(groups, joined, new Date()));
+  if (id === "allKept") joined = joined.map((j) => ({ ...j, keptWithoutZone: true }));
 
   const pending = MOCK_PENDING.map((pg) => {
     const inZones = groups.flatMap((g) => g.roles.filter((r) => r.role === pg.role));
@@ -259,7 +251,7 @@ export function scenarioData(id: ScenarioId): ScenarioData {
       ...pending.map((pg) => pg.candidates.map((c) => c.id)),
       [...placed, ...joined].map((e) => e.candidate.id),
     ]),
-    rejected: id === "noRejected" ? [] : MOCK_REJECTED,
-    removed: id === "someRemoved" ? MOCK_REMOVED : [],
+    rejected: MOCK_REJECTED,
+    removed: [],
   };
 }
