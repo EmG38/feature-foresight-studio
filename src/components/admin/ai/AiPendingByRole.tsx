@@ -383,11 +383,6 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         filled: b.filled,
         suggested: b.candidates.length,
         status: b.filled >= b.quota ? "full" : isShort(b) ? "short" : "partial",
-        // Nobody in place and nobody applied for the role.
-        none:
-          b.filled === 0 && !pending.some((p) => p.role === b.role && p.candidates.length > 0)
-            ? "No applicants"
-            : undefined,
         dim: !!needle && !shown,
       };
     }),

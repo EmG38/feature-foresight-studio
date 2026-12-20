@@ -1,9 +1,9 @@
 import {
-  HEADS_UP,
   MOCK_GROUPS,
   MOCK_PENDING,
   MOCK_REJECTED,
   ONE_ZONE_GROUPS,
+  headsUpFor,
   joinedCrew,
   openSlots,
   splitIntoZones,
@@ -226,7 +226,7 @@ export function scenarioData(id: ScenarioId): ScenarioData {
       pg.candidates
         .slice(0, STARTING_APPLIED[pg.role])
         .map((c, i) =>
-          i % 2 ? c : { ...c, tier: "review", headsUp: c.headsUp ?? HEADS_UP[(i / 2) % 3]! },
+          i % 2 ? c : { ...c, tier: "review", headsUp: c.headsUp ?? headsUpFor(c, i / 2) },
         );
 
   let { joined, placed } = crewFor(waiting, groups);

@@ -211,7 +211,7 @@ export const BASE_GROUPS: GenZone[] = [
             tier: "review",
             score: 71,
             reason: "Good ratings but limited experience in this role",
-            headsUp: "Work permit expired before the event start date",
+            headsUp: "National ID expired before the event dates",
             scoredMinutesAgo: 26,
           },
         ],
@@ -620,12 +620,16 @@ const REASONS: Record<Candidate["tier"], string[]> = {
     "New applicant, solid references, needs a closer look",
   ],
 };
-/** Put on every seventh mock applicant: normal rows with their real score and something to check. */
-export const HEADS_UP = [
-  "Residency permit (Iqama) expired before the event dates",
-  "Required certificate expired",
-  "Below minimum age for this role",
-];
+/**
+ * Something to check on a mock applicant: an expired certificate, or an expired ID or residency
+ * permit by nationality. Never a certificate for someone whose score says theirs are valid.
+ */
+export const headsUpFor = (c: Pick<Candidate, "nationality" | "reason">, n: number) =>
+  n % 2 && !c.reason.includes("certificates valid")
+    ? "Required certificate expired"
+    : c.nationality === "Saudi Arabia"
+      ? "National ID expired before the event dates"
+      : "Residency permit (Iqama) expired before the event dates";
 const TOTAL_QUEUE = 120;
 
 function expand(base: GenZone[]): GenZone[] {
@@ -648,6 +652,8 @@ function expand(base: GenZone[]): GenZone[] {
     const r = all[i % all.length]!;
     const flagged = i % 7 === 6;
     const t = flagged || i % 3 === 2 ? "review" : "ready";
+    const nationality = NAT[i % NAT.length]!;
+    const reason = REASONS[t][i % 3]!;
     const score =
       t === "ready" ? 80 + ((i * 7) % 18) : flagged ? 40 + ((i * 3) % 40) : 55 + ((i * 5) % 20);
     r.candidates = [
@@ -655,12 +661,12 @@ function expand(base: GenZone[]): GenZone[] {
       {
         id: `g${i}`,
         staffId: `#${115000 + i * 7}`,
-        nationality: NAT[i % NAT.length]!,
+        nationality,
         name: NAMES[i]!,
         tier: t,
         score,
-        reason: REASONS[t][i % 3]!,
-        ...(flagged ? { headsUp: HEADS_UP[i % 3]! } : {}),
+        reason,
+        ...(flagged ? { headsUp: headsUpFor({ nationality, reason }, i) } : {}),
         scoredMinutesAgo: 1 + ((i * 11) % 240),
       },
     ];

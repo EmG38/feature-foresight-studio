@@ -15,8 +15,6 @@ export interface BoardCell {
   /** Suggested on top of them. */
   suggested: number;
   status: CellStatus;
-  /** Set when nobody is in place and nobody could be: what to say, like "No applicants" or "No crew". */
-  none?: string | undefined;
   /** The current filter or search finds nothing here. */
   dim?: boolean;
 }
@@ -192,17 +190,8 @@ function Cell({
   meaning: string;
   onClick: () => void;
 }) {
-  const { group, role, filled, quota, suggested, status, none } = cell;
+  const { group, role, filled, quota, suggested, status } = cell;
   const gap = Math.max(quota - filled - suggested, 0);
-  // One short line at most: what is still missing comes before what is suggested.
-  const line =
-    status === "full"
-      ? null
-      : status === "short"
-        ? (none ?? `${gap} short`)
-        : gap > 0
-          ? `${gap} open`
-          : `+${suggested} suggested`;
   return (
     <td className="p-0">
       <button
@@ -214,21 +203,14 @@ function Cell({
         }${gap ? `, ${gap} still needed` : ""}. ${meaning}`}
         onClick={onClick}
         className={cn(
-          "flex h-14 w-full flex-col items-center justify-center rounded-lg border-2 text-base font-semibold leading-5 tabular-nums transition-[background-color,border-color,opacity]",
+          "flex h-14 w-full items-center justify-center gap-1 rounded-lg border-2 text-base font-semibold leading-5 tabular-nums transition-[background-color,border-color,opacity]",
           CELL[status],
           active ? "border-primary" : "border-transparent",
           cell.dim && !active && "opacity-35",
         )}
       >
-        <span className="inline-flex items-center gap-1">
-          {status === "full" && <Check aria-hidden="true" className="h-4 w-4" strokeWidth={2.5} />}
-          {Math.min(filled, quota)}/{quota}
-        </span>
-        {line && (
-          <span className="whitespace-nowrap text-[11px] font-normal leading-4 tracking-tight">
-            {line}
-          </span>
-        )}
+        {status === "full" && <Check aria-hidden="true" className="h-4 w-4" strokeWidth={2.5} />}
+        {Math.min(filled, quota)}/{quota}
       </button>
     </td>
   );

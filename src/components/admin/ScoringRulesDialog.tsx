@@ -16,8 +16,7 @@ export function ScoringRulesDialog({
         <li>• Every applicant gets a score from 0 to 100 as soon as they apply.</li>
         <li>• Scores are per role. The same person can score differently for another role.</li>
         <li>
-          • AI never rejects anyone. An expired document or an age limit shows as a warning next to
-          the score.
+          • AI never rejects anyone. An expired document shows as a warning next to the score.
         </li>
         <li>• Gender, age, nationality and marital status are never used.</li>
       </ul>

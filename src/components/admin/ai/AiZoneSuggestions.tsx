@@ -310,7 +310,6 @@ function Suggestions({
         filled: r.filled,
         suggested: here.length,
         status: openSlots(r) === 0 ? "full" : isShort(g, r) ? "short" : "partial",
-        none: r.filled === 0 && !waiting.some((j) => j.role === r.role) ? "No crew" : undefined,
         dim: !!needle && !here.some((s) => found(s.c)),
       };
     }),

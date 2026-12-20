@@ -239,6 +239,17 @@ describe("scenarios", () => {
     for (const id of ["oneZone", "oneZoneFilled", "fullZone", "emptyZone"] as const)
       expect(SCENARIOS.role).not.toContain(id);
   });
+  it("heads-ups are only documents that expired, and fit the person", () => {
+    for (const id of ALL)
+      for (const c of scenarioData(id).pending.flatMap((p) => p.candidates)) {
+        if (!c.headsUp) continue;
+        expect(c.headsUp).toMatch(/expired/);
+        if (c.headsUp.includes("Iqama")) expect(c.nationality).not.toBe("Saudi Arabia");
+        if (c.headsUp.includes("National ID")) expect(c.nationality).toBe("Saudi Arabia");
+        if (c.reason.includes("certificates valid"))
+          expect(c.headsUp).not.toContain("certificate");
+      }
+  });
   it("each empty or full case really is one", () => {
     const people = (id: ScenarioId) => scenarioData(id).pending.flatMap((p) => p.candidates);
     expect(people("noPending")).toEqual([]);
