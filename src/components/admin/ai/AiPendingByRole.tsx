@@ -26,6 +26,7 @@ import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
 import { MenuItem, RowMenu } from "./RowMenu";
 import { ScopeButton, type Scope } from "./ScopeButton";
+import { useTagPopup } from "./useTagPopup";
 import { UnassignedBar } from "./UnassignedBar";
 import type { AiView } from "./useAiView";
 import { ZoneBoard, type BoardCell } from "./ZoneBoard";
@@ -84,6 +85,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
   const { pending, groups, joined, placed, rejected, removed, approve, rejectMany } =
     useCrewMatch();
   const rest = LEFTOVERS[mode];
+  const tagging = useTagPopup();
   const [q, setQ] = useState(initialQuery);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [openCell, setOpenCell] = useState<string | null>(null);
@@ -216,6 +218,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
       <MenuItem danger onSelect={() => setRejecting([c.id])}>
         Reject
       </MenuItem>
+      {tagging.items([c.id])}
     </RowMenu>
   );
   const waiting = pending.reduce((n, pg) => n + pg.candidates.length, 0);
@@ -485,7 +488,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
 
       <BulkToolbar
         kind="pending"
-        count={ids.length}
+        ids={ids}
         onAccept={() => askApprove(ids, "bulk")}
         onReject={(reason) => {
           rejectMany(ids, reason);
@@ -511,6 +514,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         />
       )}
 
+      {tagging.popup}
       <RejectDialog
         open={rejecting.length > 0}
         count={rejecting.length}

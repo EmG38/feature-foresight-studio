@@ -16,6 +16,7 @@ import {
   type Role,
   type ZoneGroup,
 } from "./data";
+import { seedTags, type Tags } from "./tags";
 
 /** Every situation the prototype can show. "normal" is the starting event. */
 export type ScenarioId =
@@ -173,6 +174,7 @@ export interface ScenarioData {
   placed: MovedEntry[];
   rejected: MovedEntry[];
   removed: MovedEntry[];
+  tags: Tags;
 }
 
 /** The starting data for one scenario. */
@@ -239,19 +241,24 @@ export function scenarioData(id: ScenarioId): ScenarioData {
       roles: g.roles.map((r) => ({ ...r, filled: Math.max(r.filled, r.quota) })),
     }));
 
+  const pending = MOCK_PENDING.map((pg) => {
+    const inZones = groups.flatMap((g) => g.roles.filter((r) => r.role === pg.role));
+    const quota = inZones.reduce((n, r) => n + r.quota, 0);
+    // Event-wide need already used up: places filled in the zones, plus joined without a zone.
+    const filled =
+      inZones.reduce((n, r) => n + r.filled, 0) + joined.filter((j) => j.role === pg.role).length;
+    const open = Math.max(quota - filled, 0);
+    return { role: pg.role, quota, filled, candidates: applicants(pg, open) };
+  });
   return {
     groups,
     joined,
     placed,
-    pending: MOCK_PENDING.map((pg) => {
-      const inZones = groups.flatMap((g) => g.roles.filter((r) => r.role === pg.role));
-      const quota = inZones.reduce((n, r) => n + r.quota, 0);
-      // Event-wide need already used up: places filled in the zones, plus joined without a zone.
-      const filled =
-        inZones.reduce((n, r) => n + r.filled, 0) + joined.filter((j) => j.role === pg.role).length;
-      const open = Math.max(quota - filled, 0);
-      return { role: pg.role, quota, filled, candidates: applicants(pg, open) };
-    }),
+    pending,
+    tags: seedTags([
+      ...pending.map((pg) => pg.candidates.map((c) => c.id)),
+      [...placed, ...joined].map((e) => e.candidate.id),
+    ]),
     rejected: id === "noRejected" ? [] : MOCK_REJECTED,
     removed: id === "someRemoved" ? MOCK_REMOVED : [],
   };

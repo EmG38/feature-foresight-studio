@@ -14,7 +14,8 @@ import { applicants, crew } from "@/lib/crew-match/copy";
 import { openSlots, type Candidate, type Role, type ZoneGroup } from "@/lib/crew-match/data";
 import { EditRoleDialog, type RoleChange } from "./ApproveDialog";
 import { RejectDialog } from "./RejectDialog";
-import { MENU, MenuItem } from "./RowMenu";
+import { MENU } from "./RowMenu";
+import { useTagPopup } from "./useTagPopup";
 
 interface PendingActions {
   kind: "pending";
@@ -37,14 +38,19 @@ interface JoinedActions {
   onRemove: (reason: string) => void;
 }
 
-type Props = { count: number } & (PendingActions | JoinedActions);
+type Props = {
+  /** The selected people. */
+  ids: string[];
+} & (PendingActions | JoinedActions);
 
 /**
  * Figma's bulk toolbar: a white card between the search row and the table. With nobody
  * selected its buttons are off, never hidden.
  */
 export function BulkToolbar(props: Props) {
-  const { count } = props;
+  const { ids } = props;
+  const count = ids.length;
+  const tagging = useTagPopup();
   const [popup, setPopup] = useState<"reject" | "assign" | "role" | null>(null);
   const close = () => setPopup(null);
   const people = props.kind === "pending" ? applicants : crew;
@@ -113,15 +119,11 @@ export function BulkToolbar(props: Props) {
           </DropdownMenuTrigger>
         </WhyOff>
         <DropdownMenuContent align="start" className={MENU}>
-          <MenuItem onSelect={() => dsToast("success", `Tag updated for ${people(count)}`)}>
-            Add or edit tag
-          </MenuItem>
-          <MenuItem danger onSelect={() => dsToast("success", `Tag deleted from ${people(count)}`)}>
-            Delete tag
-          </MenuItem>
+          {tagging.items(ids)}
         </DropdownMenuContent>
       </DropdownMenu>
       <span className="ml-auto text-sm text-neutral-muted">{count} selected</span>
+      {tagging.popup}
 
       <RejectDialog
         open={popup === "reject"}

@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import type { ScenarioId } from "./scenarios";
 import type { JoinedEntry, MovedEntry, PendingRoleGroup, Role, ZoneGroup } from "./data";
+import type { Tags } from "./tags";
 
 export interface CrewMatchState {
   groups: ZoneGroup[];
@@ -54,6 +55,11 @@ export interface CrewMatchState {
   editRole: (ids: string[], change: { role: Role; shift: string }) => void;
   /** Joined: leave these people without a zone on purpose. They stop counting as over capacity. */
   keepWithoutZone: (ids: string[]) => void;
+  /** Everyone's tag, by person id. */
+  tags: Tags;
+  /** Give these people this tag. Someone who already has one keeps who added it. */
+  saveTag: (ids: string[], name: string) => void;
+  deleteTags: (ids: string[]) => void;
   /** Prototype only: which situation is loaded. Picking one (even the same one) resets the data. */
   scenario: ScenarioId;
   setScenario: (id: ScenarioId) => void;

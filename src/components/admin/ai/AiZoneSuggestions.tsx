@@ -28,6 +28,7 @@ import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
 import { MENU, MENU_ITEM, MenuItem, RowMenu } from "./RowMenu";
 import { ScopeButton } from "./ScopeButton";
+import { useTagPopup } from "./useTagPopup";
 import { UnassignedBar } from "./UnassignedBar";
 import type { AiView } from "./useAiView";
 import { ZoneBoard, type BoardCell } from "./ZoneBoard";
@@ -131,6 +132,7 @@ function Suggestions({
       setPlan(next);
     },
   }));
+  const tagging = useTagPopup();
   const [q, setQ] = useState("");
   const needle = q.trim().toLowerCase().replace(/^#/, "");
   const found = (c: Candidate) =>
@@ -249,6 +251,7 @@ function Suggestions({
           <MenuItem danger onSelect={() => setLeaving([c.id])}>
             Remove
           </MenuItem>
+          {tagging.items([c.id])}
         </RowMenu>
       );
     };
@@ -368,7 +371,7 @@ function Suggestions({
 
       <BulkToolbar
         kind="joined"
-        count={pickedIds.length}
+        ids={pickedIds}
         groups={groups}
         roles={pickedPeople.map((j) => j.role)}
         accept={{
@@ -489,10 +492,12 @@ function Suggestions({
             <MenuItem danger onSelect={() => setLeaving([c.id])}>
               Remove
             </MenuItem>
+            {tagging.items([c.id])}
           </RowMenu>
         )}
       />
 
+      {tagging.popup}
       <AssignDialog
         open={assigning.length > 0}
         roles={waiting.filter((j) => assigning.includes(j.candidate.id)).map((j) => j.role)}

@@ -21,6 +21,8 @@ interface Props {
   title: string;
   /** Under the title, above the divider: a ProfileCard or a "You are about to…" line. */
   lead?: ReactNode;
+  /** The line between the lead and the rest. */
+  divider?: boolean;
   /** Grey text under the divider. */
   description?: ReactNode;
   children?: ReactNode;
@@ -42,6 +44,7 @@ export function PopupModal({
   wide = false,
   title,
   lead,
+  divider = true,
   description,
   children,
   cancelLabel,
@@ -91,7 +94,11 @@ export function PopupModal({
                     </DialogPrimitive.Title>
                   </div>
                   {lead && <div className="mt-4">{lead}</div>}
-                  <div className="my-4 h-px bg-border" />
+                  {divider ? (
+                    <div className="my-4 h-px bg-border" />
+                  ) : (
+                    (description || children) && <div className="h-4" />
+                  )}
                   {description && (
                     <DialogPrimitive.Description className="text-sm leading-5 text-neutral-muted">
                       {description}

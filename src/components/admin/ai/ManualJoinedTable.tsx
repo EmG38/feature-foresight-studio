@@ -9,6 +9,8 @@ import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { cn } from "@/lib/utils";
 import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
 import { SearchBox } from "./SearchBox";
+import { TagCell } from "./TagCell";
+import { useTagPopup } from "./useTagPopup";
 import { initials, type JoinedEntry, type MovedEntry, type Role } from "@/lib/crew-match/data";
 import { dayLabel } from "@/lib/crew-match/copy";
 import { applicantMeta } from "@/lib/crew-match/score";
@@ -23,7 +25,8 @@ interface Props {
 /** Manual Joined table: everyone accepted, with their zone or a "No zone" chip (RS 9.4). */
 export function ManualJoinedTable({ joined, placed, only }: Props) {
   const navigate = useNavigate();
-  const { groups, assignZone, unassignZone, removeJoined, editRole } = useCrewMatch();
+  const { groups, tags, assignZone, unassignZone, removeJoined, editRole } = useCrewMatch();
+  const tagging = useTagPopup();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
   const all = [
@@ -59,7 +62,7 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
       <SearchBox value={q} onChange={setQ} disabled={all.length === 0} />
       <BulkToolbar
         kind="joined"
-        count={ids.length}
+        ids={ids}
         groups={groups}
         roles={picked.map((r) => r.role as Role)}
         onAssign={(gid) => {
@@ -93,7 +96,7 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
         <NoMatches query={q} onClear={() => setQ("")} />
       ) : (
         <div className="overflow-x-auto rounded-card border border-border bg-background">
-          <table className="w-full min-w-[800px] text-sm">
+          <table className="w-full min-w-[920px] text-sm">
             <thead className="bg-muted text-xs text-neutral-muted">
               <tr className="text-left">
                 <th className="w-12 px-4 py-3">
@@ -115,6 +118,7 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
                 <th className="px-3 py-3 font-medium">Shift</th>
                 <th className="px-3 py-3 font-medium">Zone</th>
                 <th className="px-3 py-3 font-medium">Joined date</th>
+                <th className="px-3 py-3 text-center font-medium">Tags</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -167,12 +171,16 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
                   <td className="px-3 py-3 text-neutral-muted">
                     <JoinedDate date={date} label={accepted ? acceptedLabel(accepted) : null} />
                   </td>
+                  <td className="px-3 py-3 text-center">
+                    <TagCell name={c.name} tag={tags[c.id]} onEdit={() => tagging.edit(c.id)} />
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+      {tagging.popup}
     </div>
   );
 }

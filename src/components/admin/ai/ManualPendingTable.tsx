@@ -9,6 +9,8 @@ import { applicantMeta } from "@/lib/crew-match/score";
 import { ApproveDialog, type ApproveTarget } from "./ApproveDialog";
 import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
 import { SearchBox } from "./SearchBox";
+import { TagCell } from "./TagCell";
+import { useTagPopup } from "./useTagPopup";
 
 interface Props {
   pending: PendingRoleGroup[];
@@ -22,7 +24,8 @@ const PAGE = 10;
  * (with an optional role, shift and zone) or reject.
  */
 export function ManualPendingTable({ pending, initialQuery = "" }: Props) {
-  const { groups, approve, rejectMany } = useCrewMatch();
+  const { groups, tags, approve, rejectMany } = useCrewMatch();
+  const tagging = useTagPopup();
   const [approving, setApproving] = useState<ApproveTarget[]>([]);
   const navigate = useNavigate();
   const [q, setQ] = useState(initialQuery);
@@ -73,7 +76,7 @@ export function ManualPendingTable({ pending, initialQuery = "" }: Props) {
       />
       <BulkToolbar
         kind="pending"
-        count={ids.length}
+        ids={ids}
         onAccept={() =>
           setApproving(
             rows.filter((r) => ids.includes(r.c.id)).map((r) => ({ c: r.c, role: r.role })),
@@ -95,7 +98,7 @@ export function ManualPendingTable({ pending, initialQuery = "" }: Props) {
       ) : (
         <>
           <div className="overflow-x-auto rounded-card border border-border bg-background">
-            <table className="w-full min-w-[900px] text-sm">
+            <table className="w-full min-w-[1020px] text-sm">
               <thead className="bg-muted text-xs text-neutral-muted">
                 <tr className="text-left">
                   <th className="w-12 px-4 py-3">
@@ -114,6 +117,7 @@ export function ManualPendingTable({ pending, initialQuery = "" }: Props) {
                   <th className="px-3 py-3 font-medium">Shift</th>
                   <th className="px-3 py-3 font-medium">Working hours</th>
                   <th className="px-3 py-3 font-medium">Rating</th>
+                  <th className="px-3 py-3 text-center font-medium">Tags</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -156,6 +160,9 @@ export function ManualPendingTable({ pending, initialQuery = "" }: Props) {
                           {m.rating} <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
                         </span>
                       </td>
+                      <td className="px-3 py-3 text-center">
+                        <TagCell name={c.name} tag={tags[c.id]} onEdit={() => tagging.edit(c.id)} />
+                      </td>
                     </tr>
                   );
                 })}
@@ -189,6 +196,7 @@ export function ManualPendingTable({ pending, initialQuery = "" }: Props) {
           </div>
         </>
       )}
+      {tagging.popup}
       <ApproveDialog
         targets={approving}
         onClose={() => setApproving([])}

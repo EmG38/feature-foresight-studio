@@ -20,6 +20,7 @@ import {
 } from "./data";
 import { CrewMatchContext } from "./context";
 import { scenarioData, type ScenarioId } from "./scenarios";
+import type { Tags } from "./tags";
 
 interface Snapshot {
   groups: ZoneGroup[];
@@ -42,11 +43,22 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
   const [placed, setPlaced] = useState<MovedEntry[]>(start.placed);
   const [rejected, setRejected] = useState<MovedEntry[]>(start.rejected);
   const [removed, setRemoved] = useState<MovedEntry[]>(start.removed);
+  // Outside the snapshots: undoing an accept shouldn't undo a tag added since.
+  const [tags, setTags] = useState<Tags>(start.tags);
+  const saveTag = (ids: string[], name: string) =>
+    setTags((t) => ({
+      ...t,
+      ...Object.fromEntries(ids.map((id) => [id, { name, by: t[id]?.by ?? CURRENT_USER }])),
+    }));
+  const deleteTags = (ids: string[]) =>
+    setTags((t) => Object.fromEntries(Object.entries(t).filter(([id]) => !ids.includes(id))));
   const setScenario = (id: ScenarioId) => {
     // An Undo left over from the previous event would bring its data back.
     toast.dismiss();
     setScenarioId(id);
-    restore(scenarioData(id));
+    const data = scenarioData(id);
+    restore(data);
+    setTags(data.tags);
   };
 
   const snapshot = (): Snapshot => ({
@@ -500,6 +512,9 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         unassignZone,
         editRole,
         keepWithoutZone,
+        tags,
+        saveTag,
+        deleteTags,
         scenario,
         setScenario,
       }}
