@@ -23,7 +23,8 @@ import { ApplicantTable } from "./ApplicantTable";
 import { toastReshuffled, type Reshuffler } from "./reshuffle";
 import { AiToolbar } from "./AiToolbar";
 import { AssignDialog, BulkToolbar, SelectRows } from "./BulkToolbar";
-import { BulkRejectButton, RejectDialog } from "./RejectDialog";
+import { RejectByScoreButton } from "./RejectByScoreButton";
+import { RejectDialog, type ByScore } from "./RejectDialog";
 import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
 import { MENU, MENU_ITEM, MenuItem, RowMenu } from "./RowMenu";
@@ -160,7 +161,7 @@ function Suggestions({
   const pickedIds = pickedPeople.map((j) => j.candidate.id);
   const [leaving, setLeaving] = useState<string[]>([]);
   const [assigning, setAssigning] = useState<string[]>([]);
-  const [bulk, setBulk] = useState<Candidate[] | null>(null);
+  const [byScore, setByScore] = useState<ByScore | null>(null);
   const left = preview.left.map((j) => j.candidate).filter(found);
   const leftIds = left.map((c) => c.id);
   const entryOf = (c: Candidate) => joined.find((j) => j.candidate.id === c.id);
@@ -330,8 +331,9 @@ function Suggestions({
         query={q}
         onQuery={setQ}
       >
-        <BulkRejectButton
-          onClick={() => setBulk(inView)}
+        <RejectByScoreButton
+          people={inView}
+          onPick={(start) => setByScore({ people: inView, start })}
           off={inView.length > 0 ? undefined : nobody}
         />
         <ScopeButton
@@ -516,10 +518,10 @@ function Suggestions({
         onReject={(reason) => removeJoined(leaving, reason)}
       />
       <RejectDialog
-        open={bulk !== null}
-        bulk={bulk}
+        open={byScore !== null}
+        byScore={byScore}
         crewList
-        onClose={() => setBulk(null)}
+        onClose={() => setByScore(null)}
         onReject={(reason, ids) => rejectJoined(ids, reason)}
       />
     </div>

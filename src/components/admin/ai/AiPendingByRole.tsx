@@ -21,7 +21,8 @@ import { ApplicantTable } from "./ApplicantTable";
 import { toastReshuffled, type Reshuffler } from "./reshuffle";
 import { AiToolbar } from "./AiToolbar";
 import { BulkToolbar, SelectRows } from "./BulkToolbar";
-import { BulkRejectButton, RejectDialog } from "./RejectDialog";
+import { RejectByScoreButton } from "./RejectByScoreButton";
+import { RejectDialog, type ByScore } from "./RejectDialog";
 import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
 import { MenuItem, RowMenu } from "./RowMenu";
@@ -95,7 +96,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
     from: "row" | "all" | "bulk";
   }>({ targets: [], from: "row" });
   const [rejecting, setRejecting] = useState<string[]>([]);
-  const [bulk, setBulk] = useState<Candidate[] | null>(null);
+  const [byScore, setByScore] = useState<ByScore | null>(null);
 
   const suggest = () =>
     mode === "zones" ? suggestForZones(groups, pending) : suggestForRoles(pending);
@@ -475,8 +476,9 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         query={q}
         onQuery={setQ}
       >
-        <BulkRejectButton
-          onClick={() => setBulk(inView)}
+        <RejectByScoreButton
+          people={inView}
+          onPick={(start) => setByScore({ people: inView, start })}
           off={inView.length > 0 ? undefined : nobody}
         />
         <ScopeButton
@@ -522,9 +524,9 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         onReject={(reason) => rejectMany(rejecting, reason)}
       />
       <RejectDialog
-        open={bulk !== null}
-        bulk={bulk}
-        onClose={() => setBulk(null)}
+        open={byScore !== null}
+        byScore={byScore}
+        onClose={() => setByScore(null)}
         onReject={(reason, ids) => rejectMany(ids, reason)}
       />
       <ApproveDialog

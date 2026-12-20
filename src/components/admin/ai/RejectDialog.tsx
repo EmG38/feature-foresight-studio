@@ -1,29 +1,17 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { ActionButton } from "@/components/ui/why-off";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PopupModal } from "@/components/ui/popup-modal";
-import { LOW_SCORE, type Candidate } from "@/lib/crew-match/data";
+import { LOW_SCORE, scoredBelow, type Candidate } from "@/lib/crew-match/data";
 import { applicants, crew } from "@/lib/crew-match/copy";
 import { cn } from "@/lib/utils";
+import { CUSTOM, CUTOFFS } from "./cutoffs";
 import { Select } from "./Select";
 
-/** Opens the bulk rejection of the view. Once per view, and always there. */
-export function BulkRejectButton({
-  onClick,
-  off,
-}: {
-  onClick: () => void;
-  /** Why there is nobody to reject. */
-  off?: string | undefined;
-}) {
-  return (
-    <ActionButton variant="danger-outline" off={off} onClick={onClick}>
-      Bulk rejection
-    </ActionButton>
-  );
+/** Reject by score: everyone in here under the picked score is rejected. */
+export interface ByScore {
+  people: Candidate[];
+  /** The choice it opens on: a score from CUTOFFS, or CUSTOM. */
+  start: string;
 }
-
-const CUTOFFS = [20, 30, 40];
-const CUSTOM = "custom";
 
 interface Props {
   open: boolean;
@@ -33,10 +21,9 @@ interface Props {
   action?: "reject" | "remove";
   /** The people already joined: they are called crew members, not applicants. */
   crewList?: boolean;
-  /** Bulk rejection: the admin picks a score, and everyone in here under it is rejected. */
-  bulk?: Candidate[] | null;
+  byScore?: ByScore | null;
   onClose: () => void;
-  /** ids: who to reject in a bulk rejection, empty otherwise. */
+  /** ids: who to reject in a rejection by score, empty otherwise. */
   onReject: (reason: string, ids: string[]) => void;
 }
 
@@ -46,33 +33,38 @@ export function RejectDialog({
   count = 1,
   action = "reject",
   crewList = action === "remove",
-  bulk,
+  byScore,
   onClose,
   onReject,
 }: Props) {
   // Keep the last content on screen while the pop-up fades out.
-  const last = useRef({ count, action, bulk });
-  if (open) last.current = { count, action, bulk };
+  const last = useRef({ count, action, byScore });
+  if (open) last.current = { count, action, byScore };
   const shown = last.current;
-  const scope = shown.bulk;
+  const scope = shown.byScore?.people;
 
   const [pick, setPick] = useState(String(LOW_SCORE));
-  const [custom, setCustom] = useState("");
+  const [custom, setCustom] = useState(String(LOW_SCORE));
+  const start = byScore?.start ?? String(LOW_SCORE);
   const [typed, setTyped] = useState<string | null>(null);
   useLayoutEffect(() => {
     if (open) {
-      setPick(String(LOW_SCORE));
-      setCustom("");
+      setPick(start);
+      setCustom(String(LOW_SCORE));
       setTyped(null);
     }
-  }, [open]);
+  }, [open, start]);
+  const customField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!open || pick !== CUSTOM) return;
+    // A frame later: an opening pop-up first puts the focus on its first field.
+    const f = requestAnimationFrame(() => customField.current?.focus());
+    return () => cancelAnimationFrame(f);
+  }, [open, pick]);
 
   const raw = Number(pick === CUSTOM ? custom : pick);
   const cutoff = Number.isInteger(raw) && raw >= 1 && raw <= 99 ? raw : null;
-  const ids =
-    scope && cutoff
-      ? scope.filter((c) => c.score != null && c.score < cutoff).map((c) => c.id)
-      : [];
+  const ids = scope && cutoff ? scoredBelow(scope, cutoff).map((c) => c.id) : [];
   // Follows the chosen score until the admin writes their own.
   const reason = typed ?? (scope && cutoff ? `Score below ${cutoff}` : "");
   const verb = shown.action === "reject" ? "Reject" : "Remove";
@@ -82,13 +74,15 @@ export function RejectDialog({
       open={open}
       onClose={onClose}
       tone="danger"
-      title={scope ? "Bulk rejection" : `${verb} ${people(shown.count)}?`}
+      title={
+        scope && ids.length === 0
+          ? "Reject by score"
+          : `${verb} ${people(scope ? ids.length : shown.count)}?`
+      }
       description={
-        scope
-          ? "Reject everyone below a score, with one reason."
-          : shown.action === "reject"
-            ? "They'll move to Rejected."
-            : "They'll move to Removed, and their place opens again."
+        shown.action === "reject"
+          ? "They'll move to Rejected."
+          : "They'll move to Removed, and their place opens again."
       }
       confirmLabel={verb}
       confirmOff={scope && ids.length === 0 ? "No one scores below this" : undefined}
@@ -120,7 +114,8 @@ export function RejectDialog({
                   min={1}
                   max={99}
                   step={1}
-                  autoFocus
+                  ref={customField}
+                  onFocus={(e) => e.target.select()}
                   value={custom}
                   onChange={(e) => setCustom(e.target.value)}
                   placeholder="1 to 99"
