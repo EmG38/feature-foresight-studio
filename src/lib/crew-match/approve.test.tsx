@@ -209,8 +209,12 @@ describe("One supervisor per zone", () => {
       .find((p) => p.role === "Supervisor")!
       .candidates.slice(0, 3)
       .map((c) => c.id);
-    const g = result.current.groups[0]!;
-    const sup = () => result.current.groups[0]!.roles.find((r) => r.role === "Supervisor")!;
+    // A zone whose supervisor place is still open.
+    const g = result.current.groups.find((x) =>
+      x.roles.some((r) => r.role === "Supervisor" && r.filled === 0),
+    )!;
+    const sup = () =>
+      result.current.groups.find((x) => x.id === g.id)!.roles.find((r) => r.role === "Supervisor")!;
     act(() => result.current.approve(ids.slice(0, 2), { groupId: g.id }));
     expect(sup().filled).toBe(1);
     expect(result.current.joined.filter((j) => ids.includes(j.candidate.id))).toHaveLength(1);

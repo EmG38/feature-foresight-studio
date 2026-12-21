@@ -9,6 +9,7 @@ describe("Crew Match shared context", () => {
   it("Suggest by role moves someone from Pending to Joined, no zone attached", () => {
     const { result, rerender } = renderHook(() => useCrewMatch(), { wrapper: CrewMatchProvider });
 
+    const placedBefore = result.current.placed;
     const security = result.current.pending.find((p) => p.role === "Security")!;
     const c1 = security.candidates.find((c) => c.id === "c1")!;
     expect(c1).toBeTruthy();
@@ -22,7 +23,7 @@ describe("Crew Match shared context", () => {
         .find((p) => p.role === "Security")!
         .candidates.some((c) => c.id === "c1"),
     ).toBe(false);
-    expect(result.current.placed).toEqual([]); // still no zone — that's Split into zones' job
+    expect(result.current.placed).toEqual(placedBefore); // still no zone — that's Split into zones' job
   });
 
   it("Split into zones moves Joined people into an actual zone, and is safe to re-run", () => {

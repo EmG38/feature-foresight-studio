@@ -19,7 +19,8 @@ import { seedTags, type Tags } from "./tags";
 
 /** Every situation the prototype can show, with its name. "normal" is the starting event. */
 export const SCENARIO_LABEL = {
-  normal: "Normal, nothing filled yet",
+  normal: "Normal, some crew in zones",
+  empty: "Nobody in a zone yet",
   oneZone: "Event with 1 zone",
   someFilled: "Some roles filled",
   fullZone: "1 of 5 zones is full",
@@ -46,6 +47,7 @@ export type ScenarioView = "role" | "zones" | "joined";
 export const SCENARIOS: Record<ScenarioView, ScenarioId[]> = {
   role: [
     "normal",
+    "empty",
     "someFilled",
     "allFilled",
     "notEnough",
@@ -56,6 +58,7 @@ export const SCENARIOS: Record<ScenarioView, ScenarioId[]> = {
   ],
   zones: [
     "normal",
+    "empty",
     "oneZone",
     "someFilled",
     "fullZone",
@@ -70,6 +73,7 @@ export const SCENARIOS: Record<ScenarioView, ScenarioId[]> = {
   ],
   joined: [
     "normal",
+    "empty",
     "oneZone",
     "someFilled",
     "fullZone",
@@ -89,7 +93,7 @@ export const BLANK_SCENARIOS: ScenarioId[] = ["noResults", "noPending", "noJoine
 export const NO_RESULTS_QUERY = "Layan Qureshi";
 
 type Counts = [Role, number][];
-/** Crew who already joined but have no zone yet: where the Joined tab starts. */
+/** Crew who already joined but have no zone yet (on top of the crew in zones). */
 const STARTING_CREW: Counts = [
   ["Usher", 5],
   ["Security", 5],
@@ -141,6 +145,18 @@ const SHOWCASE_FILLED: Record<string, Partial<Record<Role, number>>> = {
   "z4-media": { Photographer: 3, Supervisor: 6 },
   "z5-food": { Cleaner: 5, Usher: 3 },
 };
+/**
+ * The normal event: crew already in some zones, some zones partly filled, a supervisor in three of
+ * the five zones, nothing over capacity. The crew without a zone come on top (STARTING_CREW).
+ */
+const NORMAL_FILLED: Record<string, Partial<Record<Role, number>>> = {
+  "z1-main": { Supervisor: 1, Usher: 2, Security: 4, Cleaner: 2 },
+  "z2-logistics": { Security: 3, Cleaner: 3, Guard: 2 },
+  "z3-vip": { Supervisor: 1, Usher: 3, Host: 2 },
+  "z4-media": { Supervisor: 1, Host: 3, Photographer: 2 },
+  "z5-food": { Security: 2 },
+};
+
 /** How many people applied, for the roles that run short. */
 const SHOWCASE_APPLIED: Partial<Record<Role, number>> = {
   Traffic: 0,
@@ -187,7 +203,10 @@ function crewFor(waiting: Counts, groups: ZoneGroup[]) {
   return { joined, placed };
 }
 
-/** The starting data for one scenario. Unless it's about filled places, every place is open. */
+/**
+ * The starting data for one scenario. Normal has crew in some zones; the other scenarios, unless
+ * they're about filled places, start with every place open.
+ */
 export function scenarioData(id: ScenarioId): ScenarioData {
   const oneZone = id === "oneZone" || id === "oneZoneFilled";
   const full = id === "allFilled" || id === "oneZoneFilled";
@@ -196,6 +215,8 @@ export function scenarioData(id: ScenarioId): ScenarioData {
   let applicants = (pg: PendingRoleGroup, _open: number): Candidate[] =>
     full ? pg.candidates : pg.candidates.slice(0, STARTING_APPLIED[pg.role]);
 
+  if (id === "normal")
+    groups = mapFilled(groups, (g, r) => NORMAL_FILLED[g.id]?.[r.role as Role] ?? 0);
   if (id === "someFilled") {
     groups = mapFilled(MOCK_GROUPS, (g, r) => SHOWCASE_FILLED[g.id]?.[r.role as Role] ?? r.filled);
     applicants = (pg) => pg.candidates.slice(0, SHOWCASE_APPLIED[pg.role]);

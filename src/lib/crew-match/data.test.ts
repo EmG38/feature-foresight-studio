@@ -184,15 +184,25 @@ const ALL = [...new Set(Object.values(SCENARIOS).flat())];
 
 describe("scenarios", () => {
   it("starts with joined crew who have no zone, and the AI can place all of them", () => {
-    for (const id of ["normal", "oneZone"] as const) {
+    for (const id of ["empty", "oneZone"] as const) {
       const d = scenarioData(id);
       expect(d.joined).toHaveLength(MOCK_JOINED.length);
       expect(d.placed).toEqual([]);
       expect(splitIntoZones(d.groups, d.joined, now).joined).toEqual([]);
     }
   });
-  it("the starting event has no filled role, and someone to suggest for each", () => {
+  it("normal has crew in some zones, one supervisor at most, and crew without a zone", () => {
     const d = scenarioData("normal");
+    const roles = d.groups.flatMap((g) => g.roles);
+    expect(roles.some((r) => r.filled > 0)).toBe(true);
+    expect(roles.some((r) => r.filled === 0)).toBe(true);
+    expect(roles.every((r) => r.filled < r.quota || r.role === "Supervisor")).toBe(true);
+    expect(d.joined).toHaveLength(MOCK_JOINED.length);
+    for (const g of d.groups)
+      expect(g.roles.find((r) => r.role === "Supervisor")!.filled).toBeLessThanOrEqual(1);
+  });
+  it("nobody in a zone yet has no filled role, and someone to suggest for each", () => {
+    const d = scenarioData("empty");
     expect(d.groups.flatMap((g) => g.roles).every((r) => r.filled === 0)).toBe(true);
     for (const p of d.pending) {
       expect(p.filled).toBeLessThan(p.quota);
@@ -222,6 +232,7 @@ describe("scenarios", () => {
   });
   it("only the scenarios about filled places start with any, and each has a person in it", () => {
     const some = [
+      "normal",
       "someFilled",
       "fullZone",
       "allFilled",
