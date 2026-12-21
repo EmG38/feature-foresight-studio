@@ -1,12 +1,13 @@
 /** Fixed staffing roles used across the whole product. */
 export const ROLES = [
+  // Always first: every zone has exactly one.
+  "Supervisor",
   "Traffic",
   "Usher",
   "Security",
   "Host",
   "Cleaner",
   "Photographer",
-  "Supervisor",
   "Guard",
 ] as const;
 export type Role = (typeof ROLES)[number];
@@ -150,7 +151,7 @@ export const BASE_GROUPS: GenZone[] = [
     id: "z1-main",
     zone: "Zone 1",
     area: "Main Entrance",
-    shift: "Day · 14:00–22:00",
+    shift: "Afternoon",
     roles: [
       // Usher's quota (3) is already fully met by people placed into this zone before this session —
       // the 4 Ready/Review people below are still waiting in the event-wide Usher pool for a zone to open up.
@@ -334,7 +335,7 @@ export const BASE_GROUPS: GenZone[] = [
     id: "z2-logistics",
     zone: "Zone 2",
     area: "Loading Dock",
-    shift: "Day · 08:00–16:00",
+    shift: "Morning",
     roles: [
       role("z2-logistics", "Traffic", 2, [
         {
@@ -396,7 +397,7 @@ export const BASE_GROUPS: GenZone[] = [
     id: "z3-vip",
     zone: "Zone 3",
     area: "VIP Gate",
-    shift: "Evening · 18:00–02:00",
+    shift: "Night",
     roles: [
       role("z3-vip", "Security", 2, [
         {
@@ -440,7 +441,7 @@ export const BASE_GROUPS: GenZone[] = [
     id: "z4-media",
     zone: "Zone 4",
     area: "Media Pit",
-    shift: "Evening · 17:00–23:00",
+    shift: "Night",
     roles: [
       // Photographer only exists in this one zone, and it's already full — anyone waiting here is stuck until a zone adds capacity.
       role(
@@ -478,7 +479,7 @@ export const BASE_GROUPS: GenZone[] = [
     id: "z5-food",
     zone: "Zone 5",
     area: "Food Court",
-    shift: "Day · 12:00–22:00",
+    shift: "Afternoon",
     roles: [
       role(
         "z5-food",
@@ -644,6 +645,8 @@ function expand(base: GenZone[]): GenZone[] {
   // Quotas 5–8 for every role; keep a few pre-filled for variety.
   all.forEach((r, i) => {
     r.quota = 5 + (i % 4);
+    // One supervisor per zone.
+    if (r.role === "Supervisor") r.quota = 1;
     r.filled = Math.min(r.filled, r.quota);
   });
   let n = all.reduce((k, r) => k + r.candidates.length, 0);
@@ -702,6 +705,11 @@ function expand(base: GenZone[]): GenZone[] {
     });
   });
   all.forEach((r) => r.candidates.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)));
+  // Every zone has one supervisor place, listed before the other roles.
+  for (const g of groups) {
+    if (!g.roles.some((r) => r.role === "Supervisor")) g.roles.push(role(g.id, "Supervisor", 1));
+    g.roles.sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role));
+  }
   return groups;
 }
 
@@ -1013,7 +1021,8 @@ export function formatScoredAgo(minutes: number): string {
 }
 
 /** Shifts offered when the admin changes an applicant's role before approving. */
-export const SHIFTS = ["Full Time", "Morning", "Evening", "Night"] as const;
+/** The only shifts: no times, no "Day" or "Evening". */
+export const SHIFTS = ["Morning", "Afternoon", "Night"] as const;
 
 export interface ZonePendingRole {
   role: Role;
@@ -1034,8 +1043,8 @@ export interface PendingPlan {
 }
 
 /**
- * AI "Pick and place them in zones" preview. Every zone role gets exactly the number of people it
- * still needs: best score first, each to the zone with the most open places left for the role.
+ * AI "Pick and place them in zones" preview. Every zone role gets at most the number of people it
+ * still needs, and every role at most what it still needs event-wide: best score first, each to the zone with the most open places left for the role.
  * Everyone else is unassigned. With a plan, people stay in the zone it picked for them, and a
  * place someone left stays open.
  */
@@ -1055,12 +1064,19 @@ export function pendingByZone(
       z.roles.filter((r) => r.role === pg.role).map((r) => ({ id: z.group.id, r })),
     );
     const rest: Candidate[] = [];
+    // Crew who joined without a zone already hold some of the role's places: never suggest more
+    // than the role still needs event-wide, or they'd end up over capacity in Joined.
+    let room = pendingOpen(pg);
     for (const c of [...pg.candidates].sort(byScore)) {
-      const target = slots
-        .filter((s) => open(s.r) > 0 && (!plan || plan.get(c.id) === s.id))
-        .sort((a, b) => open(b.r) - open(a.r))[0];
-      if (target) target.r.candidates.push(c);
-      else rest.push(c);
+      const target =
+        room > 0 &&
+        slots
+          .filter((s) => open(s.r) > 0 && (!plan || plan.get(c.id) === s.id))
+          .sort((a, b) => open(b.r) - open(a.r))[0];
+      if (target) {
+        target.r.candidates.push(c);
+        room--;
+      } else rest.push(c);
     }
     if (rest.length > 0) unassigned.push({ role: pg.role, candidates: rest });
   }
@@ -1105,17 +1121,24 @@ export const ONE_ZONE_GROUPS: ZoneGroup[] = [
     id: "z-one",
     zone: "Zone 1",
     area: "Main Venue",
-    shift: "Full day · 08:00–02:00",
+    shift: "Morning",
     roles: ROLES.map((r) => ({
       id: `z-one:${r}`,
       role: r,
-      quota: MOCK_GROUPS.reduce(
-        (n, g) => n + g.roles.filter((x) => x.role === r).reduce((m, x) => m + x.quota, 0),
-        0,
-      ),
-      filled: MOCK_GROUPS.reduce(
-        (n, g) => n + g.roles.filter((x) => x.role === r).reduce((m, x) => m + x.filled, 0),
-        0,
+      // One supervisor per zone, so this zone needs just one.
+      quota:
+        r === "Supervisor"
+          ? 1
+          : MOCK_GROUPS.reduce(
+              (n, g) => n + g.roles.filter((x) => x.role === r).reduce((m, x) => m + x.quota, 0),
+              0,
+            ),
+      filled: Math.min(
+        r === "Supervisor" ? 1 : Infinity,
+        MOCK_GROUPS.reduce(
+          (n, g) => n + g.roles.filter((x) => x.role === r).reduce((m, x) => m + x.filled, 0),
+          0,
+        ),
       ),
     })).filter((r) => r.quota > 0),
   },

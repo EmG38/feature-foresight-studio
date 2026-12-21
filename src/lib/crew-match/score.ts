@@ -30,7 +30,7 @@ function hash(s: string) {
   return (h ^ (h >>> 15)) >>> 0;
 }
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
-const SHIFT_CHOICES = ["Full Time", "Morning", "Evening"];
+const SHIFT_CHOICES = ["Morning", "Afternoon", "Night"];
 
 export interface ScoreFactors {
   /** Shown values. */
@@ -125,7 +125,7 @@ export function whyPerson(c: Candidate, role: Role): string {
   return n === 0 ? `First event as ${role}` : `${times(n)} as ${role}`;
 }
 
-/** "Worked VIP Gate at 2 past events · chose Evening". */
+/** "Worked VIP Gate at 2 past events · chose Afternoon". */
 export function whyZone(c: Candidate, zone: ZoneGroup): string {
   const h = hash(`${c.id}:${zone.id}`);
   const n = Math.min(1 + (h % 3), c.score != null ? scoreFactors(c.id, c.score).pastRole : 0);

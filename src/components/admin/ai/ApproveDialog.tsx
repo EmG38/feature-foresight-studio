@@ -76,7 +76,9 @@ const zoneOptions = (groups: ZoneGroup[], roles: Role[]): Option[] => {
       : !g.roles.some((r) => r.role === only)
         ? `${only} not needed`
         : open === 0
-          ? "full"
+          ? only === "Supervisor"
+            ? "already has a supervisor"
+            : "full"
           : fits
             ? `${open} open`
             : `only ${open} open`;
@@ -177,8 +179,8 @@ export function ApproveDialog({
   const who = roles.length === 1 ? people(n).replace(" ", ` ${roles[0]} `) : people(n);
   const title = place
     ? single
-      ? `Accept ${zoneNames[0] ?? "zone"}?`
-      : `Accept ${zoneNames.length === 1 ? zoneNames[0] : "zones"} for ${who}?`
+      ? `Assign to ${zoneNames[0] ?? "zone"}?`
+      : `Assign ${who} to ${zoneNames.length === 1 ? zoneNames[0] : "their zones"}?`
     : single
       ? "Accept applicant?"
       : `Accept ${who}?`;
@@ -208,7 +210,7 @@ export function ApproveDialog({
         )
       }
       description={description}
-      confirmLabel="Accept"
+      confirmLabel={place ? "Assign" : "Accept"}
       confirmOff={
         ready
           ? undefined
@@ -475,7 +477,7 @@ export function EditPlacementDialog({
         />
       }
       description="They'll be notified of their zone, role and shift."
-      confirmLabel="Accept"
+      confirmLabel="Assign"
       confirmOff={zoneOk && shift ? undefined : "Pick a zone with open places and a shift"}
       onConfirm={() => {
         onSave({ groupId: zone, role, shift });

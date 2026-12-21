@@ -21,6 +21,8 @@ interface Props {
   joinedOf?: ((c: Candidate) => Date | undefined) | undefined;
   /** Set when these people are in, or suggested for, one zone. */
   zone?: ZoneGroup | undefined;
+  /** A short label after someone's name, like "Assigned". */
+  badge?: ((c: Candidate) => ReactNode) | undefined;
 }
 
 /**
@@ -36,6 +38,7 @@ export function ApplicantTable({
   shiftOf,
   joinedOf,
   zone,
+  badge,
 }: Props) {
   const toggle = (id: string) => {
     const n = new Set(selected);
@@ -79,6 +82,7 @@ export function ApplicantTable({
                   date={joinedOf ? (joined ? dayLabel(joined) : "–") : meta.requestDate}
                   actions={actions(c)}
                   zone={zone}
+                  badge={badge?.(c)}
                 />
               );
             })}
@@ -98,6 +102,7 @@ function Row({
   shift,
   actions,
   zone,
+  badge,
 }: {
   c: Candidate;
   role: Role;
@@ -107,6 +112,7 @@ function Row({
   shift: string;
   actions: ReactNode;
   zone?: ZoneGroup | undefined;
+  badge?: ReactNode;
 }) {
   const navigate = useNavigate();
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -134,6 +140,7 @@ function Row({
                 {initials(c.name)}
               </span>
               {c.name}
+              {badge}
             </button>
           </TooltipTrigger>
           <TooltipContent side="top" align="start" className="bg-neutral-950 px-3 py-2 text-white">

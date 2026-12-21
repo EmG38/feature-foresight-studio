@@ -137,7 +137,7 @@ const STARTING_APPLIED: Partial<Record<Role, number>> = {
 const SHOWCASE_FILLED: Record<string, Partial<Record<Role, number>>> = {
   "z1-main": { Usher: 5, Cleaner: 6, Supervisor: 5 },
   "z2-logistics": { Cleaner: 4 },
-  "z3-vip": { Usher: 4 },
+  "z3-vip": { Usher: 4, Guard: 5 },
   "z4-media": { Photographer: 3, Supervisor: 6 },
   "z5-food": { Cleaner: 5, Usher: 3 },
 };

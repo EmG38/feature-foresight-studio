@@ -18,9 +18,9 @@ describe("Approve Request (manual accept)", () => {
   it("changes role and shift before approving, counted against the new role", () => {
     const { result } = setup();
     const usherFilled = result.current.pending.find((p) => p.role === "Usher")!.filled;
-    act(() => result.current.approve(["c1"], { role: "Usher", shift: "Evening" }));
+    act(() => result.current.approve(["c1"], { role: "Usher", shift: "Afternoon" }));
     const j = result.current.joined.find((x) => x.candidate.id === "c1");
-    expect(j).toMatchObject({ role: "Usher", shift: "Evening" });
+    expect(j).toMatchObject({ role: "Usher", shift: "Afternoon" });
     expect(result.current.pending.find((p) => p.role === "Usher")!.filled).toBe(usherFilled + 1);
   });
 
@@ -72,11 +72,11 @@ describe("Pending by zone preview", () => {
 });
 
 describe("Proposal 2 one-zone event", () => {
-  it("has one zone holding every role, with the same needs as the 5-zone event", () => {
+  it("has one zone holding every role, with the same needs as the 5-zone event, and one supervisor", () => {
     expect(ONE_ZONE_GROUPS).toHaveLength(1);
     for (const pg of MOCK_PENDING) {
       const r = ONE_ZONE_GROUPS[0]!.roles.find((x) => x.role === pg.role);
-      expect(r?.quota).toBe(pg.quota);
+      expect(r?.quota).toBe(pg.role === "Supervisor" ? 1 : pg.quota);
     }
   });
   it("switching the scenario resets to that layout", () => {
@@ -199,5 +199,30 @@ describe("Choosing the zone", () => {
       role: "Guard",
       shift: "Night",
     });
+  });
+});
+
+describe("One supervisor per zone", () => {
+  it("a zone takes one supervisor, by accept or by assign", () => {
+    const { result } = setup();
+    const ids = result.current.pending
+      .find((p) => p.role === "Supervisor")!
+      .candidates.slice(0, 3)
+      .map((c) => c.id);
+    const g = result.current.groups[0]!;
+    const sup = () => result.current.groups[0]!.roles.find((r) => r.role === "Supervisor")!;
+    act(() => result.current.approve(ids.slice(0, 2), { groupId: g.id }));
+    expect(sup().filled).toBe(1);
+    expect(result.current.joined.filter((j) => ids.includes(j.candidate.id))).toHaveLength(1);
+    act(() => result.current.approve([ids[2]!]));
+    act(() => result.current.assignZone([ids[2]!], g.id));
+    expect(sup().filled).toBe(1);
+    expect(result.current.placed.filter((m) => ids.includes(m.candidate.id))).toHaveLength(1);
+  });
+  it("AI never suggests a second supervisor for a zone", () => {
+    for (const p of [pendingByZone(MOCK_GROUPS, MOCK_PENDING)])
+      for (const z of p.zones)
+        for (const r of z.roles.filter((x) => x.role === "Supervisor"))
+          expect(r.filled + r.candidates.length).toBeLessThanOrEqual(1);
   });
 });

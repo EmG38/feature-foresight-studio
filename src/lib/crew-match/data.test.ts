@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BASE_GROUPS,
   MOCK_GROUPS,
+  ONE_ZONE_GROUPS,
   MOCK_PENDING,
   ROLES,
   acceptByRole,
@@ -46,13 +47,13 @@ describe("scored-ago label", () => {
 describe("roles and zones", () => {
   it("uses the fixed set of 8 roles", () => {
     expect([...ROLES]).toEqual([
+      "Supervisor",
       "Traffic",
       "Usher",
       "Security",
       "Host",
       "Cleaner",
       "Photographer",
-      "Supervisor",
       "Guard",
     ]);
   });
@@ -216,13 +217,18 @@ describe("scenarios", () => {
     for (const id of ALL) {
       const d = scenarioData(id);
       expect(d.groups.length).toBeGreaterThan(0);
-      expect(overCapacity(d.groups, d.joined, d.placed).total).toBe(
-        id === "overCapacity" ? 8 : 0,
-      );
+      expect(overCapacity(d.groups, d.joined, d.placed).total).toBe(id === "overCapacity" ? 8 : 0);
     }
   });
   it("only the scenarios about filled places start with any, and each has a person in it", () => {
-    const some = ["someFilled", "fullZone", "allFilled", "oneZoneFilled", "overCapacity", "allZoned"];
+    const some = [
+      "someFilled",
+      "fullZone",
+      "allFilled",
+      "oneZoneFilled",
+      "overCapacity",
+      "allZoned",
+    ];
     for (const id of ALL) {
       const d = scenarioData(id);
       const filled = d.groups.flatMap((g) => g.roles).reduce((n, r) => n + r.filled, 0);
@@ -246,8 +252,7 @@ describe("scenarios", () => {
         expect(c.headsUp).toMatch(/expired/);
         if (c.headsUp.includes("Iqama")) expect(c.nationality).not.toBe("Saudi Arabia");
         if (c.headsUp.includes("National ID")) expect(c.nationality).toBe("Saudi Arabia");
-        if (c.reason.includes("certificates valid"))
-          expect(c.headsUp).not.toContain("certificate");
+        if (c.reason.includes("certificates valid")) expect(c.headsUp).not.toContain("certificate");
       }
   });
   it("each empty or full case really is one", () => {
@@ -285,7 +290,7 @@ describe("zones get exactly what they need", () => {
           expect(r.candidates.length).toBeLessThanOrEqual(Math.max(r.quota - r.filled, 0));
         const suggested = inZones.reduce((n, r) => n + r.candidates.length, 0);
         const open = inZones.reduce((n, r) => n + Math.max(r.quota - r.filled, 0), 0);
-        expect(suggested).toBe(Math.min(open, pg.candidates.length));
+        expect(suggested).toBe(Math.min(open, pendingOpen(pg), pg.candidates.length));
         const rest = unassigned.find((u) => u.role === pg.role)?.candidates.length ?? 0;
         expect(suggested + rest).toBe(pg.candidates.length);
       }
@@ -612,15 +617,19 @@ describe("expanded mock data", () => {
   it("has 120+ applicants across the event, merged by role", () => {
     expect(MOCK_PENDING.reduce((n, pg) => n + pg.candidates.length, 0)).toBeGreaterThanOrEqual(120);
   });
-  it("has 5 zones, each with 3-4 roles of 5-8 slots", () => {
+  it("has 5 zones, each with one supervisor first and 3-4 roles of 5-8 slots", () => {
     expect(MOCK_GROUPS).toHaveLength(5);
     for (const g of MOCK_GROUPS) {
-      expect(g.roles.length).toBeGreaterThanOrEqual(3);
-      expect(g.roles.length).toBeLessThanOrEqual(4);
-      for (const r of g.roles) {
+      const [first, ...rest] = g.roles;
+      expect(first).toMatchObject({ role: "Supervisor", quota: 1 });
+      expect(rest.length).toBeGreaterThanOrEqual(3);
+      expect(rest.length).toBeLessThanOrEqual(4);
+      for (const r of rest) {
+        expect(r.role).not.toBe("Supervisor");
         expect(r.quota).toBeGreaterThanOrEqual(5);
         expect(r.quota).toBeLessThanOrEqual(8);
       }
     }
+    expect(ONE_ZONE_GROUPS[0]!.roles[0]).toMatchObject({ role: "Supervisor", quota: 1 });
   });
 });

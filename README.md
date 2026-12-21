@@ -15,7 +15,7 @@ Continue developing this project in the [Lovable editor](https://lovable.dev/pro
 ## Design rules
 
 - **Buttons never disappear.** When there is nothing to act on, keep the button where it is, disabled, with a short reason in its tooltip ("No suggested applicants left"). Use `ActionButton` or `WhyOff` from `src/components/ui/why-off.tsx`; menu items take the same reason in `off`.
-- **One name per action, everywhere.** Accept, Reject, Assign, Unassign, Remove, Reshuffle, Create zone, Reject by score, Add/Edit tag, Delete tag. Never "Confirm" or "Approve" for accepting people.
+- **One name per action, everywhere.** Accept (Pending only), Reject, Assign (Joined: giving crew a zone, also an AI suggestion), Move zone, Unassign, Remove, Reshuffle, Create zone, Reject by score, Add/Edit tag, Delete tag. Never "Confirm" or "Approve" for accepting people.
 
 ## Development
 

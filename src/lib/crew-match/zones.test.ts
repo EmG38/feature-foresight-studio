@@ -20,7 +20,7 @@ const groups: ZoneGroup[] = [
     id: "z3-vip",
     zone: "Zone 3",
     area: "VIP Gate",
-    shift: "Evening",
+    shift: "Night",
     roles: [
       { id: "z3-vip:Security", role: "Security", quota: 2, filled: 0 },
       { id: "z3-vip:Host", role: "Host", quota: 1, filled: 0 },
@@ -30,7 +30,7 @@ const groups: ZoneGroup[] = [
     id: "z4-media",
     zone: "Zone 4",
     area: "Media Pit",
-    shift: "Evening",
+    shift: "Night",
     roles: [{ id: "z4-media:Photographer", role: "Photographer", quota: 2, filled: 2 }],
   },
 ];
@@ -58,7 +58,7 @@ describe("Zones overview", () => {
         },
         zone: "Zone 3",
         role: "Security",
-        shift: "Evening",
+        shift: "Night",
         date: now,
       },
     ];

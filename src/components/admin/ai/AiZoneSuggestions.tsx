@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { ScoreChip } from "@/components/admin/TierChip";
+import { Chip } from "@/components/admin/Chip";
 import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { crew } from "@/lib/crew-match/copy";
@@ -72,9 +73,10 @@ interface Suggestion {
 }
 
 /**
- * AI mode on Joined: one section per zone, listing the people (joined, no zone yet) the AI
- * suggests for it, never more than each role still needs. Nothing moves until the admin confirms.
- * People no zone has a place for are in the unassigned bar at the end.
+ * AI mode on Joined. Everyone here is accepted already: in a zone, or unassigned. Each zone lists
+ * its crew first, then the unassigned crew the AI suggests for it, never more than each role still
+ * needs. Nothing moves until the admin assigns. Unassigned crew no zone has a place for are in the
+ * bar at the end.
  */
 export function AiZoneSuggestions({ onPlace, ...props }: Props) {
   const { groups } = props;
@@ -82,7 +84,7 @@ export function AiZoneSuggestions({ onPlace, ...props }: Props) {
   const [editing, setEditing] = useState<PlacementTarget | null>(null);
   return (
     <>
-      <Suggestions {...props} onConfirm={setPlacing} onEdit={setEditing} />
+      <Suggestions {...props} onConfirm={setPlacing} onEdit={setEditing} onPlace={onPlace} />
       {/* Both kept out here so the success state survives the last suggestion leaving the list. */}
       <ApproveDialog
         variant="place"
@@ -115,12 +117,20 @@ function Suggestions({
   handle,
   onConfirm,
   onEdit,
-}: Omit<Props, "onPlace"> & {
+  onPlace,
+}: Props & {
   onConfirm: (items: Suggestion[]) => void;
   onEdit: (who: PlacementTarget) => void;
 }) {
-  const { placed, assignZone, removeJoined, rejectJoined, editRole, keepWithoutZone } =
-    useCrewMatch();
+  const {
+    placed,
+    assignZone,
+    unassignZone,
+    removeJoined,
+    rejectJoined,
+    editRole,
+    keepWithoutZone,
+  } = useCrewMatch();
   const waiting = useMemo(() => joined.filter((j) => !j.keptWithoutZone), [joined]);
   // A place someone leaves stays open until the admin reshuffles.
   const [plan, setPlan] = useState(() => suggestForJoined(groups, waiting));
@@ -160,14 +170,22 @@ function Suggestions({
     return new Set(first ? [first.id] : []);
   });
   const picked = all.filter((s) => selected.has(s.c.id));
-  const pickedPeople = waiting.filter((j) => selected.has(j.candidate.id));
-  const pickedIds = pickedPeople.map((j) => j.candidate.id);
+  // Crew already in a zone can be selected too: to move, unassign or remove them.
+  const everyone = [...waiting, ...placed];
+  const roleOf = (id: string) => everyone.find((e) => e.candidate.id === id)?.role as Role;
+  const pickedPeople = everyone.filter((e) => selected.has(e.candidate.id));
+  const pickedIds = pickedPeople.map((e) => e.candidate.id);
+  const pickedPlaced = placed.some((m) => selected.has(m.candidate.id));
+  const placedIn = (g: ZoneGroup, role: Role) =>
+    placed.filter((m) => m.zone === g.zone && m.role === role).map((m) => m.candidate);
+  const placedIds = new Set(placed.map((m) => m.candidate.id));
   const [leaving, setLeaving] = useState<string[]>([]);
   const [assigning, setAssigning] = useState<string[]>([]);
   const [byScore, setByScore] = useState<ByScore | null>(null);
   const left = preview.left.map((j) => j.candidate).filter(found);
   const leftIds = left.map((c) => c.id);
-  const entryOf = (c: Candidate) => joined.find((j) => j.candidate.id === c.id);
+  const entryOf = (c: Candidate) =>
+    joined.find((j) => j.candidate.id === c.id) ?? placed.find((m) => m.candidate.id === c.id);
   const shiftOf = (c: Candidate) => entryOf(c)?.shift;
   const joinedOf = (c: Candidate) => entryOf(c)?.date;
   const unassigned = ROLES.map((role) => ({
@@ -201,16 +219,16 @@ function Suggestions({
     next.set(by.id, g.id);
     setPlan(next);
     dsToast("success", `${by.name} replaces ${out.name}`, {
-      description: `${role} · ${g.zone}. Not sent until you accept.`,
+      description: `${role} · ${g.zone}. Not sent until you assign.`,
       duration: 6000,
       action: { label: "Undo", onClick: () => setPlan(before) },
     });
   };
   /** panel: opened from the board, which draws the box around it and has room for more actions. */
   const renderRole = (g: ZoneGroup, r: ZoneGroup["roles"][number], panel = false) => {
-    const people = suggestedIn(g, r.role)
-      .map((s) => s.c)
-      .filter(found);
+    const people = [...placedIn(g, r.role), ...suggestedIn(g, r.role).map((s) => s.c)].filter(
+      found,
+    );
     if (needle && people.length === 0 && !panel) return null;
     const gap = gapIn(g, r);
     const spare = spareIn(r.role);
@@ -218,13 +236,24 @@ function Suggestions({
     const openPlaces = !needle && gap > 0 && spare > 0;
     const nobody = panel && need > 0 && people.length === 0 && !openPlaces;
     const actions = (c: Candidate) => {
+      if (placedIds.has(c.id))
+        return (
+          <RowMenu name={c.name}>
+            <MenuItem onSelect={() => setAssigning([c.id])}>Move zone</MenuItem>
+            <MenuItem onSelect={() => unassignZone([c.id])}>Unassign</MenuItem>
+            <MenuItem danger onSelect={() => setLeaving([c.id])}>
+              Remove
+            </MenuItem>
+            {tagging.items([c.id])}
+          </RowMenu>
+        );
       const others = standIns(c, r.role);
       return (
         <RowMenu name={c.name}>
           <MenuItem onSelect={() => onConfirm([{ c, role: r.role, groupId: g.id }])}>
-            Accept
+            Assign
           </MenuItem>
-          <MenuItem onSelect={() => edit(c, r.role, g.id)}>Edit</MenuItem>
+          <MenuItem onSelect={() => edit(c, r.role, g.id)}>Edit suggestion</MenuItem>
           {others.length > 0 ? (
             <DropdownMenuSub>
               <DropdownMenuSubTrigger className={MENU_ITEM}>Replace</DropdownMenuSubTrigger>
@@ -295,6 +324,7 @@ function Suggestions({
           shiftOf={shiftOf}
           joinedOf={joinedOf}
           zone={g}
+          badge={(c) => placedIds.has(c.id) && <Chip>Assigned</Chip>}
         />
       </section>
     );
@@ -316,7 +346,7 @@ function Suggestions({
   );
   const board = view === "board" && !barOnly && waiting.length > 0;
 
-  // While searching, "accept all" only takes the people on screen.
+  // While searching, "Assign all" only takes the people on screen.
   const shownAll = barOnly ? [] : all.filter((s) => found(s.c));
   const inView = [...shownAll.map((s) => s.c), ...left];
   const nobodyFound = !!needle && waiting.length > 0 && inView.length === 0;
@@ -339,7 +369,7 @@ function Suggestions({
           off={inView.length > 0 ? undefined : nobody}
         />
         <ScopeButton
-          label="Accept all"
+          label="Assign all"
           none={
             inView.length === 0
               ? nobody
@@ -365,7 +395,7 @@ function Suggestions({
             }),
             {
               key: "none",
-              label: "No zone",
+              label: "Keep without zone",
               n: leftIds.length,
               onSelect: () => keepWithoutZone(leftIds),
             },
@@ -377,11 +407,22 @@ function Suggestions({
         kind="joined"
         ids={pickedIds}
         groups={groups}
-        roles={pickedPeople.map((j) => j.role)}
-        accept={{
-          onClick: () => onConfirm(picked),
-          off: picked.length > 0 ? undefined : "No one selected has a suggested zone",
+        roles={pickedPeople.map((e) => e.role as Role)}
+        suggested={{
+          n: picked.length,
+          onAssign: () => {
+            onPlace(picked.map((s) => ({ id: s.c.id, groupId: s.groupId })));
+            setSelected(new Set());
+          },
         }}
+        onUnassign={
+          pickedPlaced
+            ? () => {
+                unassignZone(pickedIds);
+                setSelected(new Set());
+              }
+            : undefined
+        }
         onAssign={(gid) => {
           assignZone(pickedIds, gid);
           setSelected(new Set());
@@ -510,7 +551,7 @@ function Suggestions({
       {tagging.popup}
       <AssignDialog
         open={assigning.length > 0}
-        roles={waiting.filter((j) => assigning.includes(j.candidate.id)).map((j) => j.role)}
+        roles={assigning.map(roleOf)}
         groups={groups}
         onCancel={() => setAssigning([])}
         onConfirm={(gid) => {

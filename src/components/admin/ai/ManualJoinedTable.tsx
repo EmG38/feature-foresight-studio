@@ -8,6 +8,7 @@ import { Chip } from "@/components/admin/Chip";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { cn } from "@/lib/utils";
 import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
+import { RoleName } from "./RoleName";
 import { SearchBox } from "./SearchBox";
 import { TagCell } from "./TagCell";
 import { useTagPopup } from "./useTagPopup";
@@ -157,7 +158,9 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
                     </button>
                   </td>
                   <td className="px-3 py-3">{c.nationality}</td>
-                  <td className="px-3 py-3">{role}</td>
+                  <td className="px-3 py-3">
+                    <RoleName role={role} />
+                  </td>
                   <td className="px-3 py-3">{shift ?? applicantMeta(c.id, c.score).shift}</td>
                   <td className="px-3 py-3">
                     {zone ? (

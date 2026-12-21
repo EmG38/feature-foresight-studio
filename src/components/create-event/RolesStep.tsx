@@ -120,7 +120,7 @@ export function RolesStep({
                   {shift && (
                     <div className="mt-4 rounded-card border border-border bg-muted p-4">
                       <div className="grid gap-4 sm:grid-cols-3">
-                        <Field label="Shift Slot" required><Input className="bg-background" value={shift.shiftRole} placeholder="Full Time" onChange={(e) => updateShift({ shiftRole: e.target.value })} /></Field>
+                        <Field label="Shift Slot" required><Input className="bg-background" value={shift.shiftRole} placeholder="Morning, Afternoon or Night" onChange={(e) => updateShift({ shiftRole: e.target.value })} /></Field>
                         <Field label="Payroll Amount (total)" required><Input className="bg-background" value={shift.payrollAmountHourly} placeholder="0.00" onChange={(e) => updateShift({ payrollAmountHourly: e.target.value })} /></Field>
                         <Field label="Payroll Per Day (auto)"><Input className="bg-background" value={shift.payrollPerDay} placeholder="SAR 0.00" disabled /></Field>
                       </div>

@@ -6,6 +6,7 @@ import { SUCCESS_MS } from "@/components/ui/popup-modal";
 import {
   acceptByRole as acceptByRoleFn,
   countFilled,
+  openSlots,
   rejectPendingCandidate,
   removePlaced,
   carried,
@@ -284,8 +285,10 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     for (const j of newJoined) {
       const gid = opts.zoneOf?.[j.candidate.id] ?? opts.groupId;
       const g = gid ? groups.find((x) => x.id === gid) : undefined;
-      if (g && !g.roles.some((r) => r.role === j.role)) missed ??= { zone: g.zone, role: j.role };
-      if (g && g.roles.some((r) => r.role === j.role)) {
+      const slot = g && nextGroups.find((x) => x.id === g.id)?.roles.find((r) => r.role === j.role);
+      const fits = !!slot && (j.role !== "Supervisor" || openSlots(slot) > 0);
+      if (g && !fits) missed ??= { zone: g.zone, role: j.role };
+      if (g && fits) {
         nextGroups = bump(nextGroups, g.zone, j.role, 1);
         zoned.push({
           candidate: j.candidate,
@@ -365,8 +368,12 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     const prev = snapshot();
     const now = new Date();
     const want = new Set(ids);
-    const fits = (r: string) => g.roles.some((x) => x.role === r);
     let gs = groups;
+    // One supervisor per zone: a full supervisor place can't take another.
+    const fits = (r: string) => {
+      const x = gs.find((z) => z.id === groupId)?.roles.find((y) => y.role === r);
+      return !!x && (r !== "Supervisor" || openSlots(x) > 0);
+    };
     const moved: MovedEntry[] = [];
     let skipped = 0;
     const keepJoined: JoinedEntry[] = [];

@@ -8,6 +8,7 @@ import { initials, type Candidate, type PendingRoleGroup, type Role } from "@/li
 import { applicantMeta } from "@/lib/crew-match/score";
 import { ApproveDialog, type ApproveTarget } from "./ApproveDialog";
 import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
+import { RoleName } from "./RoleName";
 import { SearchBox } from "./SearchBox";
 import { TagCell } from "./TagCell";
 import { useTagPopup } from "./useTagPopup";
@@ -150,7 +151,9 @@ export function ManualPendingTable({ pending }: Props) {
                         </button>
                       </td>
                       <td className="px-3 py-3">{c.nationality}</td>
-                      <td className="px-3 py-3">{role}</td>
+                      <td className="px-3 py-3">
+                        <RoleName role={role} />
+                      </td>
                       <td className="px-3 py-3">{m.requestDate}</td>
                       <td className="px-3 py-3">{m.shift}</td>
                       <td className="px-3 py-3">{m.hours} hr</td>

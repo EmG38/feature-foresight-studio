@@ -30,8 +30,8 @@ interface JoinedActions {
   /** Roles of the selected people, for the Edit Role summary. */
   roles: Role[];
   onAssign: (groupId: string) => void;
-  /** AI mode only: puts the selected people in their suggested zones. off: why it can't. */
-  accept?: { onClick: () => void; off?: string | undefined };
+  /** AI mode only: the Assign pop-up offers "Suggested zones" for the selected people. */
+  suggested?: SuggestedZones | undefined;
   /** Left out when nobody selected has a zone: the button is off. */
   onUnassign?: (() => void) | undefined;
   onEditRole: (change: RoleChange) => void;
@@ -76,15 +76,6 @@ export function BulkToolbar(props: Props) {
         </>
       ) : (
         <>
-          {props.accept && (
-            <ActionButton
-              variant="success-outline"
-              off={off ?? props.accept.off}
-              onClick={props.accept.onClick}
-            >
-              Accept
-            </ActionButton>
-          )}
           <ActionButton variant="neutral" off={off} onClick={() => setPopup("assign")}>
             Assign
           </ActionButton>
@@ -139,6 +130,7 @@ export function BulkToolbar(props: Props) {
             open={popup === "assign"}
             roles={props.roles}
             groups={props.groups}
+            suggested={props.suggested}
             onCancel={close}
             onConfirm={(id) => {
               close();
@@ -219,11 +211,22 @@ export function SelectRows({
   );
 }
 
-/** Pick one zone for people who already joined. A full zone can still be picked; it says so. */
+/** AI mode: how many of the selected people have a zone suggested, and how to give them theirs. */
+export interface SuggestedZones {
+  n: number;
+  onAssign: () => void;
+}
+const SUGGESTED = "suggested";
+
+/**
+ * Pick one zone for people who already joined. A full zone can still be picked; it says so.
+ * A zone whose supervisor place is taken can't take another supervisor.
+ */
 export function AssignDialog({
   open,
   roles,
   groups,
+  suggested,
   onCancel,
   onConfirm,
 }: {
@@ -231,6 +234,8 @@ export function AssignDialog({
   /** The role of each person. */
   roles: Role[];
   groups: ZoneGroup[];
+  /** AI mode: offers each person their suggested zone, first. */
+  suggested?: SuggestedZones | undefined;
   onCancel: () => void;
   onConfirm: (groupId: string) => void;
 }) {
@@ -240,7 +245,9 @@ export function AssignDialog({
   if (open) last.current = roles;
   const shown = last.current;
   useLayoutEffect(() => {
-    if (open) setPick("");
+    if (open) setPick(suggested && suggested.n > 0 ? SUGGESTED : "");
+    // Only when it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const need = [...new Set(shown)].map((role) => ({
     role,
@@ -251,11 +258,14 @@ export function AssignDialog({
       const r = g.roles.find((x) => x.role === role);
       return r ? [{ role, n, open: openSlots(r) }] : [];
     });
+    const supervisor = wanted.find((w) => w.role === "Supervisor");
+    const noSupervisor = !!supervisor && supervisor.open < supervisor.n;
     return {
       id: g.id,
       label: `${g.zone} · ${g.area}`,
-      sub:
-        wanted.length === 0
+      sub: noSupervisor
+        ? "This zone already has a supervisor"
+        : wanted.length === 0
           ? `Doesn't need ${need.length === 1 ? need[0]!.role : "these roles"}`
           : wanted
               .map(({ role, n, open }) =>
@@ -265,7 +275,7 @@ export function AssignDialog({
               )
               .join(", "),
       full: wanted.some((w) => w.open < w.n),
-      disabled: wanted.length === 0,
+      disabled: wanted.length === 0 || noSupervisor,
     };
   });
   const all = options.filter((o) => !o.disabled);
@@ -283,10 +293,28 @@ export function AssignDialog({
       }
       confirmLabel="Assign"
       confirmOff={pick ? undefined : "Pick a zone first"}
-      onConfirm={() => onConfirm(pick)}
+      onConfirm={() => (pick === SUGGESTED ? suggested?.onAssign() : onConfirm(pick))}
     >
       <div className="flex max-h-72 flex-col gap-2 overflow-y-auto">
-        {options.map((o) => (
+        {[
+          ...(suggested
+            ? [
+                {
+                  id: SUGGESTED,
+                  label: "Suggested zones",
+                  sub:
+                    suggested.n === 0
+                      ? "No one selected has a suggested zone"
+                      : suggested.n === shown.length
+                        ? "Each to the zone AI suggested"
+                        : `${suggested.n} of ${shown.length} have a suggested zone. Only they are assigned.`,
+                  full: false,
+                  disabled: suggested.n === 0,
+                },
+              ]
+            : []),
+          ...options,
+        ].map((o) => (
           <label
             key={o.id}
             className={cn(

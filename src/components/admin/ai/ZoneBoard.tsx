@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { RoleName } from "./RoleName";
 import { ROLES, type Role, type ZoneGroup } from "@/lib/crew-match/data";
 
 export type CellStatus = "full" | "partial" | "short";
@@ -95,7 +96,7 @@ export function ZoneBoard({ groups, cells, open, onOpen, panel }: Props) {
                   )}
                   title={r}
                 >
-                  {r}
+                  <RoleName role={r} />
                 </th>
               ))}
               <th scope="col" style={{ width: LAST }} className="px-0 py-1 font-medium">

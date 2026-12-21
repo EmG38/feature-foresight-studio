@@ -337,7 +337,7 @@ function CrewMatchPage() {
               {unzoned > 0 && over.total === 0 && (
                 <p className="rounded-card border border-warning-300 bg-warning-0 px-5 py-3.5 text-sm">
                   <strong>{crew(unzoned)} without a zone.</strong>
-                  {proposal === 1 && " They need one to check in on the event day."}
+                  {" They need one to check in on the event day."}
                 </p>
               )}
               <ManualJoinedTable
@@ -351,7 +351,7 @@ function CrewMatchPage() {
           {tab === "Joined" && ai?.tab === "Joined" && (
             <AiModeFrame
               title="AI zone split"
-              note="Nothing changes until you accept"
+              note="Nothing changes until you assign"
               progress={inZones}
               onRules={() => setRulesOpen(true)}
               onReshuffle={reshuffle}

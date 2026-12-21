@@ -25,6 +25,7 @@ import { RejectByScoreButton } from "./RejectByScoreButton";
 import { RejectDialog, type ByScore } from "./RejectDialog";
 import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
+import { RoleName } from "./RoleName";
 import { MenuItem, RowMenu } from "./RowMenu";
 import { ScopeButton, type Scope } from "./ScopeButton";
 import { useTagPopup } from "./useTagPopup";
@@ -360,7 +361,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
                     .map((b) => (
                       <li key={b.key}>
                         <Chip>
-                          {b.role} · {b.quota - b.filled} needed
+                          <RoleName role={b.role} /> · {b.quota - b.filled} needed
                         </Chip>
                       </li>
                     ))}

@@ -33,8 +33,8 @@ const SEED_INFO: BasicInfo = {
 };
 const SEED_ROLES: DraftRole[] = [
   { id: "role-1", name: "Usher", male: 100, female: 20, uniformCode: "", shifts: [
-    { id: "shift-1", shiftRole: "Full Time", payrollAmountHourly: "0.00", payrollPerDay: "", startTime: "", endTime: "", checkInMargin: "30", checkInAfter: "30", checkOutMargin: "30", checkOutAfter: "30", paidTraining: false },
-    { id: "shift-2", shiftRole: "Evening", payrollAmountHourly: "", payrollPerDay: "", startTime: "", endTime: "", checkInMargin: "", checkInAfter: "", checkOutMargin: "", checkOutAfter: "", paidTraining: false },
+    { id: "shift-1", shiftRole: "Morning", payrollAmountHourly: "0.00", payrollPerDay: "", startTime: "", endTime: "", checkInMargin: "30", checkInAfter: "30", checkOutMargin: "30", checkOutAfter: "30", paidTraining: false },
+    { id: "shift-2", shiftRole: "Night", payrollAmountHourly: "", payrollPerDay: "", startTime: "", endTime: "", checkInMargin: "", checkInAfter: "", checkOutMargin: "", checkOutAfter: "", paidTraining: false },
   ] },
   { id: "role-5", name: "", male: 0, female: 0, uniformCode: "", shifts: [{ id: "shift-3", shiftRole: "", payrollAmountHourly: "", payrollPerDay: "", startTime: "", endTime: "", checkInMargin: "", checkInAfter: "", checkOutMargin: "", checkOutAfter: "", paidTraining: false }] },
   { id: "role-6", name: "", male: 0, female: 0, uniformCode: "", shifts: [{ id: "shift-4", shiftRole: "", payrollAmountHourly: "", payrollPerDay: "", startTime: "", endTime: "", checkInMargin: "", checkInAfter: "", checkOutMargin: "", checkOutAfter: "", paidTraining: false }] },

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { ChevronDown, CircleCheck, X } from "lucide-react";
 import { Chip } from "@/components/admin/Chip";
 import { cn } from "@/lib/utils";
+import { RoleName } from "./RoleName";
 
 interface Props {
   role: string;
@@ -24,7 +25,7 @@ export function RoleHeader({ role, needed, open, onToggle, bare = false, panel, 
     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
       <span className="text-[15px] font-semibold text-[#111827]">
         {panel && `${panel.zone} · `}
-        {role}
+        <RoleName role={role} />
       </span>
       {needed === 0 ? (
         <Chip tone="success">
