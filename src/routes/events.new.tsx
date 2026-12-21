@@ -66,7 +66,7 @@ function CreateEventPage() {
 
   return (
     <AdminShell
-      active="Events"
+      active="events"
       className="bg-muted"
       topLeft={
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-neutral-muted">

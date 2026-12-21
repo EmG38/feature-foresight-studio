@@ -189,7 +189,7 @@ function CrewMatchPage() {
       };
 
   return (
-    <AdminShell active="Events">
+    <AdminShell active="events">
       <header className="px-8 pt-4">
         <nav
           aria-label="Breadcrumb"

@@ -47,7 +47,7 @@ function ZonesPage() {
   const [applicantZone, setApplicantZone] = useState<ZoneDetails | null>(null);
   const moved = [...placed, ...rejected, ...removed];
   return (
-    <AdminShell active="My Applicants">
+    <AdminShell active="events">
       <header className="border-b border-border px-8 py-4">
         <nav
           aria-label="Breadcrumb"

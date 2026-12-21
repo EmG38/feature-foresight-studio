@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ChevronRight, Check, LockKeyhole, UnlockKeyhole } from "lucide-react";
 import { AutoScoredBadge } from "@/components/admin/AutoScoredBadge";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { usePrototypeRole } from "@/lib/prototype/role";
 import { dsToast } from "@/components/ui/ds-toast";
 import { DEFAULT_WEIGHTS, FACTORS, allocate, type FactorId, type Weights } from "@/lib/weights/weights";
 
@@ -50,6 +51,7 @@ function FactorWeightInput({
 }
 
 export function SettingsPage() {
+  const role = usePrototypeRole();
   const [allocation, setAllocation] = useState<Allocation>({ weights: DEFAULT_WEIGHTS, locked: [] });
   const [justSaved, setJustSaved] = useState(false);
   const { weights, locked } = allocation;
@@ -65,10 +67,10 @@ export function SettingsPage() {
   };
 
   return (
-    <AdminShell active="Settings">
+    <AdminShell active="settings">
       <header className="border-b border-border px-4 py-4 sm:px-8">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-neutral-muted">
-          <span>System Settings</span>
+          <span>{role === "company" ? "Settings" : "System Settings"}</span>
           <ChevronRight className="h-3.5 w-3.5 text-neutral-subtle" />
           <span className="font-medium text-foreground">AI Matching Weights</span>
         </nav>

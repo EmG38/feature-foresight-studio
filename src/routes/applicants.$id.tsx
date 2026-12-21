@@ -66,7 +66,7 @@ function ProfilePage() {
   const [editing, setEditing] = useState(false);
   if (!c) {
     return (
-      <AdminShell active="Applicants">
+      <AdminShell active="applicants">
         <div className="p-10 text-sm text-neutral-muted">
           Applicant not found.{" "}
           <Link to="/" className="text-primary hover:underline">
@@ -84,7 +84,7 @@ function ProfilePage() {
     ...opts,
   });
   return (
-    <AdminShell active="Applicants">
+    <AdminShell active="applicants">
       <div className="min-h-screen bg-muted/40 pb-28">
         <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 px-6 pt-5 text-sm">
           <Link to="/" className="text-neutral-muted hover:text-foreground">

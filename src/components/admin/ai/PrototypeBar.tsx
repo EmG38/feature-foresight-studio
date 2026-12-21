@@ -16,6 +16,7 @@ import {
   type ScenarioView,
 } from "@/lib/crew-match/scenarios";
 import { WhyOff } from "@/components/ui/why-off";
+import { setPrototypeRole, usePrototypeRole, type PrototypeRole } from "@/lib/prototype/role";
 import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "prototype-bar-collapsed";
@@ -42,6 +43,7 @@ interface Props {
  */
 export function PrototypeBar({ proposal, onProposal, view, scenario, onScenario }: Props) {
   // Rendered only in the browser: it's portaled to <body> and remembers if it was collapsed.
+  const role = usePrototypeRole();
   const [collapsed, setCollapsed] = useState<boolean | null>(null);
   useEffect(() => setCollapsed(localStorage.getItem(STORAGE_KEY) === "1"), []);
   if (collapsed === null) return null;
@@ -79,6 +81,23 @@ export function PrototypeBar({ proposal, onProposal, view, scenario, onScenario 
                   value: 2,
                   label: "Proposal 2",
                   tip: "One zone-first AI view, with a single-zone hint",
+                },
+              ]}
+            />
+            <Segments<PrototypeRole>
+              label="Role"
+              value={role}
+              onChange={setPrototypeRole}
+              options={[
+                {
+                  value: "company",
+                  label: "Company admin",
+                  tip: "Company sidebar: one company's events",
+                },
+                {
+                  value: "superadmin",
+                  label: "Super admin",
+                  tip: "Super admin sidebar: every company",
                 },
               ]}
             />
