@@ -10,7 +10,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { ScoreChip } from "@/components/admin/TierChip";
-import { Chip } from "@/components/admin/Chip";
 import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { crew } from "@/lib/crew-match/copy";
@@ -29,7 +28,7 @@ import { RejectDialog, type ByScore } from "./RejectDialog";
 import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
 import { MENU, MENU_ITEM, MenuItem, RowMenu } from "./RowMenu";
-import { ScopeButton } from "./ScopeButton";
+import { ScopeButton, type Scope, type Scopes } from "./ScopeButton";
 import { useTagPopup } from "./useTagPopup";
 import { UnassignedBar } from "./UnassignedBar";
 import type { AiView } from "./useAiView";
@@ -74,27 +73,35 @@ interface Suggestion {
 
 /**
  * AI mode on Joined. Everyone here is accepted already: in a zone, or unassigned. Each zone lists
- * its crew first, then the unassigned crew the AI suggests for it, never more than each role still
- * needs. Nothing moves until the admin assigns. Unassigned crew no zone has a place for are in the
- * bar at the end.
+ * the unassigned crew the AI suggests for it, never more than each role still needs; crew already
+ * in the zone only count in its "filled" number (they're managed in the Joined table). Nothing
+ * moves until the admin assigns. Unassigned crew no zone has a place for are in the bar at the end.
  */
 export function AiZoneSuggestions({ onPlace, ...props }: Props) {
   const { groups } = props;
-  const [placing, setPlacing] = useState<Suggestion[]>([]);
+  const [placing, setPlacing] = useState<{ items: Suggestion[]; scopes?: Scopes | undefined }>({
+    items: [],
+  });
   const [editing, setEditing] = useState<PlacementTarget | null>(null);
   return (
     <>
-      <Suggestions {...props} onConfirm={setPlacing} onEdit={setEditing} onPlace={onPlace} />
+      <Suggestions
+        {...props}
+        onConfirm={(items, scopes) => setPlacing({ items, scopes })}
+        onEdit={setEditing}
+        onPlace={onPlace}
+      />
       {/* Both kept out here so the success state survives the last suggestion leaving the list. */}
       <ApproveDialog
         variant="place"
-        targets={placing.map((s) => ({
+        scopes={placing.scopes}
+        targets={placing.items.map((s) => ({
           c: s.c,
           role: s.role,
           zone: groups.find((g) => g.id === s.groupId)?.zone,
         }))}
-        onClose={() => setPlacing([])}
-        onApprove={() => onPlace(placing.map((s) => ({ id: s.c.id, groupId: s.groupId })))}
+        onClose={() => setPlacing((p) => ({ ...p, items: [] }))}
+        onApprove={() => onPlace(placing.items.map((s) => ({ id: s.c.id, groupId: s.groupId })))}
       />
       <EditPlacementDialog
         target={editing}
@@ -119,7 +126,7 @@ function Suggestions({
   onEdit,
   onPlace,
 }: Props & {
-  onConfirm: (items: Suggestion[]) => void;
+  onConfirm: (items: Suggestion[], scopes?: Scopes) => void;
   onEdit: (who: PlacementTarget) => void;
 }) {
   const {
@@ -176,9 +183,6 @@ function Suggestions({
   const pickedPeople = everyone.filter((e) => selected.has(e.candidate.id));
   const pickedIds = pickedPeople.map((e) => e.candidate.id);
   const pickedPlaced = placed.some((m) => selected.has(m.candidate.id));
-  const placedIn = (g: ZoneGroup, role: Role) =>
-    placed.filter((m) => m.zone === g.zone && m.role === role).map((m) => m.candidate);
-  const placedIds = new Set(placed.map((m) => m.candidate.id));
   const [leaving, setLeaving] = useState<string[]>([]);
   const [assigning, setAssigning] = useState<string[]>([]);
   const [byScore, setByScore] = useState<ByScore | null>(null);
@@ -226,9 +230,9 @@ function Suggestions({
   };
   /** panel: opened from the board, which draws the box around it and has room for more actions. */
   const renderRole = (g: ZoneGroup, r: ZoneGroup["roles"][number], panel = false) => {
-    const people = [...placedIn(g, r.role), ...suggestedIn(g, r.role).map((s) => s.c)].filter(
-      found,
-    );
+    const people = suggestedIn(g, r.role)
+      .map((s) => s.c)
+      .filter(found);
     if (needle && people.length === 0 && !panel) return null;
     const gap = gapIn(g, r);
     const spare = spareIn(r.role);
@@ -236,17 +240,6 @@ function Suggestions({
     const openPlaces = !needle && gap > 0 && spare > 0;
     const nobody = panel && need > 0 && people.length === 0 && !openPlaces;
     const actions = (c: Candidate) => {
-      if (placedIds.has(c.id))
-        return (
-          <RowMenu name={c.name}>
-            <MenuItem onSelect={() => setAssigning([c.id])}>Move zone</MenuItem>
-            <MenuItem onSelect={() => unassignZone([c.id])}>Unassign</MenuItem>
-            <MenuItem danger onSelect={() => setLeaving([c.id])}>
-              Remove
-            </MenuItem>
-            {tagging.items([c.id])}
-          </RowMenu>
-        );
       const others = standIns(c, r.role);
       return (
         <RowMenu name={c.name}>
@@ -324,7 +317,6 @@ function Suggestions({
           shiftOf={shiftOf}
           joinedOf={joinedOf}
           zone={g}
-          badge={(c) => placedIds.has(c.id) && <Chip>Assigned</Chip>}
         />
       </section>
     );
@@ -351,6 +343,23 @@ function Suggestions({
   const inView = [...shownAll.map((s) => s.c), ...left];
   const nobodyFound = !!needle && waiting.length > 0 && inView.length === 0;
   const nobody = waiting.length === 0 ? "No crew waiting for a zone" : "No one matches your search";
+  // Assign all: who it takes is picked in its pop-up.
+  const scope = (key: string, label: string, items: Suggestion[]): Scope => ({
+    key,
+    label,
+    n: items.length,
+    onSelect: () => onConfirm(items, { current: key, list: assignScopes }),
+  });
+  const assignScopes: [Scope, ...Scope[]] = [
+    scope("all", "Everything", shownAll),
+    ...groups.map((g) =>
+      scope(
+        g.id,
+        `${g.zone} · ${g.area}`,
+        shownAll.filter((s) => s.groupId === g.id),
+      ),
+    ),
+  ];
   return (
     <div className="flex flex-col gap-4">
       <AiToolbar
@@ -377,29 +386,7 @@ function Suggestions({
                 ? "Show all crew first"
                 : "No suggested crew left"
           }
-          scopes={[
-            {
-              key: "all",
-              label: "Everything",
-              n: shownAll.length,
-              onSelect: () => onConfirm(shownAll),
-            },
-            ...groups.map((g) => {
-              const here = shownAll.filter((s) => s.groupId === g.id);
-              return {
-                key: g.id,
-                label: `${g.zone} · ${g.area}`,
-                n: here.length,
-                onSelect: () => onConfirm(here),
-              };
-            }),
-            {
-              key: "none",
-              label: "Keep without zone",
-              n: leftIds.length,
-              onSelect: () => keepWithoutZone(leftIds),
-            },
-          ]}
+          scopes={assignScopes}
         />
       </AiToolbar>
 
@@ -526,6 +513,13 @@ function Suggestions({
               onClick={() => setLeaving(leftIds)}
             >
               Remove all
+            </ActionButton>
+            <ActionButton
+              variant="neutral"
+              off={leftIds.length > 0 ? undefined : "No one is unassigned"}
+              onClick={() => keepWithoutZone(leftIds)}
+            >
+              Keep all without zone
             </ActionButton>
             <ActionButton
               variant="brand-outline"

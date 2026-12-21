@@ -95,6 +95,8 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
     targets: (ApproveTarget & { groupId?: string | undefined; suggested?: boolean })[];
     /** row: one person. all: the "Accept all" button. bulk: the selection bar. */
     from: "row" | "all" | "bulk";
+    /** Accept all: the scope picked in the pop-up. */
+    scope?: string;
   }>({ targets: [], from: "row" });
   const [rejecting, setRejecting] = useState<string[]>([]);
   const [byScore, setByScore] = useState<ByScore | null>(null);
@@ -202,9 +204,10 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
   const placesFor = blocks.filter((b) => !b.spare);
   const ids = [...selected].filter((id) => where.has(id));
 
-  const askApprove = (who: string[], from: "row" | "all" | "bulk") =>
+  const askApprove = (who: string[], from: "row" | "all" | "bulk", scope?: string) =>
     setApproving({
       from,
+      ...(scope ? { scope } : {}),
       targets: who.map((id) => {
         const w = where.get(id)!;
         return { ...w, zone: groups.find((g) => g.id === w.groupId)?.zone };
@@ -434,7 +437,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
     key,
     label,
     n: who.length,
-    onSelect: () => askApprove(who, "all"),
+    onSelect: () => askApprove(who, "all", key),
   });
   const scopes: [Scope, ...Scope[]] = [
     scope("all", "Everything", idsIn(placesFor)),
@@ -529,6 +532,11 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         targets={approving.targets}
         variant={approving.from === "row" ? "approve" : "accept"}
         allowChange={approving.from !== "all"}
+        scopes={
+          approving.from === "all" && approving.scope
+            ? { current: approving.scope, list: scopes }
+            : undefined
+        }
         zones={groups}
         laterLabel={mode === "role" ? "Assign later" : undefined}
         onClose={() => setApproving((a) => ({ ...a, targets: [] }))}

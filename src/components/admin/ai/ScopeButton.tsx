@@ -1,29 +1,25 @@
-import { ChevronDown } from "lucide-react";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { WhyOff } from "@/components/ui/why-off";
 import { cn } from "@/lib/utils";
-import { MENU, MenuItem } from "./RowMenu";
 
 export interface Scope {
   key: string;
   label: string;
   /** How many people it takes. None: listed, but off. */
   n: number;
+  /** Opens the pop-up on this scope, or switches the open pop-up to it. */
   onSelect: () => void;
 }
 
-const PART =
-  "inline-flex h-full items-center justify-center gap-2 text-[13px] font-medium leading-5 transition-colors enabled:cursor-pointer enabled:hover:bg-black/10 enabled:active:bg-black/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white";
+/** The scope list an open pop-up shows, and the one it's on. */
+export interface Scopes {
+  current: string;
+  list: Scope[];
+}
 
 /**
- * The page's one gradient button. The main part takes the first scope (everyone); the arrow opens
- * all of them: everyone, one zone or role, or the people without a zone. With nobody to act on it
- * stays, in grey.
+ * The page's one gradient button. It opens its pop-up on everyone; who it takes (everyone, one
+ * zone or role, ...) is picked in the pop-up. With nobody to act on it stays, in grey.
  */
 export function ScopeButton({
   label,
@@ -33,68 +29,67 @@ export function ScopeButton({
   label: string;
   /** Everyone first. */
   scopes: [Scope, ...Scope[]];
-  /** Why the main part is off when its scope is empty. */
+  /** Why it's off when nobody is in any scope. */
   none: string;
 }) {
-  const main = scopes[0];
-  const off = main.n === 0;
-  const allOff = scopes.every((s) => s.n === 0);
+  const first = scopes.find((s) => s.n > 0);
   return (
-    <WhyOff reason={allOff ? none : undefined}>
-      <div
-        role="group"
-        aria-label={label}
+    <WhyOff reason={first ? undefined : none}>
+      <button
+        type="button"
+        disabled={!first}
+        onClick={first?.onSelect}
         className={cn(
-          "inline-flex h-9 items-stretch overflow-hidden rounded-lg",
-          allOff
-            ? "pointer-events-none bg-neutral-200 text-neutral-400"
-            : !off && "bg-linear-to-r from-brand-500 to-fuchsia-500 text-white",
+          "inline-flex h-9 items-center justify-center gap-2 rounded-lg px-3.5 text-[13px] font-medium leading-5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+          first
+            ? "cursor-pointer bg-linear-to-r from-brand-500 to-fuchsia-500 text-white hover:brightness-95 active:brightness-90"
+            : "pointer-events-none bg-neutral-200 text-neutral-400",
         )}
       >
-        <WhyOff reason={off && !allOff ? none : undefined}>
-          <button
-            type="button"
-            disabled={off}
-            onClick={main.onSelect}
-            className={cn(
-              PART,
-              "pl-3.5 pr-3",
-              off && !allOff && "pointer-events-none bg-neutral-200 text-neutral-400",
-            )}
-          >
-            <ScoringSpark className="h-4 w-4" /> {label}
-          </button>
-        </WhyOff>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              disabled={allOff}
-              aria-label={`${label}: choose who`}
-              className={cn(
-                PART,
-                "w-9 border-l border-white/30 data-[state=open]:bg-black/15",
-                off && !allOff && "bg-primary-subtle text-primary focus-visible:ring-primary",
-              )}
-            >
-              <ChevronDown className="h-4 w-4" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" sideOffset={4} className={cn(MENU, "min-w-64")}>
-            {scopes.map((s) => (
-              <MenuItem
-                key={s.key}
-                off={s.n === 0 ? "No one here to accept" : undefined}
-                onSelect={s.onSelect}
-                className="justify-between gap-6"
-              >
-                {s.label}
-                <span className="tabular-nums text-neutral-muted">({s.n})</span>
-              </MenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+        <ScoringSpark className="h-4 w-4" /> {label}
+      </button>
     </WhyOff>
+  );
+}
+
+/** "Who": the radio list at the top of an Accept all / Assign all pop-up. */
+export function ScopePicker({ scopes, empty }: { scopes: Scopes; empty: string }) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 font-medium text-neutral-muted">Who</legend>
+      <div className="flex max-h-56 flex-col gap-1 overflow-y-auto" role="radiogroup">
+        {scopes.list.map((s) => {
+          const off = s.n === 0;
+          return (
+            <WhyOff key={s.key} reason={off ? empty : undefined}>
+              <label
+                className={cn(
+                  "flex flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5",
+                  off ? "pointer-events-none text-neutral-300" : "cursor-pointer hover:bg-muted",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="scope"
+                  disabled={off}
+                  checked={scopes.current === s.key}
+                  onChange={s.onSelect}
+                  className="h-4 w-4 accent-primary"
+                />
+                <span
+                  className={cn(
+                    "flex-1",
+                    scopes.current === s.key ? "text-foreground" : !off && "text-neutral-muted",
+                  )}
+                >
+                  {s.label}
+                </span>
+                <span className="tabular-nums text-neutral-muted">({s.n})</span>
+              </label>
+            </WhyOff>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }

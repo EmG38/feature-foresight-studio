@@ -84,7 +84,7 @@ export function RejectDialog({
           ? "They'll move to Rejected."
           : "They'll move to Removed, and their place opens again."
       }
-      confirmLabel={verb}
+      confirmLabel={scope && ids.length > 0 ? `${verb} ${ids.length}` : verb}
       confirmOff={scope && ids.length === 0 ? "No one scores below this" : undefined}
       onConfirm={() => {
         onReject(reason.trim(), ids);

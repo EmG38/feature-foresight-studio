@@ -1,3 +1,4 @@
+import { ScopePicker, type Scopes } from "./ScopeButton";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { PopupModal, ProfileCard } from "@/components/ui/popup-modal";
@@ -99,9 +100,13 @@ export function ApproveDialog({
   allowChange = variant === "approve",
   zones,
   laterLabel = "No zone yet",
+  scopes,
   onClose,
   onApprove,
-}: Props) {
+}: Props & {
+  /** Accept all / Assign all: who it takes, picked at the top of the pop-up. */
+  scopes?: Scopes | undefined;
+}) {
   const open = targets.length > 0;
   // Keep the last content on screen while the pop-up fades out.
   const last = useRef({ targets, variant, allowChange });
@@ -127,6 +132,11 @@ export function ApproveDialog({
     // Only when it opens: the targets are a new list on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+  // Another scope: start from its own zones.
+  useLayoutEffect(() => {
+    if (open) setZone(firstZone);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scopes?.current]);
 
   const roles = [...new Set(shown.targets.map((t) => t.role))];
   const change = mode === "change" && role && shift ? { role, shift } : null;
@@ -210,7 +220,7 @@ export function ApproveDialog({
         )
       }
       description={description}
-      confirmLabel={place ? "Assign" : "Accept"}
+      confirmLabel={`${place ? "Assign" : "Accept"}${scopes ? ` ${n}` : ""}`}
       confirmOff={
         ready
           ? undefined
@@ -240,8 +250,11 @@ export function ApproveDialog({
               }
       }
     >
-      {(shown.allowChange || choices || (!single && flagged + low > 0)) && (
+      {(scopes || shown.allowChange || choices || (!single && flagged + low > 0)) && (
         <div className="flex flex-col gap-4">
+          {scopes && (
+            <ScopePicker scopes={scopes} empty={place ? "No suggested crew here" : "No one here"} />
+          )}
           {!single && flagged + low > 0 && (
             <HeadsUpNote plain>
               {low > 0 && `${low} of them ${low === 1 ? "scores" : "score"} below ${READY_SCORE}. `}
