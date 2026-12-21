@@ -1,4 +1,5 @@
-import { ScopePicker, type Scopes } from "./ScopeButton";
+import { ScopeField } from "./ScopeButton";
+import { pickedCount, type Scopes } from "./scopes";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { PopupModal, ProfileCard } from "@/components/ui/popup-modal";
@@ -107,10 +108,12 @@ export function ApproveDialog({
   /** Accept all / Assign all: who it takes, picked at the top of the pop-up. */
   scopes?: Scopes | undefined;
 }) {
-  const open = targets.length > 0;
+  // Accept all / Assign all stays open with nobody picked yet.
+  const open = targets.length > 0 || !!scopes;
   // Keep the last content on screen while the pop-up fades out.
-  const last = useRef({ targets, variant, allowChange });
-  if (open) last.current = { targets, variant, allowChange };
+  const last = useRef({ targets, variant, allowChange, scopes });
+  if (open) last.current = { targets, variant, allowChange, scopes };
+  const pickFrom = last.current.scopes;
   const shown = last.current;
   const n = shown.targets.length;
   const single = n === 1 ? shown.targets[0] : undefined;
@@ -132,11 +135,12 @@ export function ApproveDialog({
     // Only when it opens: the targets are a new list on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-  // Another scope: start from its own zones.
+  // Another pick: start from its own zones.
+  const pickKey = scopes?.picked.join();
   useLayoutEffect(() => {
     if (open) setZone(firstZone);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scopes?.current]);
+  }, [pickKey]);
 
   const roles = [...new Set(shown.targets.map((t) => t.role))];
   const change = mode === "change" && role && shift ? { role, shift } : null;
@@ -187,13 +191,18 @@ export function ApproveDialog({
   const zoneNames = [...new Set(shown.targets.map((t) => t.zone))];
   const people = place ? crew : applicants;
   const who = roles.length === 1 ? people(n).replace(" ", ` ${roles[0]} `) : people(n);
-  const title = place
-    ? single
-      ? `Assign to ${zoneNames[0] ?? "zone"}?`
-      : `Assign ${who} to ${zoneNames.length === 1 ? zoneNames[0] : "their zones"}?`
-    : single
-      ? "Accept applicant?"
-      : `Accept ${who}?`;
+  const title =
+    n === 0
+      ? place
+        ? "Assign crew to zones?"
+        : "Accept applicants?"
+      : place
+        ? single
+          ? `Assign to ${zoneNames[0] ?? "zone"}?`
+          : `Assign ${who} to ${zoneNames.length === 1 ? zoneNames[0] : "their zones"}?`
+        : single
+          ? "Accept applicant?"
+          : `Accept ${who}?`;
   const description = place
     ? "They'll be notified. You can change the zone later in Joined."
     : n > 0 && shown.targets.every((t) => t.noRole)
@@ -220,13 +229,15 @@ export function ApproveDialog({
         )
       }
       description={description}
-      confirmLabel={`${place ? "Assign" : "Accept"}${scopes ? ` ${n}` : ""}`}
+      confirmLabel={`${place ? "Assign" : "Accept"}${pickFrom ? ` ${n}` : ""}`}
       confirmOff={
-        ready
-          ? undefined
-          : zoneOk
-            ? "Pick a role and a shift first"
-            : "Pick a zone with open places"
+        n === 0
+          ? `Choose who to ${place ? "assign" : "accept"}`
+          : ready
+            ? undefined
+            : zoneOk
+              ? "Pick a role and a shift first"
+              : "Pick a zone with open places"
       }
       onConfirm={() => {
         onApprove(
@@ -250,10 +261,28 @@ export function ApproveDialog({
               }
       }
     >
-      {(scopes || shown.allowChange || choices || (!single && flagged + low > 0)) && (
+      {(pickFrom || shown.allowChange || choices || (!single && flagged + low > 0)) && (
         <div className="flex flex-col gap-4">
-          {scopes && (
-            <ScopePicker scopes={scopes} empty={place ? "No suggested crew here" : "No one here"} />
+          {pickFrom && (
+            <div>
+              <ScopeField
+                label={place ? "Crew" : "Applicants"}
+                scopes={pickFrom}
+                empty={place ? "Nothing to assign here" : "Nothing to accept here"}
+              />
+              <p role="status" className="mt-2 text-sm text-neutral-muted">
+                {pickedCount(pickFrom) === 0
+                  ? `Choose who to ${place ? "assign" : "accept"}.`
+                  : `${(place ? crew : applicants)(n)}${
+                      pickFrom.picked.includes("all")
+                        ? ""
+                        : ` from ${pickFrom.list
+                            .filter((x) => pickFrom.picked.includes(x.key))
+                            .map((x) => x.short)
+                            .join(", ")}`
+                    } will be ${place ? "assigned" : "accepted"}.`}
+              </p>
+            </div>
           )}
           {!single && flagged + low > 0 && (
             <HeadsUpNote plain>

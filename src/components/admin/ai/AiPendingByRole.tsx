@@ -27,7 +27,8 @@ import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
 import { RoleName } from "./RoleName";
 import { MenuItem, RowMenu } from "./RowMenu";
-import { ScopeButton, type Scope } from "./ScopeButton";
+import { ScopeButton } from "./ScopeButton";
+import { ALL, type Scope } from "./scopes";
 import { useTagPopup } from "./useTagPopup";
 import { UnassignedBar } from "./UnassignedBar";
 import type { AiView } from "./useAiView";
@@ -95,8 +96,8 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
     targets: (ApproveTarget & { groupId?: string | undefined; suggested?: boolean })[];
     /** row: one person. all: the "Accept all" button. bulk: the selection bar. */
     from: "row" | "all" | "bulk";
-    /** Accept all: the scope picked in the pop-up. */
-    scope?: string;
+    /** Accept all: who is picked in the pop-up. */
+    picked?: string[];
   }>({ targets: [], from: "row" });
   const [rejecting, setRejecting] = useState<string[]>([]);
   const [byScore, setByScore] = useState<ByScore | null>(null);
@@ -136,6 +137,9 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
     () =>
       [...roles]
         .sort((a, b) => {
+          // Supervisor always first: one per zone.
+          if ((a.role === "Supervisor") !== (b.role === "Supervisor"))
+            return a.role === "Supervisor" ? -1 : 1;
           const ar = a.candidates.length > 0,
             br = b.candidates.length > 0;
           if (ar !== br) return ar ? -1 : 1;
@@ -204,10 +208,10 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
   const placesFor = blocks.filter((b) => !b.spare);
   const ids = [...selected].filter((id) => where.has(id));
 
-  const askApprove = (who: string[], from: "row" | "all" | "bulk", scope?: string) =>
+  const askApprove = (who: string[], from: "row" | "all" | "bulk", picked?: string[]) =>
     setApproving({
       from,
-      ...(scope ? { scope } : {}),
+      ...(picked ? { picked } : {}),
       targets: who.map((id) => {
         const w = where.get(id)!;
         return { ...w, zone: groups.find((g) => g.id === w.groupId)?.zone };
@@ -433,26 +437,43 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
     .map((b) => ({ role: b.role, candidates: b.candidates.filter(found) }))
     .filter((b) => b.candidates.length > 0);
   const leftoverIds = leftovers.flatMap((b) => b.candidates.map((c) => c.id));
-  const scope = (key: string, label: string, who: string[]): Scope => ({
-    key,
-    label,
-    n: who.length,
-    onSelect: () => askApprove(who, "all", key),
-  });
-  const scopes: [Scope, ...Scope[]] = [
-    scope("all", "Everything", idsIn(placesFor)),
+  // Accept all: who it takes is picked in its pop-up.
+  const whoIn = new Map<string, string[]>();
+  const scope = (
+    key: string,
+    label: string,
+    short: string,
+    who: string[],
+    apart = false,
+  ): Scope => {
+    whoIn.set(key, who);
+    return { key, label, short, n: who.length, ...(apart ? { apart } : {}) };
+  };
+  const scopes: Scope[] = [
+    scope(ALL, "All suggested", "All suggested", idsIn(placesFor)),
     ...(mode === "zones"
       ? [
           ...zones.map((z) =>
-            scope(z.group.id, `${z.group.zone} · ${z.group.area}`, idsIn(zoneBlocks(z))),
+            scope(
+              z.group.id,
+              `${z.group.zone} · ${z.group.area}`,
+              z.group.zone,
+              idsIn(zoneBlocks(z)),
+            ),
           ),
-          scope("none", "No zone", leftoverIds),
+          scope("none", "No zone", "No zone", leftoverIds, true),
         ]
       : [
-          ...roleBlocks.map((b) => scope(b.key, b.role, idsIn([b]))),
-          scope("none", rest.name, leftoverIds),
+          ...roleBlocks.map((b) => scope(b.key, b.role, b.role, idsIn([b]))),
+          scope("none", rest.name, rest.name, leftoverIds, true),
         ]),
   ];
+  const acceptAll = (keys: string[]) =>
+    askApprove(
+      keys.flatMap((k) => whoIn.get(k) ?? []),
+      "all",
+      keys,
+    );
   const nobody = waiting === 0 ? "No pending applicants" : "No one matches your search";
   const inView = [...visible(placesFor), ...leftovers.flatMap((b) => b.candidates)];
 
@@ -483,6 +504,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         <ScopeButton
           label="Accept all"
           scopes={scopes}
+          onOpen={acceptAll}
           none={inView.length > 0 ? "No suggested applicants left" : nobody}
         />
       </AiToolbar>
@@ -533,13 +555,13 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         variant={approving.from === "row" ? "approve" : "accept"}
         allowChange={approving.from !== "all"}
         scopes={
-          approving.from === "all" && approving.scope
-            ? { current: approving.scope, list: scopes }
+          approving.from === "all" && approving.picked
+            ? { picked: approving.picked, list: scopes, onPick: acceptAll }
             : undefined
         }
         zones={groups}
         laterLabel={mode === "role" ? "Assign later" : undefined}
-        onClose={() => setApproving((a) => ({ ...a, targets: [] }))}
+        onClose={() => setApproving({ targets: [], from: approving.from })}
         onApprove={(change, zone) => {
           const zoneOf: Record<string, string | null> = {};
           for (const t of approving.targets) {

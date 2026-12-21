@@ -4,7 +4,6 @@ import { LOW_SCORE, scoredBelow, type Candidate } from "@/lib/crew-match/data";
 import { applicants, crew } from "@/lib/crew-match/copy";
 import { cn } from "@/lib/utils";
 import { CUSTOM, CUTOFFS } from "./cutoffs";
-import { Select } from "./Select";
 
 /** Reject by score: everyone in here under the picked score is rejected. */
 export interface ByScore {
@@ -95,16 +94,32 @@ export function RejectDialog({
         <div className="mb-4">
           <div className="flex items-end gap-3">
             <div className="flex-1">
-              <Select
-                label="Score below"
-                showLabel
-                value={pick}
-                options={[
-                  ...CUTOFFS.map((n) => ({ value: String(n), label: String(n) })),
-                  { value: CUSTOM, label: "Custom…" },
-                ]}
-                onChange={setPick}
-              />
+              <span id="score-below" className="mb-1.5 block font-medium text-neutral-muted">
+                Score below
+              </span>
+              <div
+                role="radiogroup"
+                aria-labelledby="score-below"
+                className="grid h-10 grid-cols-4 rounded-lg border border-border bg-background p-0.5"
+              >
+                {[...CUTOFFS.map(String), CUSTOM].map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="radio"
+                    aria-checked={pick === v}
+                    onClick={() => setPick(v)}
+                    className={cn(
+                      "rounded-md text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                      pick === v
+                        ? "bg-primary-subtle font-medium text-primary"
+                        : "cursor-pointer text-neutral-muted hover:bg-muted",
+                    )}
+                  >
+                    {v === CUSTOM ? "Custom" : v}
+                  </button>
+                ))}
+              </div>
             </div>
             {pick === CUSTOM && (
               <label className="relative w-28">

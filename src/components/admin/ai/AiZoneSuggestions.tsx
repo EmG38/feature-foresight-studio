@@ -28,7 +28,8 @@ import { RejectDialog, type ByScore } from "./RejectDialog";
 import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
 import { MENU, MENU_ITEM, MenuItem, RowMenu } from "./RowMenu";
-import { ScopeButton, type Scope, type Scopes } from "./ScopeButton";
+import { ScopeButton } from "./ScopeButton";
+import { ALL, type Scope, type Scopes } from "./scopes";
 import { useTagPopup } from "./useTagPopup";
 import { UnassignedBar } from "./UnassignedBar";
 import type { AiView } from "./useAiView";
@@ -100,7 +101,7 @@ export function AiZoneSuggestions({ onPlace, ...props }: Props) {
           role: s.role,
           zone: groups.find((g) => g.id === s.groupId)?.zone,
         }))}
-        onClose={() => setPlacing((p) => ({ ...p, items: [] }))}
+        onClose={() => setPlacing({ items: [] })}
         onApprove={() => onPlace(placing.items.map((s) => ({ id: s.c.id, groupId: s.groupId })))}
       />
       <EditPlacementDialog
@@ -344,22 +345,27 @@ function Suggestions({
   const nobodyFound = !!needle && waiting.length > 0 && inView.length === 0;
   const nobody = waiting.length === 0 ? "No crew waiting for a zone" : "No one matches your search";
   // Assign all: who it takes is picked in its pop-up.
-  const scope = (key: string, label: string, items: Suggestion[]): Scope => ({
-    key,
-    label,
-    n: items.length,
-    onSelect: () => onConfirm(items, { current: key, list: assignScopes }),
-  });
-  const assignScopes: [Scope, ...Scope[]] = [
-    scope("all", "Everything", shownAll),
+  const itemsIn = new Map<string, Suggestion[]>();
+  const scope = (key: string, label: string, short: string, items: Suggestion[]): Scope => {
+    itemsIn.set(key, items);
+    return { key, label, short, n: items.length };
+  };
+  const assignScopes: Scope[] = [
+    scope(ALL, "All suggested", "All suggested", shownAll),
     ...groups.map((g) =>
       scope(
         g.id,
         `${g.zone} · ${g.area}`,
+        g.zone,
         shownAll.filter((s) => s.groupId === g.id),
       ),
     ),
   ];
+  const assignAll = (keys: string[]) =>
+    onConfirm(
+      keys.flatMap((k) => itemsIn.get(k) ?? []),
+      { picked: keys, list: assignScopes, onPick: assignAll },
+    );
   return (
     <div className="flex flex-col gap-4">
       <AiToolbar
@@ -387,6 +393,7 @@ function Suggestions({
                 : "No suggested crew left"
           }
           scopes={assignScopes}
+          onOpen={assignAll}
         />
       </AiToolbar>
 
