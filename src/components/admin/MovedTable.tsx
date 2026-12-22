@@ -1,5 +1,7 @@
+import { TableTools } from "@/components/admin/TableTools";
+import { HEAD_BG, TABLE_CARD, TABLE_HEAD, rowTone } from "@/lib/prototype/table-style";
 import { useState, type ReactNode } from "react";
-import { Search, SlidersHorizontal, Star, UserMinus, UserX } from "lucide-react";
+import { Star, UserMinus, UserX } from "lucide-react";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { applicantMeta } from "@/lib/crew-match/score";
 import { applicants, crew } from "@/lib/crew-match/copy";
@@ -15,6 +17,8 @@ import { initials, type MovedEntry } from "@/lib/crew-match/data";
 interface Props {
   entries: MovedEntry[];
   kind: "rejected" | "removed";
+  /** Buttons for the right of the search row, before Filter. */
+  actions?: ReactNode;
 }
 
 const day = (d: Date) =>
@@ -61,18 +65,20 @@ const COLUMNS: Record<Props["kind"], Column[]> = {
 };
 
 /** The Rejected and Removed tabs. */
-export function MovedTable({ entries, kind }: Props) {
+export function MovedTable({ entries, kind, actions }: Props) {
   const { bringBack, editReason } = useCrewMatch();
   const [popup, setPopup] = useState<"back" | "reason" | null>(null);
   const [q, setQ] = useState("");
+  const [roleF, setRoleF] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const needle = q.trim().toLowerCase();
   const rows = entries.filter(
     (e) =>
-      !needle ||
-      [e.candidate.name, e.candidate.staffId, e.candidate.nationality, e.role].some((v) =>
-        v.toLowerCase().includes(needle),
-      ),
+      (!roleF || e.role === roleF) &&
+      (!needle ||
+        [e.candidate.name, e.candidate.staffId, e.candidate.nationality, e.role].some((v) =>
+          v.toLowerCase().includes(needle),
+        )),
   );
   const picked = rows.filter((e) => selected.has(e.candidate.id)).length;
   const ids = rows.filter((e) => selected.has(e.candidate.id)).map((e) => e.candidate.id);
@@ -92,27 +98,20 @@ export function MovedTable({ entries, kind }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-4">
-        <label className="relative w-full max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-subtle" />
-          <input
-            value={q}
-            disabled={entries.length === 0}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search by name or ID"
-            aria-label="Search"
-            className="w-full rounded-lg border border-border bg-background py-2 pl-9 pr-3 text-sm outline-none placeholder:text-neutral-subtle disabled:cursor-not-allowed focus:border-primary"
-          />
-        </label>
-        <ActionButton
-          variant="neutral"
-          size="ds-md"
-          off={entries.length === 0 ? "Nothing to filter yet" : undefined}
-        >
-          <SlidersHorizontal className="h-4 w-4" />
-          Filter
-        </ActionButton>
-      </div>
+      <TableTools
+        query={q}
+        onQuery={setQ}
+        disabled={entries.length === 0}
+        actions={actions}
+        filters={[
+          {
+            label: "Role",
+            value: roleF,
+            onChange: setRoleF,
+            options: [...new Set(entries.map((e) => e.role as string))],
+          },
+        ]}
+      />
       {entries.length > 0 && (
         <div
           role="toolbar"
@@ -148,9 +147,9 @@ export function MovedTable({ entries, kind }: Props) {
       ) : rows.length === 0 ? (
         <NoMatches query={q} onClear={() => setQ("")} />
       ) : (
-        <div className="overflow-x-auto rounded-card border border-border bg-card">
+        <div className={TABLE_CARD}>
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-border text-xs text-neutral-muted">
+            <thead className={TABLE_HEAD}>
               <tr>
                 <th className="w-10 px-4 py-3">
                   <SelectAllCheckbox
@@ -177,19 +176,16 @@ export function MovedTable({ entries, kind }: Props) {
                   </th>
                 ))}
                 <ManageColumns
-                  bg="bg-card"
+                  bg={HEAD_BG}
                   columns={defs}
                   hidden={hidden}
                   onToggle={toggleColumn}
                 />
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody>
               {rows.map((e) => (
-                <tr
-                  key={e.candidate.id}
-                  className={cn(selected.has(e.candidate.id) && "bg-primary-subtle")}
-                >
+                <tr key={e.candidate.id} className={rowTone(selected.has(e.candidate.id))}>
                   <td className="px-4 py-3">
                     <input
                       type="checkbox"
@@ -217,7 +213,7 @@ export function MovedTable({ entries, kind }: Props) {
                     </div>
                   </td>
                   {show("nationality") && (
-                    <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">
+                    <td className="whitespace-nowrap px-4 py-3">
                       {e.candidate.nationality}
                     </td>
                   )}
@@ -226,7 +222,7 @@ export function MovedTable({ entries, kind }: Props) {
                       key={c.title}
                       title={c.truncate ? e.reason : undefined}
                       className={cn(
-                        "px-4 py-3 text-neutral-muted",
+                        "px-4 py-3",
                         c.truncate ? "max-w-[180px] truncate" : "whitespace-nowrap",
                       )}
                     >

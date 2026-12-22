@@ -2,7 +2,11 @@ import { Button } from "@/components/ui/button";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
-import { X } from "lucide-react";
+import { Download, X } from "lucide-react";
+import { ActionButton } from "@/components/ui/why-off";
+import { dsToast } from "@/components/ui/ds-toast";
+import { ExportAll } from "@/components/admin/ExportAll";
+import { isCheckedIn } from "@/lib/prototype/table-style";
 import { useMemo, useRef, useState } from "react";
 import { ScoringRulesDialog } from "@/components/admin/ScoringRulesDialog";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -11,7 +15,6 @@ import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
 import { EventHeader } from "@/components/event/EventHeader";
 import { isZoneFull, overCapacity, zoneFilled, zoneQuota } from "@/lib/crew-match/data";
-import { crew } from "@/lib/crew-match/copy";
 import {
   BLANK_SCENARIOS,
   NO_RESULTS_QUERY,
@@ -160,6 +163,7 @@ function CrewMatchPage() {
     quota: pending.reduce((n, pg) => n + pg.quota, 0),
   };
   const unzoned = joined.filter((j) => !j.keptWithoutZone).length;
+  const checkedIn = placed.filter((p) => isCheckedIn(p.candidate.id, true)).length;
   const filterGroup = zone ? groups.find((g) => g.id === zone) : undefined;
   const filterZone = zone ? ZONES.find((item) => item.id === zone) : undefined;
   const placedRows = zone ? placed.filter((e) => e.zone === filterGroup?.zone) : placed;
@@ -187,7 +191,7 @@ function CrewMatchPage() {
           onScenario={pickScenario}
         />
         <div className="flex flex-wrap items-center gap-3">
-          <div role="tablist" className="inline-flex gap-1 rounded-pill border border-border p-1">
+          <div role="tablist" aria-label="Applicant lists" className="flex flex-wrap gap-2">
             {TABS.map((t) => (
               <button
                 key={t}
@@ -195,47 +199,71 @@ function CrewMatchPage() {
                 aria-selected={tab === t}
                 onClick={() => setTab(t)}
                 className={cn(
-                  "rounded-pill px-4 py-1.5 text-sm font-medium transition-colors",
+                  "h-9 rounded-lg border bg-background px-4 text-sm font-medium transition-colors",
                   tab === t
-                    ? "bg-primary text-primary-foreground"
-                    : "text-neutral-muted hover:text-foreground",
+                    ? "border-primary text-primary"
+                    : "border-neutral-border text-neutral-muted hover:text-foreground",
                 )}
               >
-                {`${t} · ${counts[t]}`}
+                {t}
               </button>
             ))}
           </div>
-          <div className="ml-auto">
-            {tab === "Pending" && (
-              <AiTriggerButton
-                onClick={() =>
-                  proposal === 2 ? enterAi({ tab: "Pending", mode: "zones" }) : setSetupOpen(true)
-                }
-                off={
-                  aiOn
-                    ? "AI mode is already on"
-                    : pendingCount === 0
-                      ? "No pending applicants"
-                      : undefined
-                }
-              >
-                Suggest with AI
-              </AiTriggerButton>
-            )}
-            {tab === "Joined" && (
-              <AiTriggerButton
-                onClick={() => enterAi({ tab: "Joined" })}
-                off={
-                  aiOn ? "AI mode is already on" : counts.Joined === 0 ? "No crew yet" : undefined
-                }
-              >
-                Split into zones with AI
-              </AiTriggerButton>
-            )}
-          </div>
+          {tab === "Joined" && !aiOn && (
+            <div className="ml-auto flex items-center gap-5" aria-label="Check-in on the event day">
+              <p className="flex items-baseline gap-1.5 text-success">
+                <span className="text-xl font-semibold tabular-nums">{checkedIn}</span>
+                <span className="text-xs font-medium">Checked-in</span>
+              </p>
+              <span className="h-8 w-px bg-border" />
+              <p className="flex items-baseline gap-1.5 text-warning-500">
+                <span className="text-xl font-semibold tabular-nums">
+                  {counts.Joined - checkedIn}
+                </span>
+                <span className="text-xs font-medium">Not Checked-in</span>
+              </p>
+            </div>
+          )}
         </div>
         <div className="mt-6">
-          {tab === "Pending" && !aiOn && <ManualPendingTable key={eventRun} pending={pending} />}
+          {tab === "Pending" && !aiOn && (
+            <ManualPendingTable
+              key={eventRun}
+              pending={pending}
+              actions={
+                <>
+                  <AiTriggerButton
+                    onClick={() =>
+                      proposal === 2
+                        ? enterAi({ tab: "Pending", mode: "zones" })
+                        : setSetupOpen(true)
+                    }
+                    off={
+                      aiOn
+                        ? "AI mode is already on"
+                        : pendingCount === 0
+                          ? "No pending applicants"
+                          : undefined
+                    }
+                  >
+                    Suggest with AI
+                  </AiTriggerButton>
+                  <ActionButton
+                    variant="brand-outline"
+                    size="ds-md"
+                    off={pendingCount === 0 ? "No pending applicants" : undefined}
+                    onClick={() =>
+                      dsToast("success", "Profiles downloaded", {
+                        description: `${pendingCount} applicant profiles`,
+                      })
+                    }
+                  >
+                    <Download className="h-4 w-4" /> Download All Profiles
+                  </ActionButton>
+                </>
+              }
+            />
+          )}
           {tab === "Pending" && ai?.tab === "Pending" && (
             <AiModeFrame
               title={ai.mode === "zones" ? "AI suggestions · by zone" : "AI suggestions · by role"}
@@ -270,17 +298,28 @@ function CrewMatchPage() {
           {tab === "Joined" && !aiOn && (
             <div className="flex flex-col gap-4">
               {overBanner}
-              {unzoned > 0 && over.total === 0 && (
-                <p className="rounded-card border border-warning-300 bg-warning-0 px-5 py-3.5 text-sm">
-                  <strong>{crew(unzoned)} without a zone.</strong>
-                  {" They need one to check in on the event day."}
-                </p>
-              )}
               <ManualJoinedTable
                 key={eventRun}
                 joined={joined}
                 placed={placedRows}
                 only={showOver ? over.ids : undefined}
+                actions={
+                  <>
+                    <AiTriggerButton
+                      onClick={() => enterAi({ tab: "Joined" })}
+                      off={
+                        aiOn
+                          ? "AI mode is already on"
+                          : counts.Joined === 0
+                            ? "No crew yet"
+                            : undefined
+                      }
+                    >
+                      Split into zones with AI
+                    </AiTriggerButton>
+                    <ExportAll count={counts.Joined} />
+                  </>
+                }
               />
             </div>
           )}
@@ -338,8 +377,20 @@ function CrewMatchPage() {
               />
             </AiModeFrame>
           )}
-          {tab === "Rejected" && <MovedTable entries={rejected} kind="rejected" />}
-          {tab === "Removed" && <MovedTable entries={removed} kind="removed" />}
+          {tab === "Rejected" && (
+            <MovedTable
+              entries={rejected}
+              kind="rejected"
+              actions={<ExportAll count={rejected.length} />}
+            />
+          )}
+          {tab === "Removed" && (
+            <MovedTable
+              entries={removed}
+              kind="removed"
+              actions={<ExportAll count={removed.length} />}
+            />
+          )}
         </div>
       </section>
       <SuggestSetupDialog

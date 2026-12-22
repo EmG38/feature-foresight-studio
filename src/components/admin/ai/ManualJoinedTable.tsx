@@ -1,17 +1,16 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Star, Users } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { acceptedLabel } from "@/lib/crew-match/data";
 import { useCrewMatch } from "@/lib/crew-match/context";
-import { Chip } from "@/components/admin/Chip";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { ManageColumns, ManageColumnsSpacer } from "@/components/admin/ManageColumns";
 import { useColumns, type ColumnDef } from "@/lib/prototype/columns";
-import { cn } from "@/lib/utils";
 import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
 import { RoleName } from "./RoleName";
-import { SearchBox } from "./SearchBox";
+import { TableTools } from "@/components/admin/TableTools";
+import { HEAD_BG, TABLE_CARD, TABLE_HEAD, isCheckedIn, rowTone } from "@/lib/prototype/table-style";
 import { TagCell } from "./TagCell";
 import { useTagPopup } from "./useTagPopup";
 import { initials, type JoinedEntry, type MovedEntry, type Role } from "@/lib/crew-match/data";
@@ -21,16 +20,19 @@ import { applicantMeta } from "@/lib/crew-match/score";
 interface Props {
   joined: JoinedEntry[];
   placed: MovedEntry[];
+  /** Buttons for the right of the search row, before Filter. */
+  actions?: ReactNode;
   /** Show only these people (the over-capacity banner's "Show them"). */
   only?: Set<string> | undefined;
 }
 
 const COLUMNS: ColumnDef[] = [
-  { key: "name", label: "Applicant", locked: true },
+  { key: "name", label: "Staff / Applicant", locked: true },
   { key: "nationality", label: "Nationality" },
+  { key: "zone", label: "Zone" },
   { key: "role", label: "Role" },
   { key: "shift", label: "Shift" },
-  { key: "zone", label: "Zone" },
+  { key: "checkin", label: "Check-in" },
   { key: "date", label: "Joined date" },
   { key: "tags", label: "Tags" },
   { key: "hours", label: "Working hours", hiddenByDefault: true },
@@ -38,12 +40,14 @@ const COLUMNS: ColumnDef[] = [
 ];
 
 /** Manual Joined table: everyone accepted, with their zone or "No zone" as plain text (RS 9.4). */
-export function ManualJoinedTable({ joined, placed, only }: Props) {
+export function ManualJoinedTable({ joined, placed, only, actions }: Props) {
   const navigate = useNavigate();
   const { groups, tags, assignZone, unassignZone, removeJoined, editRole } = useCrewMatch();
   const tagging = useTagPopup();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
+  const [role, setRole] = useState("");
+  const [zoneF, setZoneF] = useState("");
   const { hidden, show, toggle: toggleColumn } = useColumns("joined", COLUMNS);
   const all = [
     ...joined.map((j) => ({
@@ -66,7 +70,10 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
     })),
   ];
   const needle = q.trim().toLowerCase();
-  const listed = only ? all.filter((r) => only.has(r.c.id)) : all;
+  const listed = (only ? all.filter((r) => only.has(r.c.id)) : all).filter(
+    (r) =>
+      (!role || r.role === role) && (!zoneF || (zoneF === "No zone" ? !r.zone : r.zone === zoneF)),
+  );
   const rows = needle
     ? listed.filter(({ c }) => c.name.toLowerCase().includes(needle) || c.staffId.includes(needle))
     : listed;
@@ -75,7 +82,26 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
   const done = () => setSelected(new Set());
   return (
     <div className="flex flex-col gap-4">
-      <SearchBox value={q} onChange={setQ} disabled={all.length === 0} />
+      <TableTools
+        query={q}
+        onQuery={setQ}
+        disabled={all.length === 0}
+        actions={actions}
+        filters={[
+          {
+            label: "Zone",
+            value: zoneF,
+            onChange: setZoneF,
+            options: [...groups.map((g) => g.zone), "No zone"],
+          },
+          {
+            label: "Role",
+            value: role,
+            onChange: setRole,
+            options: [...new Set(all.map((r) => r.role))],
+          },
+        ]}
+      />
       <BulkToolbar
         kind="joined"
         ids={ids}
@@ -111,9 +137,9 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
       ) : rows.length === 0 ? (
         <NoMatches query={q} onClear={() => setQ("")} />
       ) : (
-        <div className="overflow-x-auto rounded-card border border-border bg-background">
-          <table className="w-full min-w-[920px] text-sm">
-            <thead className="bg-muted text-xs text-neutral-muted">
+        <div className={TABLE_CARD}>
+          <table className="w-full min-w-[1080px] text-sm [&_td]:whitespace-nowrap">
+            <thead className={TABLE_HEAD}>
               <tr className="text-left">
                 <th className="w-12 px-4 py-3">
                   <SelectAllCheckbox
@@ -128,24 +154,27 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
                   />
                 </th>
                 <th className="px-3 py-3 font-medium">ID</th>
-                <th className="px-3 py-3 font-medium">Applicant</th>
+                <th className="px-3 py-3 font-medium">Staff / Applicant</th>
                 {show("nationality") && <th className="px-3 py-3 font-medium">Nationality</th>}
+                {show("zone") && <th className="px-3 py-3 font-medium">Zone</th>}
                 {show("role") && <th className="px-3 py-3 font-medium">Role</th>}
                 {show("shift") && <th className="px-3 py-3 font-medium">Shift</th>}
-                {show("zone") && <th className="px-3 py-3 font-medium">Zone</th>}
+                {show("checkin") && <th className="px-3 py-3 font-medium">Check-in</th>}
                 {show("date") && <th className="px-3 py-3 font-medium">Joined date</th>}
                 {show("tags") && <th className="px-3 py-3 text-center font-medium">Tags</th>}
                 {show("hours") && <th className="px-3 py-3 font-medium">Working hours</th>}
                 {show("rating") && <th className="px-3 py-3 font-medium">Rating</th>}
-                <ManageColumns columns={COLUMNS} hidden={hidden} onToggle={toggleColumn} />
+                <ManageColumns
+                  bg={HEAD_BG}
+                  columns={COLUMNS}
+                  hidden={hidden}
+                  onToggle={toggleColumn}
+                />
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody>
               {rows.map(({ c, role, zone, kept, shift, date, accepted }) => (
-                <tr
-                  key={c.id}
-                  className={cn("hover:bg-muted/60", selected.has(c.id) && "bg-primary-subtle")}
-                >
+                <tr key={c.id} className={rowTone(selected.has(c.id))}>
                   <td className="px-4 py-3">
                     <input
                       type="checkbox"
@@ -176,6 +205,11 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
                     </button>
                   </td>
                   {show("nationality") && <td className="px-3 py-3">{c.nationality}</td>}
+                  {show("zone") && (
+                    <td className="px-3 py-3">
+                      {zone ?? (kept ? "Kept without zone" : "No zone")}
+                    </td>
+                  )}
                   {show("role") && (
                     <td className="px-3 py-3">
                       <RoleName role={role} />
@@ -184,9 +218,18 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
                   {show("shift") && (
                     <td className="px-3 py-3">{shift ?? applicantMeta(c.id, c.score).shift}</td>
                   )}
-                  {show("zone") && (
-                    <td className="px-3 py-3">
-                      {zone ?? (kept ? "Kept without zone" : "No zone")}
+                  {show("checkin") && (
+                    <td className="whitespace-nowrap px-3 py-3">
+                      {isCheckedIn(c.id, !!zone) ? (
+                        <span className="flex items-center gap-2">
+                          <span className="h-1.5 w-1.5 rounded-full bg-success" /> Checked-in
+                        </span>
+                      ) : (
+                        <span className="flex items-center gap-2 text-neutral-muted">
+                          <span className="h-1.5 w-1.5 rounded-full bg-neutral-border" /> Not
+                          Checked-in
+                        </span>
+                      )}
                     </td>
                   )}
                   {show("date") && (

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Inbox, Star } from "lucide-react";
@@ -11,18 +12,21 @@ import { applicantMeta } from "@/lib/crew-match/score";
 import { ApproveDialog, type ApproveTarget } from "./ApproveDialog";
 import { BulkToolbar, SelectAllCheckbox } from "./BulkToolbar";
 import { RoleName } from "./RoleName";
-import { SearchBox } from "./SearchBox";
+import { TableTools } from "@/components/admin/TableTools";
+import { HEAD_BG, TABLE_CARD, TABLE_HEAD, rowTone } from "@/lib/prototype/table-style";
 import { TagCell } from "./TagCell";
 import { useTagPopup } from "./useTagPopup";
 
 interface Props {
   pending: PendingRoleGroup[];
+  /** Buttons for the right of the search row, before Filter. */
+  actions?: ReactNode;
 }
 
 const PAGE = 10;
 
 const COLUMNS: ColumnDef[] = [
-  { key: "name", label: "Applicant", locked: true },
+  { key: "name", label: "Staff / Applicant", locked: true },
   { key: "nationality", label: "Nationality" },
   { key: "role", label: "Requested role" },
   { key: "date", label: "Request date" },
@@ -36,12 +40,13 @@ const COLUMNS: ColumnDef[] = [
  * The original manual Pending table, as in Figma: select rows, then use the bulk bar to accept
  * (with an optional role, shift and zone) or reject.
  */
-export function ManualPendingTable({ pending }: Props) {
+export function ManualPendingTable({ pending, actions }: Props) {
   const { groups, tags, approve, rejectMany } = useCrewMatch();
   const tagging = useTagPopup();
   const [approving, setApproving] = useState<ApproveTarget[]>([]);
   const navigate = useNavigate();
   const [q, setQ] = useState("");
+  const [roleF, setRoleF] = useState("");
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const { hidden, show, toggle: toggleColumn } = useColumns("pending", COLUMNS);
@@ -51,10 +56,12 @@ export function ManualPendingTable({ pending }: Props) {
       pg.candidates.map((c) => ({ c, role: pg.role })),
     );
     const needle = q.trim().toLowerCase();
-    return needle
-      ? all.filter(({ c }) => c.name.toLowerCase().includes(needle) || c.staffId.includes(needle))
-      : all;
-  }, [pending, q]);
+    return all.filter(
+      ({ c, role }) =>
+        (!roleF || role === roleF) &&
+        (!needle || c.name.toLowerCase().includes(needle) || c.staffId.includes(needle)),
+    );
+  }, [pending, q, roleF]);
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
   const current = Math.min(page, pages - 1);
   const shown = rows.slice(current * PAGE, current * PAGE + PAGE);
@@ -80,13 +87,25 @@ export function ManualPendingTable({ pending }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <SearchBox
-        value={q}
+      <TableTools
+        query={q}
         disabled={!anyone}
-        onChange={(v) => {
+        onQuery={(v) => {
           setQ(v);
           setPage(0);
         }}
+        actions={actions}
+        filters={[
+          {
+            label: "Role",
+            value: roleF,
+            options: pending.filter((pg) => pg.candidates.length > 0).map((pg) => pg.role),
+            onChange: (v) => {
+              setRoleF(v);
+              setPage(0);
+            },
+          },
+        ]}
       />
       <BulkToolbar
         kind="pending"
@@ -111,9 +130,9 @@ export function ManualPendingTable({ pending }: Props) {
         <NoMatches query={q} onClear={() => setQ("")} />
       ) : (
         <>
-          <div className="overflow-x-auto rounded-card border border-border bg-background">
+          <div className={TABLE_CARD}>
             <table className="w-full min-w-[1020px] text-sm">
-              <thead className="bg-muted text-xs text-neutral-muted">
+              <thead className={TABLE_HEAD}>
                 <tr className="text-left">
                   <th className="w-12 px-4 py-3">
                     <SelectAllCheckbox
@@ -124,7 +143,7 @@ export function ManualPendingTable({ pending }: Props) {
                     />
                   </th>
                   <th className="px-3 py-3 font-medium">ID</th>
-                  <th className="px-3 py-3 font-medium">Applicant</th>
+                  <th className="px-3 py-3 font-medium">Staff / Applicant</th>
                   {show("nationality") && <th className="px-3 py-3 font-medium">Nationality</th>}
                   {show("role") && <th className="px-3 py-3 font-medium">Requested role</th>}
                   {show("date") && <th className="px-3 py-3 font-medium">Request date</th>}
@@ -132,17 +151,19 @@ export function ManualPendingTable({ pending }: Props) {
                   {show("hours") && <th className="px-3 py-3 font-medium">Working hours</th>}
                   {show("rating") && <th className="px-3 py-3 font-medium">Rating</th>}
                   {show("tags") && <th className="px-3 py-3 text-center font-medium">Tags</th>}
-                  <ManageColumns columns={COLUMNS} hidden={hidden} onToggle={toggleColumn} />
+                  <ManageColumns
+                    bg={HEAD_BG}
+                    columns={COLUMNS}
+                    hidden={hidden}
+                    onToggle={toggleColumn}
+                  />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody>
                 {shown.map(({ c, role }) => {
                   const m = applicantMeta(c.id, c.score);
                   return (
-                    <tr
-                      key={c.id}
-                      className={cn("hover:bg-muted/60", selected.has(c.id) && "bg-primary-subtle")}
-                    >
+                    <tr key={c.id} className={rowTone(selected.has(c.id))}>
                       <td className="px-4 py-3">
                         <input
                           type="checkbox"
