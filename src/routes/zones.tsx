@@ -7,16 +7,17 @@ import { ZoneBody } from "@/components/create-event/ZoneBody";
 import { Button } from "@/components/ui/button";
 import { ActionButton } from "@/components/ui/why-off";
 import { dsToast } from "@/components/ui/ds-toast";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { PopupModal } from "@/components/ui/popup-modal";
+import { scrollToFirstError } from "@/components/create-event/ui";
 import { useCrewMatch } from "@/lib/crew-match/context";
-import { ZONES, zoneSummary } from "@/lib/crew-match/zones";
-import { eventFromGroups } from "@/lib/create-event/from-crew";
+import { ZONES } from "@/lib/crew-match/zones";
+import { eventFromGroups, supervisorChoices, supervisorPool } from "@/lib/create-event/from-crew";
 import {
   capacityOf,
   emptyZoneRoles,
   usedOutside,
   zoneHeadcount,
-  zoneProblem,
+  zoneErrors,
   type DraftZone,
 } from "@/lib/create-event/types";
 import { cn } from "@/lib/utils";
@@ -49,11 +50,19 @@ interface Zone extends DraftZone {
 type Editing = { mode: "edit" | "add"; draft: Zone } | null;
 
 const same = (a: Zone, b: Zone) => JSON.stringify(a) === JSON.stringify(b);
+/** A just-opened new zone: nothing typed yet. */
+const blank = (z: Zone): Zone => ({
+  ...z,
+  name: "",
+  zoneManager: "",
+  supervisorId: undefined,
+  roles: emptyZoneRoles(),
+});
 
 /** The Zones tab, as in Figma: one card per zone; open one to edit it, or add a new one. */
 function ZonesPage() {
-  const { groups, placed, rejected, removed } = useCrewMatch();
-  const [seed] = useState(() => eventFromGroups(groups));
+  const { groups, placed, joined } = useCrewMatch();
+  const [seed] = useState(() => eventFromGroups(groups, placed));
   const [zones, setZones] = useState<Zone[]>(() =>
     seed.zones.map((z, i) => {
       const meta = ZONES.find((m) => m.id === z.id);
@@ -66,7 +75,9 @@ function ZonesPage() {
     }),
   );
   const [editing, setEditing] = useState<Editing>(null);
-  const [applicantsOf, setApplicantsOf] = useState<Zone | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+  const pool = supervisorPool(joined, placed);
   const capacity = capacityOf(seed.roles);
   const original =
     editing?.mode === "edit" ? zones.find((z) => z.id === editing.draft.id) : undefined;
@@ -114,9 +125,21 @@ function ZonesPage() {
       setZones((list) => list.map((x) => (x.id === z.id ? z : x)));
       dsToast("success", `${z.name} saved`);
     }
-    setEditing(null);
+    close();
   };
-  const problem = editing ? zoneProblem(editing.draft) : undefined;
+  const others = editing ? zones.filter((z) => z.id !== editing.draft.id) : zones;
+  const problem = editing
+    ? zoneErrors(editing.draft, {
+        otherNames: others.map((z) => z.name),
+        capacity,
+        usedElsewhere: usedElsewhere(editing.draft.id),
+      }).first
+    : undefined;
+  const close = () => {
+    setEditing(null);
+    setShowAll(false);
+    setDiscarding(false);
+  };
 
   return (
     <AdminShell active="events">
@@ -162,16 +185,6 @@ function ZonesPage() {
                       </span>
                     </span>
                   </button>
-                  {isOpen && !isNew && (
-                    <Button
-                      variant="brand-outline"
-                      size="ds-xs"
-                      type="button"
-                      onClick={() => setApplicantsOf(zone)}
-                    >
-                      View Applicants List
-                    </Button>
-                  )}
                   {!isOpen && (
                     <span className="rounded-lg bg-muted px-2.5 py-1 text-xs text-neutral-muted">
                       Total Staff: {String(zoneHeadcount(zone)).padStart(2, "0")}
@@ -196,6 +209,9 @@ function ZonesPage() {
                       zone={editing.draft}
                       capacity={capacity}
                       usedElsewhere={usedElsewhere(zone.id)}
+                      otherNames={others.map((z) => z.name)}
+                      supervisors={supervisorChoices(pool, [...others, editing.draft], zone.id)}
+                      showAll={showAll}
                       onChange={(patch) =>
                         setEditing((e) => (e ? { ...e, draft: { ...e.draft, ...patch } } : e))
                       }
@@ -234,63 +250,55 @@ function ZonesPage() {
                 size="ds-md"
                 className="px-5"
                 type="button"
-                onClick={() => setEditing(null)}
+                onClick={() =>
+                  (dirty && editing.mode === "edit") ||
+                  (editing.mode === "add" && !same(editing.draft, blank(editing.draft)))
+                    ? setDiscarding(true)
+                    : close()
+                }
               >
                 Cancel
               </Button>
-              <ActionButton
-                variant="brand"
-                size="ds-md"
-                className="px-5"
-                off={problem ?? (dirty ? undefined : "No changes yet")}
-                onClick={save}
+              <div
+                onClick={
+                  problem
+                    ? () => {
+                        setShowAll(true);
+                        scrollToFirstError();
+                      }
+                    : undefined
+                }
               >
-                {editing.mode === "add" ? "Add Zone" : "Save Changes"}
-              </ActionButton>
+                <ActionButton
+                  variant="brand"
+                  size="ds-md"
+                  className="px-5"
+                  off={problem ?? (dirty ? undefined : "No changes yet")}
+                  onClick={save}
+                >
+                  {editing.mode === "add" ? "Add Zone" : "Save Changes"}
+                </ActionButton>
+              </div>
             </div>
           </div>
         ) : (
           <div className="h-8" />
         )}
       </section>
-      <Dialog open={applicantsOf !== null} onOpenChange={(o) => !o && setApplicantsOf(null)}>
-        <DialogContent>
-          <DialogTitle>{applicantsOf?.name} · Applicants</DialogTitle>
-          <DialogDescription>{applicantsOf?.type}</DialogDescription>
-          {applicantsOf && (
-            <ApplicantList
-              people={
-                zoneSummary(
-                  {
-                    id: applicantsOf.id,
-                    badge: applicantsOf.badge,
-                    name: applicantsOf.name,
-                    type: applicantsOf.type,
-                  },
-                  groups,
-                  [...placed, ...rejected, ...removed],
-                ).applicants
-              }
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      <PopupModal
+        open={discarding}
+        onClose={() => setDiscarding(false)}
+        tone="danger"
+        title="Discard changes?"
+        description={
+          editing?.mode === "add"
+            ? "The new zone won't be added."
+            : "Your changes to this zone will be lost."
+        }
+        cancelLabel="Keep editing"
+        confirmLabel="Discard"
+        onConfirm={close}
+      />
     </AdminShell>
-  );
-}
-
-function ApplicantList({ people }: { people: { id: string; name: string; staffId: string }[] }) {
-  return (
-    <ul className="max-h-80 divide-y divide-border overflow-y-auto">
-      {people.map((c) => (
-        <li key={c.id} className="flex justify-between gap-3 py-3 text-sm">
-          <span>{c.name}</span>
-          <span className="text-neutral-muted">{c.staffId}</span>
-        </li>
-      ))}
-      {people.length === 0 && (
-        <li className="py-8 text-center text-sm text-neutral-muted">No applicants yet</li>
-      )}
-    </ul>
   );
 }

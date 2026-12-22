@@ -1,10 +1,9 @@
 import { Button } from "@/components/ui/button";
 import { ChevronDown, MapPin, Plus, Trash2, Upload } from "lucide-react";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { BasicInfo, ProjectManager } from "@/lib/create-event/types";
-import { Card, Field, Select, StepFooter, StepHeading, Toggle } from "./ui";
+import { Card, Field, Select, StepFooter, StepHeading, Toggle, TextInput } from "./ui";
 
 let seq = 100;
 
@@ -34,12 +33,12 @@ export function BasicInfoStep({ info, onChange, nextLabel, onNext }: { info: Bas
                   <Upload className="h-4 w-4" /><span className="text-[10px]">Upload Image</span>
                 </Button>
               </div>
-              <Field label="Event Name" required><Input value={info.eventName} onChange={(e) => set("eventName", e.target.value)} placeholder="Event Name" /></Field>
+              <Field label="Event Name" required><TextInput value={info.eventName} onChange={(e) => set("eventName", e.target.value)} placeholder="Event Name" /></Field>
               <Field label="Event Type" required><Select value={info.eventType} onChange={(v) => set("eventType", v)} options={["Entertainment", "Sports", "Conference", "Exhibition"]} placeholder="Select type" /></Field>
               <Field label="City" required><Select value={info.city} onChange={(v) => set("city", v)} options={["Riyadh", "Jeddah", "Dammam", "Al Ula"]} placeholder="Select city" /></Field>
               <Field label="Location" required>
                 <div className="relative">
-                  <Input value={info.location} onChange={(e) => set("location", e.target.value)} placeholder="Search location" className="pr-8" />
+                  <TextInput value={info.location} onChange={(e) => set("location", e.target.value)} placeholder="Search location" className="pr-8" />
                   <MapPin className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-subtle" />
                 </div>
               </Field>
@@ -64,8 +63,8 @@ export function BasicInfoStep({ info, onChange, nextLabel, onNext }: { info: Bas
               </div>
             </div>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <Field label="Number of Days" required><Input type="number" min={0} disabled={info.singleDayEvent} value={info.numberOfDays} onChange={(e) => set("numberOfDays", e.target.value)} placeholder="Number of Days" /></Field>
-              <Field label="Paid Days Off" required><Input type="number" min={0} disabled={info.singleDayEvent} value={info.paidDaysOff} onChange={(e) => set("paidDaysOff", e.target.value)} placeholder="Paid Days Off" /></Field>
+              <Field label="Number of Days" required><TextInput type="number" min={0} disabled={info.singleDayEvent} value={info.numberOfDays} onChange={(e) => set("numberOfDays", e.target.value)} placeholder="Number of Days" /></Field>
+              <Field label="Paid Days Off" required><TextInput type="number" min={0} disabled={info.singleDayEvent} value={info.paidDaysOff} onChange={(e) => set("paidDaysOff", e.target.value)} placeholder="Paid Days Off" /></Field>
             </div>
           </Card>
 
@@ -77,11 +76,11 @@ export function BasicInfoStep({ info, onChange, nextLabel, onNext }: { info: Bas
                   <div className="mt-1.5 flex flex-col gap-3 rounded-lg border border-border bg-muted p-3">
                     <div>
                       <p className={cn("text-[11px] font-medium", tone)}>Start</p>
-                      <Input type="datetime-local" value={info[startKey]} onChange={(e) => set(startKey, e.target.value)} className="mt-1 bg-background text-xs" />
+                      <TextInput type="datetime-local" value={info[startKey]} onChange={(e) => set(startKey, e.target.value)} className="mt-1 bg-background text-xs" />
                     </div>
                     <div>
                       <p className={cn("text-[11px] font-medium", tone)}>End</p>
-                      <Input type="datetime-local" value={info[endKey]} onChange={(e) => set(endKey, e.target.value)} className="mt-1 bg-background text-xs" />
+                      <TextInput type="datetime-local" value={info[endKey]} onChange={(e) => set(endKey, e.target.value)} className="mt-1 bg-background text-xs" />
                     </div>
                   </div>
                 </div>
@@ -133,7 +132,7 @@ export function BasicInfoStep({ info, onChange, nextLabel, onNext }: { info: Bas
               </div>
             </div>
             <Field label="Location Boundaries (m)" required className="mt-4">
-              <Input value={info.locationBoundaries} onChange={(e) => set("locationBoundaries", e.target.value)} placeholder="1000" />
+              <TextInput value={info.locationBoundaries} onChange={(e) => set("locationBoundaries", e.target.value)} placeholder="1000" />
             </Field>
             <p className="mt-1 text-[11px] text-neutral-subtle">Radius allowed around the event location for check-in.</p>
           </Card>

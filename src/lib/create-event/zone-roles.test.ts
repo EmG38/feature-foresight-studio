@@ -8,11 +8,9 @@ describe("zone roles", () => {
   it("a zone needs a name and at least one role with people", () => {
     expect(zoneProblem({ name: "", roles: [] })).toBe("Enter a zone name");
     expect(zoneProblem({ name: "Gate", roles: [] })).toBe("Add at least one role");
-    expect(zoneProblem({ name: "Gate", roles: emptyZoneRoles() })).toBe(
-      "Pick a role for every row",
-    );
-    expect(zoneProblem({ name: "Gate", roles: [{ role: "Usher", male: 0, female: 0 }] })).toMatch(
-      /how many/,
+    expect(zoneProblem({ name: "Gate", roles: emptyZoneRoles() })).toBe("Role 1: Choose a role");
+    expect(zoneProblem({ name: "Gate", roles: [{ role: "Usher", male: 0, female: 0 }] })).toBe(
+      "Role 1: Add at least 1 person",
     );
     expect(
       zoneProblem({ name: "Gate", roles: [{ role: "Usher", male: 2, female: 0 }] }),
@@ -28,5 +26,30 @@ describe("zone roles", () => {
   });
   it("Supervisor is not offered in the zone role dropdown", () => {
     expect(availableZoneRoles([])).not.toContain("Supervisor");
+  });
+  it("names are unique, roles appear once, and counts stay within what is left", () => {
+    expect(
+      zoneProblem(
+        { name: "gate ", roles: [{ role: "Usher", male: 1, female: 0 }] },
+        { otherNames: ["Gate"] },
+      ),
+    ).toBe("A zone with this name already exists");
+    const twice = [
+      { role: "Usher", male: 1, female: 0 },
+      { role: "Usher", male: 1, female: 0 },
+    ];
+    expect(zoneProblem({ name: "A", roles: twice })).toBe(
+      "Role 2: This role is already in this zone",
+    );
+    const ctx = {
+      capacity: [{ name: "Usher", male: 5, female: 2 }],
+      usedElsewhere: () => ({ male: 4, female: 0 }),
+    };
+    expect(zoneProblem({ name: "A", roles: [{ role: "Usher", male: 3, female: 0 }] }, ctx)).toBe(
+      "Role 1: Only 1 left",
+    );
+    expect(
+      zoneProblem({ name: "A", roles: [{ role: "Usher", male: 1, female: 2 }] }, ctx),
+    ).toBeUndefined();
   });
 });

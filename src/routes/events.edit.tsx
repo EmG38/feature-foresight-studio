@@ -7,7 +7,7 @@ import { BasicInfoStep } from "@/components/create-event/BasicInfoStep";
 import { RolesStep } from "@/components/create-event/RolesStep";
 import { ZonesStep } from "@/components/create-event/ZonesStep";
 import { useCrewMatch } from "@/lib/crew-match/context";
-import { eventFromGroups } from "@/lib/create-event/from-crew";
+import { eventFromGroups, supervisorPool } from "@/lib/create-event/from-crew";
 import { SEED_INFO, SEED_REQUIREMENTS } from "@/lib/create-event/seed";
 import type {
   BasicInfo,
@@ -39,8 +39,8 @@ export const Route = createFileRoute("/events/edit")({
 /** Edit event: three steps. Crew Size and Publish & Pay belong to Create event only. */
 function EditEventPage() {
   const navigate = useNavigate({ from: "/events/edit" });
-  const { groups } = useCrewMatch();
-  const [seed] = useState(() => eventFromGroups(groups));
+  const { groups, placed, joined } = useCrewMatch();
+  const [seed] = useState(() => eventFromGroups(groups, placed));
   const [step, setStep] = useState(1);
   const [info, setInfo] = useState<BasicInfo>(SEED_INFO);
   const [roles, setRoles] = useState<DraftRole[]>(seed.roles);
@@ -102,6 +102,7 @@ function EditEventPage() {
               onZonesChange={setZones}
               onRequirementsChange={setRequirements}
               onBack={() => goTo(2)}
+              supervisors={supervisorPool(joined, placed)}
               secondary={{ label: "Cancel Editing", onClick: leave }}
               nextLabel="Save & Continue"
               onNext={() => {

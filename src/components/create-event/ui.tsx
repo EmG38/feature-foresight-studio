@@ -1,16 +1,19 @@
-import type { ReactNode } from "react";
-import { ArrowLeft, ChevronDown, Plus, Trash2 } from "lucide-react";
+import { forwardRef, type ComponentProps, type ReactNode } from "react";
+import { Input } from "@/components/ui/input";
+import { ComboBox, type ComboOption } from "@/components/ui/combo-box";
+import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { ActionButton, WhyOff } from "@/components/ui/why-off";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 /** Shared building blocks so every Create Event step matches the Figma screens. */
-export function Field({ label, required, children, className }: { label: string; required?: boolean; children: ReactNode; className?: string }) {
+export function Field({ label, required, children, className, error, htmlFor }: { label: string; required?: boolean; children: ReactNode; className?: string; error?: string | undefined; htmlFor?: string }) {
   return (
     <div className={className}>
-      <Label className="text-[13px] font-normal text-foreground">{label}{required && <span className="text-destructive"> *</span>}</Label>
+      <Label htmlFor={htmlFor} className="text-[13px] font-normal text-foreground">{label}{required && <span className="text-destructive"> *</span>}</Label>
       <div className="mt-1.5">{children}</div>
+      {error && <p role="alert" className="mt-1 text-xs text-destructive">{error}</p>}
     </div>
   );
 }
@@ -80,8 +83,10 @@ interface FooterAction { label: string; onClick?: () => void; off?: string | und
  * Every footer button is the same 40px size, in every step of Create and Edit event.
  */
 export function StepFooter({
-  onBack, nextLabel, onNext, nextDisabled, nextOff, secondary = { label: "Save As Draft" },
+  onBack, nextLabel, onNext, nextDisabled, nextOff, onTry, secondary = { label: "Save As Draft" },
 }: {
+  /** Clicked while the primary button is off: show every error and scroll to the first. */
+  onTry?: () => void;
   onBack?: () => void; nextLabel: string; onNext: () => void; nextDisabled?: boolean;
   /** Why the primary button is off: shown as its tooltip. */
   nextOff?: string | undefined;
@@ -97,25 +102,44 @@ export function StepFooter({
       ) : <span />}
       <div className="flex gap-2">
         <ActionButton variant="neutral" size="ds-md" className="px-5" off={secondary.off} onClick={secondary.onClick}>{secondary.label}</ActionButton>
-        <ActionButton variant="brand" size="ds-md" className="px-5" off={off} onClick={onNext}>{nextLabel}</ActionButton>
+        <div onClick={off ? onTry : undefined}>
+          <ActionButton variant="brand" size="ds-md" className="px-5" off={off} onClick={onNext}>{nextLabel}</ActionButton>
+        </div>
       </div>
     </div>
   );
 }
 
-/** The one select for these forms, sized like Input. */
-export function Select({ value, onChange, options, placeholder, label }: { value: string; onChange: (v: string) => void; options: readonly string[]; placeholder?: string; label?: string }) {
-  return (
-    <div className="relative">
-      <select
-        aria-label={label}
-        value={value} onChange={(e) => onChange(e.target.value)}
-        className={cn("h-9 w-full appearance-none rounded-lg border border-input bg-background px-3 pr-8 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring", !value && "text-neutral-subtle")}
-      >
-        {placeholder && <option value="">{placeholder}</option>}
-        {options.map((o) => <option key={o} value={o}>{o}</option>)}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-subtle" />
-    </div>
-  );
+/** The one select for these forms: the design system's Combo Box. */
+export function Select({ value, onChange, options, placeholder, label, invalid, empty, onBlur, id }: {
+  value: string; onChange: (v: string) => void; options: readonly (string | ComboOption)[];
+  placeholder?: string; label?: string; invalid?: boolean; empty?: string; onBlur?: () => void; id?: string;
+}) {
+  return <ComboBox value={value} onChange={onChange} options={options} placeholder={placeholder} label={label} invalid={invalid} empty={empty} onBlur={onBlur} id={id} />;
+}
+
+/** The text field for these forms, the same 40px box as the Combo Box. */
+export const TextInput = forwardRef<HTMLInputElement, ComponentProps<typeof Input> & { invalid?: boolean | undefined }>(
+  ({ className, invalid, ...props }, ref) => (
+    <Input
+      ref={ref}
+      aria-invalid={invalid || undefined}
+      className={cn(
+        "h-10 rounded-lg bg-white text-sm text-[#121212] shadow-none placeholder:text-[#64748B] focus-visible:ring-0 md:text-sm",
+        invalid ? "border-destructive" : "border-[#E2E8F0] focus-visible:border-[#9645FF]",
+        className,
+      )}
+      {...props}
+    />
+  ),
+);
+TextInput.displayName = "TextInput";
+
+/** After a blocked save: bring the first field with an error into view and focus it. */
+export function scrollToFirstError(root: ParentNode = document) {
+  requestAnimationFrame(() => {
+    const el = root.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]');
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (el?.matches("input, button")) el.focus({ preventScroll: true });
+  });
 }

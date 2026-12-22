@@ -61,6 +61,8 @@ export interface DraftZone {
   zoneManager: string;
   managerEmail: string;
   managerPhone: string;
+  /** The accepted Supervisor picked for this zone (one per zone). */
+  supervisorId?: string | undefined;
   /** Staff needed per role in this zone; male + female = total for that role. */
   roles: ZoneRoleNeed[];
 }
@@ -81,14 +83,45 @@ export const availableZoneRoles = (
   current?: string,
   options: readonly string[] = ZONE_ROLES,
 ): string[] => options.filter((r) => r !== "Supervisor" && (r === current || !rows.some((x) => x.role === r)));
-/** Why a zone can't be saved yet, or undefined when it can. */
-export function zoneProblem(zone: Pick<DraftZone, "name" | "roles">): string | undefined {
-  if (!zone.name.trim()) return "Enter a zone name";
-  if (zone.roles.length === 0) return "Add at least one role";
-  if (zone.roles.some((r) => !r.role)) return "Pick a role for every row";
-  if (zone.roles.some((r) => r.male + r.female === 0)) return "Set how many males or females each role needs";
-  return undefined;
+export interface RoleErrors { role?: string; male?: string; female?: string; total?: string }
+export interface ZoneErrors { name?: string; roles?: string; perRole: RoleErrors[] }
+export interface ZoneContext {
+  /** The other zones' names, to keep names unique. */
+  otherNames?: string[];
+  capacity?: RoleCapacity[];
+  usedElsewhere?: (role: string) => { male: number; female: number };
 }
+
+/** Everything wrong with a zone, field by field, and the first problem for the button's tooltip. */
+export function zoneErrors(zone: Pick<DraftZone, "name" | "roles">, ctx: ZoneContext = {}): { errors: ZoneErrors; first: string | undefined } {
+  const errors: ZoneErrors = { perRole: [] };
+  const name = zone.name.trim().toLowerCase();
+  if (!name) errors.name = "Enter a zone name";
+  else if ((ctx.otherNames ?? []).some((n) => n.trim().toLowerCase() === name)) errors.name = "A zone with this name already exists";
+  if (zone.roles.length === 0) errors.roles = "Add at least one role";
+  zone.roles.forEach((r, i) => {
+    const e: RoleErrors = {};
+    if (!r.role) e.role = "Choose a role";
+    else if (zone.roles.findIndex((x) => x.role === r.role) !== i) e.role = "This role is already in this zone";
+    const cap = ctx.capacity?.find((c) => c.name === r.role);
+    const used = r.role && ctx.usedElsewhere ? ctx.usedElsewhere(r.role) : { male: 0, female: 0 };
+    for (const g of ["male", "female"] as const) {
+      if (!Number.isInteger(r[g]) || r[g] < 0) e[g] = "Use a whole number";
+      else if (cap && r[g] > cap[g] - used[g]) e[g] = `Only ${Math.max(cap[g] - used[g], 0)} left`;
+    }
+    if (r.male + r.female === 0) e.total = "Add at least 1 person";
+    errors.perRole[i] = e;
+  });
+  const roleMsg = errors.perRole.map((e, i) => {
+    const m = e.role ?? e.total ?? e.male ?? e.female;
+    return m && `Role ${i + 1}: ${m}`;
+  }).find(Boolean);
+  return { errors, first: errors.name ?? errors.roles ?? roleMsg };
+}
+
+/** Why a zone can't be saved yet, or undefined when it can. */
+export const zoneProblem = (zone: Pick<DraftZone, "name" | "roles">, ctx: ZoneContext = {}) => zoneErrors(zone, ctx).first;
+
 /** How many of each role the zone needs in total. */
 export const zoneHeadcount = (zone: Pick<DraftZone, "roles">) => zone.roles.reduce((n, r) => n + r.male + r.female, 0);
 /** What Roles & Shifts allows for a role: the zones share it. */

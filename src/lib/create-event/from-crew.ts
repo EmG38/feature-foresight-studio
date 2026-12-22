@@ -1,4 +1,4 @@
-import type { ZoneGroup } from "@/lib/crew-match/data";
+import type { JoinedEntry, MovedEntry, ZoneGroup } from "@/lib/crew-match/data";
 import { SHIFTS } from "@/lib/crew-match/data";
 import type { DraftRole, DraftZone, Shift } from "./types";
 
@@ -23,11 +23,16 @@ const shift = (id: string, slot: string): Shift => ({
  * The running event as Edit event and the Zones tab see it: each zone with its roles (Supervisor
  * is the zone's own field), and each role with room for a few more than the zones take.
  */
-export function eventFromGroups(groups: ZoneGroup[]): { roles: DraftRole[]; zones: DraftZone[] } {
+export function eventFromGroups(
+  groups: ZoneGroup[],
+  placed: MovedEntry[] = [],
+): { roles: DraftRole[]; zones: DraftZone[] } {
   const zones: DraftZone[] = groups.map((g) => ({
     id: g.id,
     name: g.area,
-    zoneManager: "",
+    zoneManager:
+      placed.find((m) => m.zone === g.zone && m.role === "Supervisor")?.candidate.name ?? "",
+    supervisorId: placed.find((m) => m.zone === g.zone && m.role === "Supervisor")?.candidate.id,
     managerEmail: "",
     managerPhone: "",
     roles: g.roles
@@ -47,4 +52,23 @@ export function eventFromGroups(groups: ZoneGroup[]): { roles: DraftRole[]; zone
     };
   });
   return { roles, zones };
+}
+
+/** Accepted crew with the Supervisor role, in a zone or not: who the Supervisor field offers. */
+export function supervisorPool(joined: JoinedEntry[], placed: MovedEntry[]) {
+  return [...placed, ...joined]
+    .filter((e) => e.role === "Supervisor")
+    .map((e) => ({ id: e.candidate.id, name: e.candidate.name, staffId: e.candidate.staffId }));
+}
+
+/** The pool, with each supervisor already leading another zone marked as taken. */
+export function supervisorChoices(
+  pool: { id: string; name: string; staffId: string }[],
+  zones: { id: string; name: string; supervisorId?: string | undefined }[],
+  forZone: string,
+) {
+  return pool.map((s) => ({
+    ...s,
+    takenBy: zones.find((z) => z.id !== forZone && z.supervisorId === s.id)?.name || undefined,
+  }));
 }

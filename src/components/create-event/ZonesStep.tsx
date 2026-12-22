@@ -1,19 +1,21 @@
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { ChevronDown, CloudUpload, Trash2 } from "lucide-react";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { capacityOf, emptyZoneRoles, usedOutside, zoneProblem, type DraftRole, type DraftZone, type LogisticalRequirement, type RoleCapacity } from "@/lib/create-event/types";
-import { DashedAdd, RemoveButton, StepFooter, StepHeading } from "./ui";
-import { ZoneBody } from "./ZoneBody";
+import { capacityOf, emptyZoneRoles, usedOutside, zoneErrors, type DraftRole, type DraftZone, type LogisticalRequirement, type RoleCapacity } from "@/lib/create-event/types";
+import { DashedAdd, RemoveButton, scrollToFirstError, StepFooter, StepHeading, TextInput } from "./ui";
+import { ZoneBody, type SupervisorChoice } from "./ZoneBody";
+import { supervisorChoices } from "@/lib/create-event/from-crew";
 
 let seq = 100;
 const newZone = (): DraftZone => ({ id: `zone-${seq++}`, name: "", zoneManager: "", managerEmail: "", managerPhone: "", roles: emptyZoneRoles() });
 const newRequirement = (): LogisticalRequirement => ({ id: `req-${seq++}`, name: "", quantity: "", explanation: "" });
 
 export function ZonesStep({
-  zones, requirements, roles, onZonesChange, onRequirementsChange, onBack, nextLabel, onNext, secondary,
+  zones, requirements, roles, onZonesChange, onRequirementsChange, onBack, nextLabel, onNext, secondary, supervisors = [],
 }: {
+  /** Accepted supervisors; none for an event that isn't running yet. */
+  supervisors?: Omit<SupervisorChoice, "takenBy">[];
   zones: DraftZone[]; requirements: LogisticalRequirement[]; roles: DraftRole[];
   onZonesChange: (zones: DraftZone[]) => void; onRequirementsChange: (reqs: LogisticalRequirement[]) => void;
   onBack: () => void; nextLabel: string; onNext: () => void;
@@ -25,7 +27,9 @@ export function ZonesStep({
   const addZone = () => onZonesChange([...zones, newZone()]);
   const addReq = () => onRequirementsChange([...requirements, newRequirement()]);
   const capacity = capacityOf(roles);
-  const bad = zones.map((z, i) => ({ i, why: zoneProblem(z) })).find((x) => x.why);
+  const [showAll, setShowAll] = useState(false);
+  const ctxFor = (z: DraftZone) => ({ otherNames: zones.filter((x) => x.id !== z.id).map((x) => x.name), capacity, usedElsewhere: usedOutside(zones, z.id) });
+  const bad = zones.map((z, i) => ({ i, why: zoneErrors(z, ctxFor(z)).first })).find((x) => x.why);
   const nextOff = zones.length === 0 ? "Add at least one zone" : bad ? `Zone ${String(bad.i + 1).padStart(2, "0")}: ${bad.why}` : undefined;
 
   return (
@@ -39,7 +43,8 @@ export function ZonesStep({
       <div className="mt-3 flex flex-col gap-3">
         {zones.map((zone, i) => (
           <ZoneCard key={zone.id} zone={zone} index={i} defaultOpen={i === 0}
-            capacity={capacity} usedElsewhere={usedOutside(zones, zone.id)}
+            capacity={capacity} usedElsewhere={usedOutside(zones, zone.id)} showAll={showAll}
+            otherNames={ctxFor(zone).otherNames} supervisors={supervisorChoices(supervisors, zones, zone.id)}
             onUpdate={(patch) => updateZone(zone.id, patch)}
             onRemove={() => onZonesChange(zones.filter((z) => z.id !== zone.id))}
             removeOff={zones.length === 1 ? "An event needs at least one zone" : undefined}
@@ -73,9 +78,9 @@ export function ZonesStep({
           <tbody>
             {requirements.map((r) => (
               <tr key={r.id} className="border-t border-border">
-                <td className="px-4 py-3"><Input value={r.name} placeholder="Item name" onChange={(e) => updateReq(r.id, { name: e.target.value })} className="h-8 text-xs" /></td>
-                <td className="px-4 py-3"><Input value={r.quantity} placeholder="0" onChange={(e) => updateReq(r.id, { quantity: e.target.value })} className="h-8 w-20 text-xs" /></td>
-                <td className="px-4 py-3"><Input value={r.explanation} placeholder="Notes" onChange={(e) => updateReq(r.id, { explanation: e.target.value })} className="h-8 text-xs" /></td>
+                <td className="px-4 py-3"><TextInput value={r.name} placeholder="Item name" onChange={(e) => updateReq(r.id, { name: e.target.value })} className="h-8 text-xs" /></td>
+                <td className="px-4 py-3"><TextInput value={r.quantity} placeholder="0" onChange={(e) => updateReq(r.id, { quantity: e.target.value })} className="h-8 w-20 text-xs" /></td>
+                <td className="px-4 py-3"><TextInput value={r.explanation} placeholder="Notes" onChange={(e) => updateReq(r.id, { explanation: e.target.value })} className="h-8 text-xs" /></td>
                 <td className="px-4 py-3 text-right">
                   <Button variant="neutral-ghost" size="icon-sm" type="button" aria-label="Remove requirement" onClick={() => onRequirementsChange(requirements.filter((x) => x.id !== r.id))}><Trash2 className="h-4 w-4" /></Button>
                 </td>
@@ -90,17 +95,21 @@ export function ZonesStep({
         </table>
       </div>
 
-      <StepFooter onBack={onBack} nextLabel={nextLabel} onNext={onNext} nextOff={nextOff} {...(secondary && { secondary })} />
+      <StepFooter onBack={onBack} nextLabel={nextLabel} onNext={onNext} nextOff={nextOff} {...(secondary && { secondary })}
+        onTry={() => { setShowAll(true); scrollToFirstError(); }} />
     </div>
   );
 }
 
-function ZoneCard({ zone, index, defaultOpen, capacity, usedElsewhere, onUpdate, onRemove, removeOff }: {
+function ZoneCard({ zone, index, defaultOpen, capacity, usedElsewhere, otherNames, supervisors, showAll, onUpdate, onRemove, removeOff }: {
   zone: DraftZone; index: number; defaultOpen: boolean; capacity: RoleCapacity[];
   usedElsewhere: (role: string) => { male: number; female: number };
+  otherNames: string[]; supervisors: SupervisorChoice[]; showAll: boolean;
   onUpdate: (patch: Partial<DraftZone>) => void; onRemove: () => void; removeOff: string | undefined;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  // A blocked save opens every zone, so its errors can be seen.
+  const shown = open || showAll;
   const label = `Zone ${String(index + 1).padStart(2, "0")}`;
   return (
     <div className="rounded-card border border-border bg-card">
@@ -112,9 +121,9 @@ function ZoneCard({ zone, index, defaultOpen, capacity, usedElsewhere, onUpdate,
           <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
         </button>
       </div>
-      {open && (
+      {shown && (
         <div className="border-t border-border px-5 py-5">
-          <ZoneBody zone={zone} onChange={onUpdate} capacity={capacity} usedElsewhere={usedElsewhere} />
+          <ZoneBody zone={zone} onChange={onUpdate} capacity={capacity} usedElsewhere={usedElsewhere} otherNames={otherNames} supervisors={supervisors} showAll={showAll} />
         </div>
       )}
     </div>

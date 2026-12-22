@@ -1,10 +1,9 @@
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { roleTotal, type DraftRole, type Shift } from "@/lib/create-event/types";
-import { DashedAdd, Field, RemoveButton, Select, StepFooter, StepHeading, Toggle } from "./ui";
+import { DashedAdd, Field, RemoveButton, Select, StepFooter, StepHeading, Toggle, TextInput } from "./ui";
 
 const SHIFT_SLOTS = ["Morning", "Afternoon", "Night"] as const;
 
@@ -107,10 +106,10 @@ export function RolesStep({
               {open && (
                 <div className="p-5">
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <Field label="Role Name" required><Input value={role.name} placeholder="e.g. Supervisor" onChange={(e) => update(role.id, { name: e.target.value })} /></Field>
-                    <Field label="Num. Of Males" required><Input type="number" min={0} placeholder="5" value={role.male || ""} onChange={(e) => update(role.id, { male: Math.max(0, Number(e.target.value) || 0) })} /></Field>
-                    <Field label="Num. Of Females" required><Input type="number" min={0} placeholder="10" value={role.female || ""} onChange={(e) => update(role.id, { female: Math.max(0, Number(e.target.value) || 0) })} /></Field>
-                    <Field label="Uniform Code (optional)"><Input value={role.uniformCode} placeholder="e.g. BLU-CRS-01" onChange={(e) => update(role.id, { uniformCode: e.target.value })} /></Field>
+                    <Field label="Role Name" required><TextInput value={role.name} placeholder="e.g. Supervisor" onChange={(e) => update(role.id, { name: e.target.value })} /></Field>
+                    <Field label="Num. Of Males" required><TextInput type="number" min={0} placeholder="5" value={role.male || ""} onChange={(e) => update(role.id, { male: Math.max(0, Number(e.target.value) || 0) })} /></Field>
+                    <Field label="Num. Of Females" required><TextInput type="number" min={0} placeholder="10" value={role.female || ""} onChange={(e) => update(role.id, { female: Math.max(0, Number(e.target.value) || 0) })} /></Field>
+                    <Field label="Uniform Code (optional)"><TextInput value={role.uniformCode} placeholder="e.g. BLU-CRS-01" onChange={(e) => update(role.id, { uniformCode: e.target.value })} /></Field>
                   </div>
 
                   <p className="mt-8 text-sm font-medium">Shift Configuration</p>
@@ -136,14 +135,14 @@ export function RolesStep({
                     <div className="mt-4 rounded-card border border-border bg-muted p-4">
                       <div className="grid gap-4 sm:grid-cols-3">
                         <Field label="Shift Slot" required><Select label="Shift Slot" value={shift.shiftRole} placeholder="Select a shift" options={SHIFT_SLOTS} onChange={(v) => updateShift({ shiftRole: v })} /></Field>
-                        <Field label="Payroll Amount (total)" required><Input className="bg-background" value={shift.payrollAmountHourly} placeholder="0.00" onChange={(e) => updateShift({ payrollAmountHourly: e.target.value })} /></Field>
-                        <Field label="Payroll Per Day (auto)"><Input className="bg-background" value={shift.payrollPerDay} placeholder="SAR 0.00" disabled /></Field>
+                        <Field label="Payroll Amount (total)" required><TextInput className="bg-background" value={shift.payrollAmountHourly} placeholder="0.00" onChange={(e) => updateShift({ payrollAmountHourly: e.target.value })} /></Field>
+                        <Field label="Payroll Per Day (auto)"><TextInput className="bg-background" value={shift.payrollPerDay} placeholder="SAR 0.00" disabled /></Field>
                       </div>
 
                       <p className="mt-4 text-xs font-medium">Shift Timing</p>
                       <div className="mt-2 grid gap-4 sm:grid-cols-2">
-                        <Field label="Start Time"><Input className="bg-background" type="time" value={shift.startTime} onChange={(e) => updateShift({ startTime: e.target.value })} /></Field>
-                        <Field label="End Time"><Input className="bg-background" type="time" value={shift.endTime} onChange={(e) => updateShift({ endTime: e.target.value })} /></Field>
+                        <Field label="Start Time"><TextInput className="bg-background" type="time" value={shift.startTime} onChange={(e) => updateShift({ startTime: e.target.value })} /></Field>
+                        <Field label="End Time"><TextInput className="bg-background" type="time" value={shift.endTime} onChange={(e) => updateShift({ endTime: e.target.value })} /></Field>
                       </div>
 
                       <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -195,11 +194,11 @@ function MarginBox({ tone, title, before, after, onBefore, onAfter }: {
       <div className="mt-2 grid grid-cols-2 gap-3">
         <div>
           <p className="text-[10px]">Before Working Time (Minutes) <span className="text-destructive">*</span></p>
-          <Input className="mt-1 h-8 bg-background" value={before} placeholder="30" onChange={(e) => onBefore(e.target.value)} />
+          <TextInput className="mt-1 h-8 bg-background" value={before} placeholder="30" onChange={(e) => onBefore(e.target.value)} />
         </div>
         <div>
           <p className="text-[10px]">After Working Time (Minutes) <span className="text-destructive">*</span></p>
-          <Input className="mt-1 h-8 bg-background" value={after} placeholder="30" onChange={(e) => onAfter(e.target.value)} />
+          <TextInput className="mt-1 h-8 bg-background" value={after} placeholder="30" onChange={(e) => onAfter(e.target.value)} />
         </div>
       </div>
     </div>
