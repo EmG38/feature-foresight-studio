@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { PopupModal } from "@/components/ui/popup-modal";
 import { DEFAULT_WEIGHTS, FACTORS } from "@/lib/weights/weights";
+import { usePrototypeRole } from "@/lib/prototype/role";
 
 /** Event-wide — how Crew Match scores applicants, not specific to any one candidate. */
 export function ScoringRulesDialog({
@@ -10,6 +11,7 @@ export function ScoringRulesDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const role = usePrototypeRole();
   return (
     <PopupModal open={open} onClose={() => onOpenChange(false)} title="How scoring works">
       <ul className="mt-2 flex flex-col gap-2 text-sm">
@@ -31,12 +33,18 @@ export function ScoringRulesDialog({
             </li>
           ))}
         </ul>
-        <Link
-          to="/settings"
-          className="mt-3 inline-block text-xs font-medium text-primary hover:underline"
-        >
-          Edit weights in System settings
-        </Link>
+        {role === "superadmin" ? (
+          <Link
+            to="/settings"
+            className="mt-3 inline-block text-xs font-medium text-primary hover:underline"
+          >
+            Edit weights in System settings
+          </Link>
+        ) : (
+          <p className="mt-3 text-xs text-neutral-muted">
+            Only super admins can change these weights.
+          </p>
+        )}
       </div>
     </PopupModal>
   );

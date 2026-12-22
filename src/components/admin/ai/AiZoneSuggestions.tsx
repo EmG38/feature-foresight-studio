@@ -25,7 +25,6 @@ import { AiToolbar } from "./AiToolbar";
 import { AssignDialog, BulkToolbar, SelectRows } from "./BulkToolbar";
 import { RejectByScoreButton } from "./RejectByScoreButton";
 import { RejectDialog, type ByScore } from "./RejectDialog";
-import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
 import { MENU, MENU_ITEM, MenuItem, RowMenu } from "./RowMenu";
 import { ScopeButton } from "./ScopeButton";
@@ -235,11 +234,8 @@ function Suggestions({
       .map((s) => s.c)
       .filter(found);
     if (needle && people.length === 0 && !panel) return null;
-    const gap = gapIn(g, r);
-    const spare = spareIn(r.role);
     const need = openSlots(r);
-    const openPlaces = !needle && gap > 0 && spare > 0;
-    const nobody = panel && need > 0 && people.length === 0 && !openPlaces;
+    const nobody = panel && need > 0 && people.length === 0;
     const actions = (c: Candidate) => {
       const others = standIns(c, r.role);
       return (
@@ -290,7 +286,7 @@ function Suggestions({
         <RoleHeader
           role={r.role}
           needed={need}
-          bare={!panel && people.length === 0 && !openPlaces}
+          bare={!panel && people.length === 0}
           select={
             <SelectRows
               label={`Select all suggested ${r.role} for ${g.zone}`}
@@ -308,7 +304,6 @@ function Suggestions({
               : `No ${r.role} crew without a zone. Accept more from Pending.`}
           </p>
         )}
-        {openPlaces && <OpenPlaces n={gap} />}
         <ApplicantTable
           role={r.role}
           people={people}

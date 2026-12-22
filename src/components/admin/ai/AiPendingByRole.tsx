@@ -23,7 +23,6 @@ import { AiToolbar } from "./AiToolbar";
 import { BulkToolbar, SelectRows } from "./BulkToolbar";
 import { RejectByScoreButton } from "./RejectByScoreButton";
 import { RejectDialog, type ByScore } from "./RejectDialog";
-import { OpenPlaces } from "./OpenPlaces";
 import { RoleHeader } from "./RoleHeader";
 import { RoleName } from "./RoleName";
 import { MenuItem, RowMenu } from "./RowMenu";
@@ -249,7 +248,6 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
     const need = Math.max(b.quota - b.filled, 0);
     // Zones view: people did apply for this role, but they're listed under other zones.
     const elsewhere = nested && pending.some((p) => p.role === b.role && p.candidates.length > 0);
-    const gap = need - b.candidates.length;
     const left = spareIn(b.role);
     return (
       <section
@@ -284,9 +282,6 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         {nobody && (
           <p className="px-4 py-4 text-sm text-neutral-muted">No one here matches your search.</p>
         )}
-        {isOpen && !narrowed && rows.length > 0 && gap > 0 && left > 0 && (
-          <OpenPlaces n={gap} from={rest.name} />
-        )}
         {isOpen && rows.length === 0 && !narrowed && (panel || !nested || need > 0) && (
           <EmptyState
             nested
@@ -305,7 +300,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
             {...(need > 0 && {
               body:
                 left > 0
-                  ? `Reshuffle, or pick someone from ${rest.name}.`
+                  ? `Others for this role are in ${rest.name}.`
                   : elsewhere
                     ? "They're all suggested for other zones."
                     : "New applicants will appear here.",
@@ -358,7 +353,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
               title={refill ? "No suggestions for this zone" : "No applicants for this zone"}
               body={
                 refill
-                  ? `Reshuffle, or pick someone from ${rest.name}.`
+                  ? `Others for this role are in ${rest.name}.`
                   : "New applicants will appear here."
               }
               action={

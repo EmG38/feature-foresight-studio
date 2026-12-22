@@ -5,11 +5,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/components/admin/AdminShell", () => ({ AdminShell: ({ children }: { children: ReactNode }) => <div>{children}</div> }));
 vi.mock("@/components/admin/AutoScoredBadge", () => ({ AutoScoredBadge: () => null }));
 vi.mock("@/components/ui/ds-toast", () => ({ dsToast: vi.fn() }));
+const who = vi.hoisted(() => ({ role: "superadmin" as "superadmin" | "company" }));
+vi.mock("@/lib/prototype/role", () => ({ usePrototypeRole: () => who.role }));
 
 import { SettingsPage } from "./settings";
 import { dsToast } from "@/components/ui/ds-toast";
 
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); who.role = "superadmin"; });
+
+describe("who can change the weights", () => {
+  it("a company admin sees only that the super admin sets them", () => {
+    who.role = "company";
+    render(<SettingsPage />);
+    expect(screen.getByText("Only super admins can change AI matching weights")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save Weights" })).toBeNull();
+  });
+});
 
 const input = (label: string) => screen.getByRole("spinbutton", { name: `${label} weight` });
 

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { dsToast } from "@/components/ui/ds-toast";
 import { cn } from "@/lib/utils";
@@ -107,7 +106,6 @@ function ItemIcon({ icon, on }: { icon: Icon; on: boolean }) {
 
 /** The one sidebar: 216px, full height, the Figma gradient. `role` picks its items. */
 export function Sidebar({ role, page }: { role: PrototypeRole; page?: SidebarPage | undefined }) {
-  const [settingsOpen, setSettingsOpen] = useState(page === "settings");
   return (
     <aside
       aria-label={role === "company" ? "Company admin menu" : "Super admin menu"}
@@ -126,42 +124,11 @@ export function Sidebar({ role, page }: { role: PrototypeRole; page?: SidebarPag
               <ItemIcon icon={icon} on={on} />
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
               {item.chevron && (
-                <img
-                  src={chevron}
-                  alt=""
-                  width={16}
-                  height={16}
-                  className={cn(
-                    "size-4 transition-transform duration-200",
-                    item.label === "Settings" && settingsOpen && "rotate-180",
-                  )}
-                />
+                <img src={chevron} alt="" width={16} height={16} className="size-4" />
               )}
             </>
           );
           const cls = cn(ROW, item.chevron ? "gap-3 py-2" : "h-12", on ? ACTIVE : IDLE);
-          if (role === "company" && item.label === "Settings")
-            return (
-              <div key={item.label} className="flex flex-col gap-1">
-                <button
-                  type="button"
-                  aria-expanded={settingsOpen}
-                  onClick={() => setSettingsOpen((o) => !o)}
-                  className={cn(ROW, "gap-3 py-2", on ? "text-white" : IDLE)}
-                >
-                  {inner}
-                </button>
-                {settingsOpen && (
-                  <Link
-                    to="/settings"
-                    aria-current={on ? "page" : undefined}
-                    className={cn(ROW, "h-10 pl-12 text-sm", on ? ACTIVE : IDLE)}
-                  >
-                    AI Matching Weights
-                  </Link>
-                )}
-              </div>
-            );
           if (item.to === "/")
             return (
               <Link
