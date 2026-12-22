@@ -111,11 +111,11 @@ export function StepFooter({
 }
 
 /** The one select for these forms: the design system's Combo Box. */
-export function Select({ value, onChange, options, placeholder, label, invalid, empty, onBlur, id }: {
+export function Select({ value, onChange, options, placeholder, label, invalid, empty, onBlur, id, disabled }: {
   value: string; onChange: (v: string) => void; options: readonly (string | ComboOption)[];
-  placeholder?: string; label?: string; invalid?: boolean; empty?: string; onBlur?: () => void; id?: string;
+  placeholder?: string; label?: string; invalid?: boolean; empty?: string; onBlur?: () => void; id?: string; disabled?: boolean;
 }) {
-  return <ComboBox value={value} onChange={onChange} options={options} placeholder={placeholder} label={label} invalid={invalid} empty={empty} onBlur={onBlur} id={id} />;
+  return <ComboBox value={value} onChange={onChange} options={options} placeholder={placeholder} label={label} invalid={invalid} empty={empty} onBlur={onBlur} id={id} disabled={disabled} />;
 }
 
 /** The text field for these forms, the same 40px box as the Combo Box. */

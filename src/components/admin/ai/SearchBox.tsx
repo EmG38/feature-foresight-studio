@@ -5,11 +5,13 @@ export function SearchBox({
   value,
   onChange,
   disabled = false,
+  placeholder = "Search by name or ID",
 }: {
   value: string;
   onChange: (v: string) => void;
   /** Nobody to search. */
   disabled?: boolean;
+  placeholder?: string;
 }) {
   return (
     <label className="flex h-9 w-[300px] max-w-full items-center gap-2 rounded-lg border border-border bg-background px-3 text-sm">
@@ -18,7 +20,7 @@ export function SearchBox({
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Search by name or ID"
+        placeholder={placeholder}
         className="min-w-0 flex-1 bg-transparent outline-none disabled:cursor-not-allowed"
       />
     </label>

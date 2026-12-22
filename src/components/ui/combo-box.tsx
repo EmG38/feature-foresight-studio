@@ -24,6 +24,7 @@ export function ComboBox({
   empty = "Nothing to pick yet",
   onBlur,
   id,
+  disabled = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -37,6 +38,8 @@ export function ComboBox({
   /** When the menu closes: the field counts as touched. */
   onBlur?: (() => void) | undefined;
   id?: string | undefined;
+  /** Greyed out and not openable, e.g. until another field is filled. */
+  disabled?: boolean | undefined;
 }) {
   const list: ComboOption[] = options.map((o) =>
     typeof o === "string" ? { value: o, label: o } : o,
@@ -88,13 +91,14 @@ export function ComboBox({
           id={id}
           type="button"
           role="combobox"
+          disabled={disabled}
           aria-label={label}
           aria-expanded={open}
           aria-controls={listId}
           aria-invalid={invalid || undefined}
           onKeyDown={onKey}
           className={cn(
-            "flex h-10 w-full items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 text-left text-sm leading-5 outline-none transition-colors",
+            "flex h-10 w-full items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 text-left text-sm leading-5 outline-none transition-colors disabled:cursor-not-allowed disabled:bg-[#F8FAFC]",
             invalid
               ? "border-destructive"
               : open

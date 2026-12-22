@@ -68,28 +68,33 @@ export interface DraftZone {
 }
 export const ZONE_ROLES = ["Traffic", "Usher", "Security", "Host", "Photographer", "Cleaner", "Guard"] as const;
 export type ZoneRoleName = (typeof ZONE_ROLES)[number];
-/** role is a name from Roles & Shifts; "" until the admin picks one. */
-export interface ZoneRoleNeed { role: string; male: number; female: number }
-/** A new zone starts with one role to pick: every zone needs at least one role. */
-export const emptyZoneRoles = (): ZoneRoleNeed[] => [{ role: "", male: 0, female: 0 }];
+export interface Counts { male: number; female: number }
+/**
+ * One role card in a zone: a role from Roles & Shifts plus one of that role's shifts.
+ * Both are "" until the admin picks them. A role + shift pair appears once per zone.
+ */
+export interface ZoneRoleNeed { role: string; shiftId: string; male: number; female: number }
+/** A new zone starts with no role cards, only the dashed "Add Role" button. Every zone still needs one to be saved. */
+export const emptyZoneRoles = (): ZoneRoleNeed[] => [];
+export const newZoneRole = (): ZoneRoleNeed => ({ role: "", shiftId: "", male: 0, female: 0 });
 /** Apply a male/female edit, keeping counts whole and non-negative. */
 export function setZoneRoleCount(need: ZoneRoleNeed, field: "male" | "female", value: number): ZoneRoleNeed {
   const v = Math.max(0, Math.floor(Number.isFinite(value) ? value : 0));
   return { ...need, [field]: v };
 }
-/** Roles a row may pick: any role not already used by another row in the zone. Supervisor has its own field. */
-export const availableZoneRoles = (
-  rows: ZoneRoleNeed[],
-  current?: string,
-  options: readonly string[] = ZONE_ROLES,
-): string[] => options.filter((r) => r !== "Supervisor" && (r === current || !rows.some((x) => x.role === r)));
-export interface RoleErrors { role?: string; male?: string; female?: string; total?: string }
+/** Whether another card in the zone already holds this role + shift pair. */
+export const pairTaken = (rows: ZoneRoleNeed[], role: string, shiftId: string, except = -1) =>
+  !!role && !!shiftId && rows.some((x, i) => i !== except && x.role === role && x.shiftId === shiftId);
+export interface RoleErrors { role?: string; shift?: string; male?: string; female?: string; total?: string }
 export interface ZoneErrors { name?: string; roles?: string; perRole: RoleErrors[] }
 export interface ZoneContext {
   /** The other zones' names, to keep names unique. */
   otherNames?: string[];
   capacity?: RoleCapacity[];
-  usedElsewhere?: (role: string) => { male: number; female: number };
+  /** How many of a role + shift the other zones take. */
+  usedElsewhere?: (role: string, shiftId: string) => Counts;
+  /** How many applicants of a role + shift are already assigned to this zone. */
+  assigned?: (role: string, shiftId: string) => Counts;
 }
 
 /** Everything wrong with a zone, field by field, and the first problem for the button's tooltip. */
@@ -101,19 +106,23 @@ export function zoneErrors(zone: Pick<DraftZone, "name" | "roles">, ctx: ZoneCon
   if (zone.roles.length === 0) errors.roles = "Add at least one role";
   zone.roles.forEach((r, i) => {
     const e: RoleErrors = {};
-    if (!r.role) e.role = "Choose a role";
-    else if (zone.roles.findIndex((x) => x.role === r.role) !== i) e.role = "This role is already in this zone";
     const cap = ctx.capacity?.find((c) => c.name === r.role);
-    const used = r.role && ctx.usedElsewhere ? ctx.usedElsewhere(r.role) : { male: 0, female: 0 };
+    if (!r.role) e.role = "Choose a role";
+    else if (!r.shiftId || (cap && !cap.shifts.some((s) => s.id === r.shiftId))) e.shift = "Choose a shift";
+    else if (zone.roles.findIndex((x) => x.role === r.role && x.shiftId === r.shiftId) !== i) e.shift = "Already in this zone";
+    const picked = !!r.role && !!r.shiftId;
+    const used = picked && ctx.usedElsewhere ? ctx.usedElsewhere(r.role, r.shiftId) : { male: 0, female: 0 };
+    const here = picked && ctx.assigned ? ctx.assigned(r.role, r.shiftId) : { male: 0, female: 0 };
     for (const g of ["male", "female"] as const) {
       if (!Number.isInteger(r[g]) || r[g] < 0) e[g] = "Use a whole number";
-      else if (cap && r[g] > cap[g] - used[g]) e[g] = `Only ${Math.max(cap[g] - used[g], 0)} left`;
+      else if (r[g] < here[g]) e[g] = `${here[g]} already assigned`;
+      else if (cap && picked && r[g] > cap[g] - used[g]) e[g] = `Only ${Math.max(cap[g] - used[g], 0)} left`;
     }
     if (r.male + r.female === 0) e.total = "Add at least 1 person";
     errors.perRole[i] = e;
   });
   const roleMsg = errors.perRole.map((e, i) => {
-    const m = e.role ?? e.total ?? e.male ?? e.female;
+    const m = e.role ?? e.shift ?? e.total ?? e.male ?? e.female;
     return m && `Role ${i + 1}: ${m}`;
   }).find(Boolean);
   return { errors, first: errors.name ?? errors.roles ?? roleMsg };
@@ -124,16 +133,27 @@ export const zoneProblem = (zone: Pick<DraftZone, "name" | "roles">, ctx: ZoneCo
 
 /** How many of each role the zone needs in total. */
 export const zoneHeadcount = (zone: Pick<DraftZone, "roles">) => zone.roles.reduce((n, r) => n + r.male + r.female, 0);
-/** What Roles & Shifts allows for a role: the zones share it. */
-export interface RoleCapacity { name: string; male: number; female: number }
+/** A role's shift as the zones name it: "Shift 1", with its slot from Roles & Shifts. */
+export interface ShiftOption { id: string; label: string; slot: string }
+/** What Roles & Shifts allows for a role, per shift: the zones share it. */
+export interface RoleCapacity { name: string; male: number; female: number; shifts: ShiftOption[] }
 
 /** The roles defined in Roles & Shifts, as the zones see them. */
 export const capacityOf = (roles: DraftRole[]): RoleCapacity[] =>
-  roles.filter((r) => r.name.trim()).map((r) => ({ name: r.name.trim(), male: r.male, female: r.female }));
+  roles.filter((r) => r.name.trim()).map((r) => ({
+    name: r.name.trim(), male: r.male, female: r.female,
+    shifts: r.shifts.map((s, i) => ({ id: s.id, label: `Shift ${i + 1}`, slot: s.shiftRole })),
+  }));
 
-/** How many of a role every zone but one takes. */
-export const usedOutside = (zones: Pick<DraftZone, "id" | "roles">[], id: string) => (role: string) =>
-  zones.filter((z) => z.id !== id).flatMap((z) => z.roles).filter((r) => r.role === role)
+/** "Usher · Shift 1" for a card with both picked; the role alone, or "New role", before that. */
+export function needLabel(need: Pick<ZoneRoleNeed, "role" | "shiftId">, capacity: RoleCapacity[]): string {
+  const shift = capacity.find((c) => c.name === need.role)?.shifts.find((s) => s.id === need.shiftId);
+  return need.role ? (shift ? `${need.role} · ${shift.label}` : need.role) : "New role";
+}
+
+/** How many of a role + shift every zone but one takes. */
+export const usedOutside = (zones: Pick<DraftZone, "id" | "roles">[], id: string) => (role: string, shiftId: string): Counts =>
+  zones.filter((z) => z.id !== id).flatMap((z) => z.roles).filter((r) => r.role === role && r.shiftId === shiftId)
     .reduce((n, r) => ({ male: n.male + r.male, female: n.female + r.female }), { male: 0, female: 0 });
 
 export interface LogisticalRequirement { id: string; name: string; quantity: string; explanation: string }

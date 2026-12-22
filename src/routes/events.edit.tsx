@@ -6,8 +6,8 @@ import { EDIT_STEPS, Stepper } from "@/components/create-event/Stepper";
 import { BasicInfoStep } from "@/components/create-event/BasicInfoStep";
 import { RolesStep } from "@/components/create-event/RolesStep";
 import { ZonesStep } from "@/components/create-event/ZonesStep";
-import { useCrewMatch } from "@/lib/crew-match/context";
-import { eventFromGroups, supervisorPool } from "@/lib/create-event/from-crew";
+import { useZonePlan } from "@/lib/zone-plan/context";
+import { assignedIn } from "@/lib/zone-plan/crew";
 import { SEED_INFO, SEED_REQUIREMENTS } from "@/lib/create-event/seed";
 import type {
   BasicInfo,
@@ -39,12 +39,11 @@ export const Route = createFileRoute("/events/edit")({
 /** Edit event: three steps. Crew Size and Publish & Pay belong to Create event only. */
 function EditEventPage() {
   const navigate = useNavigate({ from: "/events/edit" });
-  const { groups, placed, joined } = useCrewMatch();
-  const [seed] = useState(() => eventFromGroups(groups, placed));
+  const plan = useZonePlan();
   const [step, setStep] = useState(1);
   const [info, setInfo] = useState<BasicInfo>(SEED_INFO);
-  const [roles, setRoles] = useState<DraftRole[]>(seed.roles);
-  const [zones, setZones] = useState<DraftZone[]>(seed.zones);
+  const [roles, setRoles] = useState<DraftRole[]>(plan.roles);
+  const [zones, setZones] = useState<DraftZone[]>(plan.zones);
   const [requirements, setRequirements] = useState<LogisticalRequirement[]>(SEED_REQUIREMENTS);
 
   const goTo = (n: number) => {
@@ -102,10 +101,19 @@ function EditEventPage() {
               onZonesChange={setZones}
               onRequirementsChange={setRequirements}
               onBack={() => goTo(2)}
-              supervisors={supervisorPool(joined, placed)}
+              supervisors={plan.supervisors}
+              assignedIn={(zoneId) => assignedIn(plan.crew, zoneId)}
               secondary={{ label: "Cancel Editing", onClick: leave }}
               nextLabel="Save & Continue"
               onNext={() => {
+                // The Zones tab shows the same zones: keep each one's badge, name a new one.
+                plan.setRoles(roles);
+                plan.setZones((old) =>
+                  zones.map((z, i) => {
+                    const was = old.find((o) => o.id === z.id);
+                    return { ...z, badge: was?.badge ?? `Z${i + 1}`, type: was?.type ?? "New zone" };
+                  }),
+                );
                 dsToast("success", `${info.eventName || "Event"} updated`, {
                   description: "Your changes are saved.",
                 });

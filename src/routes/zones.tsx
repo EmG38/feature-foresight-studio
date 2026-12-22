@@ -4,21 +4,22 @@ import { ChevronDown, MapPin, Plus } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { EventHeader } from "@/components/event/EventHeader";
 import { ZoneBody } from "@/components/create-event/ZoneBody";
+import { RemoveZone } from "@/components/create-event/RemoveZone";
+import { ZoneApplicants } from "@/components/zones/ZoneApplicants";
 import { Button } from "@/components/ui/button";
 import { ActionButton } from "@/components/ui/why-off";
 import { dsToast } from "@/components/ui/ds-toast";
 import { PopupModal } from "@/components/ui/popup-modal";
 import { scrollToFirstError } from "@/components/create-event/ui";
-import { useCrewMatch } from "@/lib/crew-match/context";
-import { ZONES } from "@/lib/crew-match/zones";
-import { eventFromGroups, supervisorChoices, supervisorPool } from "@/lib/create-event/from-crew";
+import { supervisorChoices } from "@/lib/create-event/from-crew";
+import { useZonePlan, type PlanZone } from "@/lib/zone-plan/context";
+import { assignedIn, zoneCrew } from "@/lib/zone-plan/crew";
 import {
   capacityOf,
   emptyZoneRoles,
   usedOutside,
   zoneHeadcount,
   zoneErrors,
-  type DraftZone,
 } from "@/lib/create-event/types";
 import { cn } from "@/lib/utils";
 
@@ -39,14 +40,13 @@ export const Route = createFileRoute("/zones")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  // list: the zone whose applicant list is open.
+  validateSearch: (search: Record<string, unknown>): { list?: string } =>
+    typeof search["list"] === "string" ? { list: search["list"] } : {},
   component: ZonesPage,
 });
 
-interface Zone extends DraftZone {
-  badge: string;
-  /** The grey line under the name, e.g. "Primary Operations". */
-  type: string;
-}
+type Zone = PlanZone;
 type Editing = { mode: "edit" | "add"; draft: Zone } | null;
 
 const same = (a: Zone, b: Zone) => JSON.stringify(a) === JSON.stringify(b);
@@ -61,24 +61,15 @@ const blank = (z: Zone): Zone => ({
 
 /** The Zones tab, as in Figma: one card per zone; open one to edit it, or add a new one. */
 function ZonesPage() {
-  const { groups, placed, joined } = useCrewMatch();
-  const [seed] = useState(() => eventFromGroups(groups, placed));
-  const [zones, setZones] = useState<Zone[]>(() =>
-    seed.zones.map((z, i) => {
-      const meta = ZONES.find((m) => m.id === z.id);
-      return {
-        ...z,
-        name: groups[i]?.zone ?? z.name,
-        badge: meta?.badge ?? `Z${i + 1}`,
-        type: meta?.type ?? z.name,
-      };
-    }),
-  );
+  const { zones, setZones, roles, crew, supervisors: pool } = useZonePlan();
+  const { list } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const listed = zones.find((z) => z.id === list);
   const [editing, setEditing] = useState<Editing>(null);
   const [showAll, setShowAll] = useState(false);
   const [discarding, setDiscarding] = useState(false);
-  const pool = supervisorPool(joined, placed);
-  const capacity = capacityOf(seed.roles);
+  const capacity = capacityOf(roles);
+  const isLocked = (z: Zone) => !!z.supervisorId || zoneCrew(crew, z.id).length > 0;
   const original =
     editing?.mode === "edit" ? zones.find((z) => z.id === editing.draft.id) : undefined;
   const dirty = editing ? (original ? !same(original, editing.draft) : true) : false;
@@ -133,6 +124,7 @@ function ZonesPage() {
         otherNames: others.map((z) => z.name),
         capacity,
         usedElsewhere: usedElsewhere(editing.draft.id),
+        assigned: assignedIn(crew, editing.draft.id),
       }).first
     : undefined;
   const close = () => {
@@ -144,6 +136,11 @@ function ZonesPage() {
   return (
     <AdminShell active="events">
       <EventHeader active="Zones" />
+      {listed ? (
+        <section className="px-8 pb-8 pt-6">
+          <ZoneApplicants zone={listed} onBack={() => navigate({ search: {} })} />
+        </section>
+      ) : (
       <section className="px-8 pt-6">
         <div className="flex items-center justify-between gap-4">
           <h2 className="text-[22px] font-semibold leading-8">Event Zones</h2>
@@ -191,6 +188,27 @@ function ZonesPage() {
                     </span>
                   )}
                   {!isNew && (
+                    <Button
+                      variant="neutral"
+                      size="ds-xs"
+                      type="button"
+                      onClick={() => (busy ? dsToast("info", busy) : navigate({ search: { list: zone.id } }))}
+                    >
+                      View Applicants List
+                    </Button>
+                  )}
+                  {isOpen && !isNew && (
+                    <RemoveZone
+                      locked={isLocked(zone)}
+                      last={zones.length === 1}
+                      onRemove={() => {
+                        setZones((x) => x.filter((z) => z.id !== zone.id));
+                        close();
+                        dsToast("success", `${zone.name} removed`);
+                      }}
+                    />
+                  )}
+                  {!isNew && (
                     <button
                       type="button"
                       aria-label={isOpen ? `Close ${zone.name}` : `Edit ${zone.name}`}
@@ -209,6 +227,7 @@ function ZonesPage() {
                       zone={editing.draft}
                       capacity={capacity}
                       usedElsewhere={usedElsewhere(zone.id)}
+                      assigned={assignedIn(crew, zone.id)}
                       otherNames={others.map((z) => z.name)}
                       supervisors={supervisorChoices(pool, [...others, editing.draft], zone.id)}
                       showAll={showAll}
@@ -285,6 +304,7 @@ function ZonesPage() {
           <div className="h-8" />
         )}
       </section>
+      )}
       <PopupModal
         open={discarding}
         onClose={() => setDiscarding(false)}

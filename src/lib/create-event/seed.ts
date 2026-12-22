@@ -111,7 +111,7 @@ export const SEED_ZONES: DraftZone[] = [
     zoneManager: "",
     managerEmail: "",
     managerPhone: "",
-    roles: [{ role: "Usher", male: 4, female: 4 }],
+    roles: [{ role: "Usher", shiftId: "shift-1", male: 4, female: 4 }],
   },
   {
     id: "zone-2",

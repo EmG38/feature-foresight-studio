@@ -37,7 +37,11 @@ export function eventFromGroups(
     managerPhone: "",
     roles: g.roles
       .filter((r) => r.role !== "Supervisor")
-      .map((r) => ({ role: r.role, ...split(r.quota) })),
+      .map((r) => {
+        // Never fewer places than people already in the zone for the role.
+        const here = placed.filter((m) => m.zone === g.zone && m.role === r.role).length;
+        return { role: r.role, shiftId: "", ...split(Math.max(r.quota, here)) };
+      }),
   }));
   const names = [...new Set(zones.flatMap((z) => z.roles.map((r) => r.role)))];
   const roles: DraftRole[] = names.map((name, i) => {
@@ -48,9 +52,16 @@ export function eventFromGroups(
       male: needs.reduce((n, r) => n + r.male, 0) + 3,
       female: needs.reduce((n, r) => n + r.female, 0) + 2,
       uniformCode: "",
-      shifts: [shift(`shift-${i + 1}`, SHIFTS[i % SHIFTS.length]!)],
+      // Two shifts per role; each shift is staffed with the role's headcount.
+      shifts: [
+        shift(`shift-${i + 1}-1`, SHIFTS[i % SHIFTS.length]!),
+        shift(`shift-${i + 1}-2`, SHIFTS[(i + 1) % SHIFTS.length]!),
+      ],
     };
   });
+  // The running event staffs every zone on each role's first shift.
+  for (const z of zones)
+    for (const r of z.roles) r.shiftId = roles.find((x) => x.name === r.role)?.shifts[0]?.id ?? "";
   return { roles, zones };
 }
 
