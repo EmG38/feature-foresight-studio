@@ -269,7 +269,7 @@ function RoleCard({
             <Select
               label="Role"
               value={need.role}
-              placeholder="Select a role"
+              placeholder="Select role"
               empty="Add roles in Roles & Shifts first"
               options={roleOptions}
               disabled={locked}

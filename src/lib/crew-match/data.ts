@@ -1102,9 +1102,9 @@ export function pendingByZone(
       z.roles.filter((r) => r.role === pg.role).map((r) => ({ id: z.group.id, r })),
     );
     const rest: Candidate[] = [];
-    // Crew who joined without a zone already hold some of the role's places: never suggest more
-    // than the role still needs event-wide, or they'd end up over capacity in Joined.
-    let room = pendingOpen(pg);
+    // By zone, each zone role gets exactly what it still needs: quota minus the crew already in it.
+    // Crew waiting in Joined without a zone are placed by Split into zones, not counted here.
+    let room = Infinity;
     for (const c of [...pg.candidates].sort(byScore)) {
       const target =
         room > 0 &&

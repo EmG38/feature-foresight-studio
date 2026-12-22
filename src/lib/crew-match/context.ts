@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { ScenarioId } from "./scenarios";
+import type { ScenarioDataId, ScenarioId } from "./scenarios";
 import type { JoinedEntry, MovedEntry, PendingRoleGroup, Role, ZoneGroup } from "./data";
 import type { Tags } from "./tags";
 
@@ -81,7 +81,8 @@ export interface CrewMatchState {
   deleteTags: (ids: string[]) => void;
   /** Prototype only: which situation is loaded. Picking one (even the same one) resets the data. */
   scenario: ScenarioId;
-  setScenario: (id: ScenarioId) => void;
+  /** Load a scenario; `dataOf` picks other data behind the same name (Joined's normal start). */
+  setScenario: (id: ScenarioId, dataOf?: ScenarioDataId) => void;
 }
 
 // Keep context identity outside the refreshable provider component module.

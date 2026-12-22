@@ -21,7 +21,7 @@ import {
   type ZoneGroup,
 } from "./data";
 import { CrewMatchContext, type ZoneSync } from "./context";
-import { scenarioData, type ScenarioId } from "./scenarios";
+import { scenarioData, type ScenarioDataId, type ScenarioId } from "./scenarios";
 import type { Tags } from "./tags";
 
 interface Snapshot {
@@ -54,11 +54,11 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     }));
   const deleteTags = (ids: string[]) =>
     setTags((t) => Object.fromEntries(Object.entries(t).filter(([id]) => !ids.includes(id))));
-  const setScenario = (id: ScenarioId) => {
+  const setScenario = (id: ScenarioId, dataOf: ScenarioDataId = id) => {
     // An Undo left over from the previous event would bring its data back.
     toast.dismiss();
     setScenarioId(id);
-    const data = scenarioData(id);
+    const data = scenarioData(dataOf);
     restore(data);
     setTags(data.tags);
   };

@@ -74,8 +74,8 @@ export interface Counts { male: number; female: number }
  * Both are "" until the admin picks them. A role + shift pair appears once per zone.
  */
 export interface ZoneRoleNeed { role: string; shiftId: string; male: number; female: number }
-/** A new zone starts with no role cards, only the dashed "Add Role" button. Every zone still needs one to be saved. */
-export const emptyZoneRoles = (): ZoneRoleNeed[] => [];
+/** A new zone: one empty role card, nothing picked yet (the admin picks the role, then the shift). */
+export const emptyZoneRoles = (): ZoneRoleNeed[] => [newZoneRole()];
 export const newZoneRole = (): ZoneRoleNeed => ({ role: "", shiftId: "", male: 0, female: 0 });
 /** Apply a male/female edit, keeping counts whole and non-negative. */
 export function setZoneRoleCount(need: ZoneRoleNeed, field: "male" | "female", value: number): ZoneRoleNeed {

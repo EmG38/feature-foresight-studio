@@ -7,8 +7,8 @@ const capacity: RoleCapacity[] = [
 ];
 
 describe("zone roles", () => {
-  it("new zones start with no role cards", () => {
-    expect(emptyZoneRoles()).toEqual([]);
+  it("new zones start with one empty role card", () => {
+    expect(emptyZoneRoles()).toEqual([newZoneRole()]);
   });
   it("a zone needs a name and at least one card with role, shift and people", () => {
     expect(zoneProblem({ name: "", roles: [] })).toBe("Enter a zone name");

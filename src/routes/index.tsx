@@ -19,6 +19,8 @@ import {
   BLANK_SCENARIOS,
   NO_RESULTS_QUERY,
   SCENARIOS,
+  scenarioData,
+  type ScenarioDataId,
   type ScenarioId,
   type ScenarioView,
 } from "@/lib/crew-match/scenarios";
@@ -104,15 +106,34 @@ function CrewMatchPage() {
   // Every scenario pick is a fresh event: start its tables with nothing selected.
   const [eventRun, setEventRun] = useState(0);
   const initialQuery = scenario === "noResults" ? NO_RESULTS_QUERY : "";
-  const pickScenario = (id: ScenarioId) => {
-    setScenario(id);
+  // Normal has two starts: Pending's keeps open places for applicants, Joined's has crew waiting
+  // for them. The view switches between them while nothing was changed yet.
+  const [loaded, setLoaded] = useState<ScenarioDataId>("normal");
+  const start = useMemo(() => scenarioData(loaded), [loaded]);
+  const untouched =
+    scenario === "normal" &&
+    joined.length === start.joined.length &&
+    placed.length === start.placed.length &&
+    pending.reduce((n, pg) => n + pg.candidates.length, 0) ===
+      start.pending.reduce((n, pg) => n + pg.candidates.length, 0);
+  const pickScenario = (
+    id: ScenarioId,
+    dataOf: ScenarioDataId = id === "normal" && ai?.tab === "Joined" ? "normalJoined" : id,
+  ) => {
+    setScenario(id, dataOf);
+    setLoaded(dataOf);
     setEventRun((n) => n + 1);
     setOnlyOver(false);
   };
   /** Opens an AI view. A scenario it can't show goes back to the normal event. */
   const enterAi = (next: NonNullable<AiState>) => {
     setAi(next);
-    if (!SCENARIOS[viewOf(next)].includes(scenario)) pickScenario("normal");
+    const list = SCENARIOS[viewOf(next)];
+    // The normal event, untouched, opens Joined's happy path: crew waiting for every open place.
+    // After accepting people in Pending, Joined keeps them (the normal event as it is now).
+    const want: ScenarioDataId = next.tab === "Joined" ? "normalJoined" : "normal";
+    if (untouched && loaded !== want) pickScenario("normal", want);
+    else if (!list.includes(scenario)) pickScenario("normal");
   };
   const exitAi = () => {
     setAi(null);
@@ -191,7 +212,7 @@ function CrewMatchPage() {
           onScenario={pickScenario}
         />
         <div className="flex flex-wrap items-center gap-3">
-          <div role="tablist" aria-label="Applicant lists" className="flex flex-wrap gap-2">
+          <div role="tablist" aria-label="Applicant lists" className="flex flex-wrap gap-1.5">
             {TABS.map((t) => (
               <button
                 key={t}
@@ -199,10 +220,10 @@ function CrewMatchPage() {
                 aria-selected={tab === t}
                 onClick={() => setTab(t)}
                 className={cn(
-                  "h-9 rounded-lg border bg-background px-4 text-sm font-medium transition-colors",
+                  "h-9 rounded-xl border text-sm font-medium transition-colors",
                   tab === t
-                    ? "border-primary text-primary"
-                    : "border-neutral-border text-neutral-muted hover:text-foreground",
+                    ? "border-[#9645FF] bg-[#F5F3FF] px-6 text-[#9645FF]"
+                    : "border-[#94A3B8] bg-transparent px-4 text-[#64748B] hover:text-foreground",
                 )}
               >
                 {t}

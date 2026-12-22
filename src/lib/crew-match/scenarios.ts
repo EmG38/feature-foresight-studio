@@ -208,7 +208,12 @@ function crewFor(waiting: Counts, groups: ZoneGroup[]) {
  * The starting data for one scenario. Normal has crew in some zones; the other scenarios, unless
  * they're about filled places, start with every place open.
  */
-export function scenarioData(id: ScenarioId): ScenarioData {
+/**
+ * The data behind a scenario. "normalJoined" is the normal event as Joined's AI opens it: the same
+ * zones, with crew waiting for every open place (Pending's normal keeps those places for applicants).
+ */
+export type ScenarioDataId = ScenarioId | "normalJoined";
+export function scenarioData(id: ScenarioDataId): ScenarioData {
   const oneZone = id === "oneZone" || id === "oneZoneFilled";
   const full = id === "allFilled" || id === "oneZoneFilled";
   let groups = mapFilled(oneZone ? ONE_ZONE_GROUPS : MOCK_GROUPS, (_, r) => (full ? r.quota : 0));
@@ -216,8 +221,25 @@ export function scenarioData(id: ScenarioId): ScenarioData {
   let applicants = (pg: PendingRoleGroup, _open: number): Candidate[] =>
     full ? pg.candidates : pg.candidates.slice(0, STARTING_APPLIED[pg.role]);
 
-  if (id === "normal")
+  if (id === "normal" || id === "normalJoined")
     groups = mapFilled(groups, (g, r) => NORMAL_FILLED[g.id]?.[r.role as Role] ?? 0);
+  // The happy paths: every applicant applied, so every open place in every zone has someone to suggest.
+  if (id === "normal" || id === "normalJoined" || id === "oneZone")
+    applicants = (pg) => pg.candidates;
+  if (id === "oneZone") {
+    // One zone holds the whole event: never ask for more of a role than there are fitting applicants.
+    const fit = (r: string) =>
+      MOCK_PENDING.find((pg) => pg.role === r)?.candidates.filter((c) => (c.score ?? 0) >= 40)
+        .length ?? 0;
+    groups = groups.map((g) => ({
+      ...g,
+      roles: g.roles.map((r) => ({ ...r, quota: Math.min(r.quota, r.filled + fit(r.role)) })),
+    }));
+  }
+  // Joined's happy path: crew without a zone for every open place, in every role and zone.
+  // Event with 1 zone opens only by zone or in Joined, so it has both at once.
+  if (id === "normalJoined" || id === "oneZone")
+    waiting = MOCK_PENDING.map((pg) => [pg.role, zoneOpenForRole(groups, pg.role)]);
   if (id === "someFilled") {
     groups = mapFilled(MOCK_GROUPS, (g, r) => SHOWCASE_FILLED[g.id]?.[r.role as Role] ?? r.filled);
     applicants = (pg) => pg.candidates.slice(0, SHOWCASE_APPLIED[pg.role]);

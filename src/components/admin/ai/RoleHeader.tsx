@@ -8,6 +8,8 @@ interface Props {
   role: string;
   /** Filled out of needed, shown as "3/5"; green with "Filled" once complete. Leave out where it doesn't apply. */
   count?: { filled: number; quota: number } | undefined;
+  /** How many the AI suggests for the open places, shown apart so "2/5" is never read as suggestions. */
+  suggested?: number | undefined;
   /** Leave out when the section doesn't fold. */
   open?: boolean;
   onToggle?: () => void;
@@ -20,7 +22,16 @@ interface Props {
 }
 
 /** The plain role header of every AI view: "Usher · 3/5" or "Usher · 5/5 ✓ Filled", nothing else. */
-export function RoleHeader({ role, count, open, onToggle, bare = false, panel, select }: Props) {
+export function RoleHeader({
+  role,
+  count,
+  suggested,
+  open,
+  onToggle,
+  bare = false,
+  panel,
+  select,
+}: Props) {
   const title = (
     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
       <span className="text-[15px] font-semibold text-[#111827]">
@@ -35,6 +46,11 @@ export function RoleHeader({ role, count, open, onToggle, bare = false, panel, s
           )}
         >
           · {Math.min(count.filled, count.quota)}/{count.quota}
+        </span>
+      )}
+      {!!suggested && (!count || count.filled < count.quota) && (
+        <span className="rounded-pill bg-muted px-2 py-0.5 text-xs text-neutral-muted">
+          +{suggested} suggested
         </span>
       )}
       {count && count.quota > 0 && count.filled >= count.quota && (

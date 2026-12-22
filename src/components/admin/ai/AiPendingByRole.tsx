@@ -260,6 +260,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         <RoleHeader
           role={b.role}
           count={{ filled: b.filled, quota: b.quota }}
+          suggested={b.spare ? undefined : b.candidates.length}
           bare={!panel && (!isOpen || (nested && need === 0))}
           panel={
             panel

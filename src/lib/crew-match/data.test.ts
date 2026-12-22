@@ -184,7 +184,7 @@ const ALL = [...new Set(Object.values(SCENARIOS).flat())];
 
 describe("scenarios", () => {
   it("starts with joined crew who have no zone, and the AI can place all of them", () => {
-    for (const id of ["empty", "oneZone"] as const) {
+    for (const id of ["empty"] as const) {
       const d = scenarioData(id);
       expect(d.joined).toHaveLength(MOCK_JOINED.length);
       expect(d.placed).toEqual([]);
@@ -301,10 +301,29 @@ describe("zones get exactly what they need", () => {
           expect(r.candidates.length).toBeLessThanOrEqual(Math.max(r.quota - r.filled, 0));
         const suggested = inZones.reduce((n, r) => n + r.candidates.length, 0);
         const open = inZones.reduce((n, r) => n + Math.max(r.quota - r.filled, 0), 0);
-        expect(suggested).toBe(Math.min(open, pendingOpen(pg), pg.candidates.length));
+        expect(suggested).toBe(Math.min(open, pg.candidates.length));
         const rest = unassigned.find((u) => u.role === pg.role)?.candidates.length ?? 0;
         expect(suggested + rest).toBe(pg.candidates.length);
       }
+    }
+  });
+  it("Normal and Event with 1 zone are happy paths: every open place has a suggestion", () => {
+    for (const id of ["normal", "oneZone"] as const) {
+      const d = scenarioData(id);
+      for (const z of pendingByZone(d.groups, d.pending).zones)
+        for (const r of z.roles) expect(r.filled + r.candidates.length).toBe(r.quota);
+      for (const r of pendingByRole(d.pending, suggestForRoles(d.pending)).roles)
+        expect(r.candidates.length).toBe(pendingOpen(r));
+      // Every crew member waiting in Joined has a place to go.
+      expect(splitIntoZones(d.groups, d.joined, now).joined).toEqual([]);
+    }
+  });
+  it("Joined's normal start has crew waiting for every open place", () => {
+    for (const id of ["normalJoined", "oneZone"] as const) {
+      const d = scenarioData(id);
+      const s = splitIntoZones(d.groups, d.joined, now);
+      for (const g of s.groups) for (const r of g.roles) expect(r.filled, id).toBe(r.quota);
+      expect(s.joined).toEqual([]);
     }
   });
   it("Joined: fills every role to its exact need, and only the extras have no place", () => {
