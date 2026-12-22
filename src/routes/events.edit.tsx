@@ -15,6 +15,7 @@ import type {
   DraftZone,
   LogisticalRequirement,
 } from "@/lib/create-event/types";
+import { capacityOf, usedOutside, zoneErrors } from "@/lib/create-event/types";
 
 export const Route = createFileRoute("/events/edit")({
   head: () => ({
@@ -51,6 +52,24 @@ function EditEventPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const leave = () => navigate({ to: "/", search: { zone: undefined } });
+  // Every step's first problem, so the stepper can flag it and Save & Continue can jump to it.
+  const capacity = capacityOf(roles);
+  const problems = [
+    info.eventName.trim() ? undefined : "Enter the event name",
+    roles.some((r) => !r.name.trim()) ? "Every role needs a name" : undefined,
+    zones.length === 0
+      ? "Add at least one zone"
+      : zones
+          .map(
+            (z) =>
+              zoneErrors(z, {
+                otherNames: zones.filter((x) => x.id !== z.id).map((x) => x.name),
+                capacity,
+                usedElsewhere: usedOutside(zones, z.id),
+              }).first,
+          )
+          .find(Boolean),
+  ];
 
   return (
     <AdminShell
@@ -74,7 +93,7 @@ function EditEventPage() {
       }
     >
       <section className="px-4 pt-6 sm:px-8">
-        <Stepper current={step} steps={EDIT_STEPS} />
+        <Stepper current={step} steps={EDIT_STEPS} onPick={goTo} errors={problems.map(Boolean)} />
         <div className="mt-8">
           {step === 1 && (
             <BasicInfoStep
@@ -106,12 +125,22 @@ function EditEventPage() {
               secondary={{ label: "Cancel Editing", onClick: leave }}
               nextLabel="Save & Continue"
               onNext={() => {
+                const first = problems.findIndex(Boolean);
+                if (first >= 0 && first < 2) {
+                  goTo(first + 1);
+                  dsToast("error", "Fix this step first", { description: problems[first] });
+                  return;
+                }
                 // The Zones tab shows the same zones: keep each one's badge, name a new one.
                 plan.setRoles(roles);
                 plan.setZones((old) =>
                   zones.map((z, i) => {
                     const was = old.find((o) => o.id === z.id);
-                    return { ...z, badge: was?.badge ?? `Z${i + 1}`, type: was?.type ?? "New zone" };
+                    return {
+                      ...z,
+                      badge: was?.badge ?? `Z${i + 1}`,
+                      type: was?.type ?? "New zone",
+                    };
                   }),
                 );
                 dsToast("success", `${info.eventName || "Event"} updated`, {
