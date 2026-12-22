@@ -3,6 +3,8 @@ import { Search, SlidersHorizontal, UserMinus, UserX } from "lucide-react";
 import { ActionButton } from "@/components/ui/why-off";
 import { SelectAllCheckbox } from "@/components/admin/ai/BulkToolbar";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
+import { ManageColumns, ManageColumnsSpacer } from "@/components/admin/ManageColumns";
+import { useColumns, type ColumnDef } from "@/lib/prototype/columns";
 import { cn } from "@/lib/utils";
 import { initials, SOURCE_LABEL, type MovedEntry } from "@/lib/crew-match/data";
 
@@ -12,18 +14,18 @@ interface Props {
 }
 
 const by = (e: MovedEntry) => (e.source ? SOURCE_LABEL[e.source] : "—");
-type Column = { title: string; value: (e: MovedEntry) => string };
+type Column = { key: string; title: string; value: (e: MovedEntry) => string };
 const COLUMNS: Record<Props["kind"], Column[]> = {
   rejected: [
-    { title: "Role", value: (e) => e.role },
-    { title: "Rejected by", value: by },
-    { title: "Rejection reason", value: (e) => e.reason || "—" },
+    { key: "role", title: "Role", value: (e) => e.role },
+    { key: "by", title: "Rejected by", value: by },
+    { key: "reason", title: "Rejection reason", value: (e) => e.reason || "—" },
   ],
   removed: [
-    { title: "Zone", value: (e) => e.zone ?? "—" },
-    { title: "Role", value: (e) => e.role },
-    { title: "Shift", value: (e) => e.shift ?? "—" },
-    { title: "Removal reason", value: (e) => e.reason || "—" },
+    { key: "zone", title: "Zone", value: (e) => e.zone ?? "—" },
+    { key: "role", title: "Role", value: (e) => e.role },
+    { key: "shift", title: "Shift", value: (e) => e.shift ?? "—" },
+    { key: "reason", title: "Removal reason", value: (e) => e.reason || "—" },
   ],
 };
 
@@ -40,7 +42,13 @@ export function MovedTable({ entries, kind }: Props) {
       ),
   );
   const picked = rows.filter((e) => selected.has(e.candidate.id)).length;
-  const columns = COLUMNS[kind];
+  const defs: ColumnDef[] = [
+    { key: "name", label: "Applicant", locked: true },
+    { key: "nationality", label: "Nationality" },
+    ...COLUMNS[kind].map((c) => ({ key: c.key, label: c.title })),
+  ];
+  const { hidden, show, toggle: toggleColumn } = useColumns(kind, defs);
+  const columns = COLUMNS[kind].filter((c) => show(c.key));
 
   return (
     <div className="flex flex-col gap-4">
@@ -100,11 +108,22 @@ export function MovedTable({ entries, kind }: Props) {
                     }
                   />
                 </th>
-                {["ID", "Applicant", "Nationality", ...columns.map((c) => c.title)].map((h) => (
+                {[
+                  "ID",
+                  "Applicant",
+                  ...(show("nationality") ? ["Nationality"] : []),
+                  ...columns.map((c) => c.title),
+                ].map((h) => (
                   <th key={h} className="whitespace-nowrap px-4 py-3 font-medium">
                     {h}
                   </th>
                 ))}
+                <ManageColumns
+                  bg="bg-card"
+                  columns={defs}
+                  hidden={hidden}
+                  onToggle={toggleColumn}
+                />
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -139,14 +158,17 @@ export function MovedTable({ entries, kind }: Props) {
                       <span className="whitespace-nowrap font-medium">{e.candidate.name}</span>
                     </div>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">
-                    {e.candidate.nationality}
-                  </td>
+                  {show("nationality") && (
+                    <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">
+                      {e.candidate.nationality}
+                    </td>
+                  )}
                   {columns.map((c) => (
                     <td key={c.title} className="px-4 py-3 text-neutral-muted">
                       {c.value(e)}
                     </td>
                   ))}
+                  <ManageColumnsSpacer />
                 </tr>
               ))}
             </tbody>

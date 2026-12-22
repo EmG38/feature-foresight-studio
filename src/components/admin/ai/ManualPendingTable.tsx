@@ -3,6 +3,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { Inbox, Star } from "lucide-react";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
+import { ManageColumns, ManageColumnsSpacer } from "@/components/admin/ManageColumns";
+import { useColumns, type ColumnDef } from "@/lib/prototype/columns";
 import { cn } from "@/lib/utils";
 import { initials, type Candidate, type PendingRoleGroup, type Role } from "@/lib/crew-match/data";
 import { applicantMeta } from "@/lib/crew-match/score";
@@ -19,6 +21,17 @@ interface Props {
 
 const PAGE = 10;
 
+const COLUMNS: ColumnDef[] = [
+  { key: "name", label: "Applicant", locked: true },
+  { key: "nationality", label: "Nationality" },
+  { key: "role", label: "Requested role" },
+  { key: "date", label: "Request date" },
+  { key: "shift", label: "Shift" },
+  { key: "hours", label: "Working hours" },
+  { key: "rating", label: "Rating" },
+  { key: "tags", label: "Tags" },
+];
+
 /**
  * The original manual Pending table, as in Figma: select rows, then use the bulk bar to accept
  * (with an optional role, shift and zone) or reject.
@@ -31,6 +44,7 @@ export function ManualPendingTable({ pending }: Props) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const { hidden, show, toggle: toggleColumn } = useColumns("pending", COLUMNS);
 
   const rows = useMemo(() => {
     const all: { c: Candidate; role: Role }[] = pending.flatMap((pg) =>
@@ -111,13 +125,14 @@ export function ManualPendingTable({ pending }: Props) {
                   </th>
                   <th className="px-3 py-3 font-medium">ID</th>
                   <th className="px-3 py-3 font-medium">Applicant</th>
-                  <th className="px-3 py-3 font-medium">Nationality</th>
-                  <th className="px-3 py-3 font-medium">Requested role</th>
-                  <th className="px-3 py-3 font-medium">Request date</th>
-                  <th className="px-3 py-3 font-medium">Shift</th>
-                  <th className="px-3 py-3 font-medium">Working hours</th>
-                  <th className="px-3 py-3 font-medium">Rating</th>
-                  <th className="px-3 py-3 text-center font-medium">Tags</th>
+                  {show("nationality") && <th className="px-3 py-3 font-medium">Nationality</th>}
+                  {show("role") && <th className="px-3 py-3 font-medium">Requested role</th>}
+                  {show("date") && <th className="px-3 py-3 font-medium">Request date</th>}
+                  {show("shift") && <th className="px-3 py-3 font-medium">Shift</th>}
+                  {show("hours") && <th className="px-3 py-3 font-medium">Working hours</th>}
+                  {show("rating") && <th className="px-3 py-3 font-medium">Rating</th>}
+                  {show("tags") && <th className="px-3 py-3 text-center font-medium">Tags</th>}
+                  <ManageColumns columns={COLUMNS} hidden={hidden} onToggle={toggleColumn} />
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -150,21 +165,32 @@ export function ManualPendingTable({ pending }: Props) {
                           {c.name}
                         </button>
                       </td>
-                      <td className="px-3 py-3">{c.nationality}</td>
-                      <td className="px-3 py-3">
-                        <RoleName role={role} />
-                      </td>
-                      <td className="px-3 py-3">{m.requestDate}</td>
-                      <td className="px-3 py-3">{m.shift}</td>
-                      <td className="px-3 py-3">{m.hours} hr</td>
-                      <td className="px-3 py-3">
-                        <span className="inline-flex items-center gap-1">
-                          {m.rating} <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                        </span>
-                      </td>
-                      <td className="px-3 py-3 text-center">
-                        <TagCell name={c.name} tag={tags[c.id]} onEdit={() => tagging.edit(c.id)} />
-                      </td>
+                      {show("nationality") && <td className="px-3 py-3">{c.nationality}</td>}
+                      {show("role") && (
+                        <td className="px-3 py-3">
+                          <RoleName role={role} />
+                        </td>
+                      )}
+                      {show("date") && <td className="px-3 py-3">{m.requestDate}</td>}
+                      {show("shift") && <td className="px-3 py-3">{m.shift}</td>}
+                      {show("hours") && <td className="px-3 py-3">{m.hours} hr</td>}
+                      {show("rating") && (
+                        <td className="px-3 py-3">
+                          <span className="inline-flex items-center gap-1">
+                            {m.rating} <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                          </span>
+                        </td>
+                      )}
+                      {show("tags") && (
+                        <td className="px-3 py-3 text-center">
+                          <TagCell
+                            name={c.name}
+                            tag={tags[c.id]}
+                            onEdit={() => tagging.edit(c.id)}
+                          />
+                        </td>
+                      )}
+                      <ManageColumnsSpacer />
                     </tr>
                   );
                 })}
