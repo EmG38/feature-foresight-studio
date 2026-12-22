@@ -2,6 +2,7 @@ import {
   MOCK_GROUPS,
   MOCK_PENDING,
   MOCK_REJECTED,
+  MOCK_REMOVED,
   ONE_ZONE_GROUPS,
   headsUpFor,
   joinedCrew,
@@ -273,6 +274,6 @@ export function scenarioData(id: ScenarioId): ScenarioData {
       [...placed, ...joined].map((e) => e.candidate.id),
     ]),
     rejected: MOCK_REJECTED,
-    removed: [],
+    removed: MOCK_REMOVED,
   };
 }

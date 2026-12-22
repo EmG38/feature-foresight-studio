@@ -1,36 +1,69 @@
-import { useState } from "react";
-import { Search, SlidersHorizontal, UserMinus, UserX } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Search, SlidersHorizontal, Star, UserMinus, UserX } from "lucide-react";
+import { useCrewMatch } from "@/lib/crew-match/context";
+import { applicantMeta } from "@/lib/crew-match/score";
+import { applicants, crew } from "@/lib/crew-match/copy";
+import { PopupModal } from "@/components/ui/popup-modal";
 import { ActionButton } from "@/components/ui/why-off";
 import { SelectAllCheckbox } from "@/components/admin/ai/BulkToolbar";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { ManageColumns, ManageColumnsSpacer } from "@/components/admin/ManageColumns";
 import { useColumns, type ColumnDef } from "@/lib/prototype/columns";
 import { cn } from "@/lib/utils";
-import { initials, SOURCE_LABEL, type MovedEntry } from "@/lib/crew-match/data";
+import { initials, type MovedEntry } from "@/lib/crew-match/data";
 
 interface Props {
   entries: MovedEntry[];
   kind: "rejected" | "removed";
 }
 
-const by = (e: MovedEntry) => (e.source ? SOURCE_LABEL[e.source] : "—");
-type Column = { key: string; title: string; value: (e: MovedEntry) => string };
+const day = (d: Date) =>
+  d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+type Column = {
+  key: string;
+  title: string;
+  value: (e: MovedEntry) => ReactNode;
+  truncate?: boolean;
+};
+const role: Column = {
+  key: "role",
+  title: "Requested role",
+  value: (e) => e.appliedRole ?? e.role,
+};
+const rating: Column = {
+  key: "rating",
+  title: "Rating",
+  value: (e) => (
+    <span className="inline-flex items-center gap-1 text-foreground">
+      {applicantMeta(e.candidate.id, e.candidate.score).rating}
+      <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+    </span>
+  ),
+};
+/** As in Figma: the Rejected and Removed lists share every column but the date and reason. */
 const COLUMNS: Record<Props["kind"], Column[]> = {
   rejected: [
-    { key: "role", title: "Role", value: (e) => e.role },
-    { key: "by", title: "Rejected by", value: by },
-    { key: "reason", title: "Rejection reason", value: (e) => e.reason || "—" },
+    role,
+    {
+      key: "date",
+      title: "Request date",
+      value: (e) => applicantMeta(e.candidate.id, e.candidate.score).requestDate,
+    },
+    rating,
+    { key: "reason", title: "Rejection reason", value: (e) => e.reason || "—", truncate: true },
   ],
   removed: [
-    { key: "zone", title: "Zone", value: (e) => e.zone ?? "—" },
-    { key: "role", title: "Role", value: (e) => e.role },
-    { key: "shift", title: "Shift", value: (e) => e.shift ?? "—" },
-    { key: "reason", title: "Removal reason", value: (e) => e.reason || "—" },
+    role,
+    { key: "date", title: "Removed date", value: (e) => day(e.date) },
+    rating,
+    { key: "reason", title: "Remove reason", value: (e) => e.reason || "—", truncate: true },
   ],
 };
 
 /** The Rejected and Removed tabs. */
 export function MovedTable({ entries, kind }: Props) {
+  const { bringBack, editReason } = useCrewMatch();
+  const [popup, setPopup] = useState<"back" | "reason" | null>(null);
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const needle = q.trim().toLowerCase();
@@ -42,8 +75,15 @@ export function MovedTable({ entries, kind }: Props) {
       ),
   );
   const picked = rows.filter((e) => selected.has(e.candidate.id)).length;
+  const ids = rows.filter((e) => selected.has(e.candidate.id)).map((e) => e.candidate.id);
+  const off = ids.length === 0 ? "Select applicants first" : undefined;
+  const back = kind === "rejected" ? "Accept" : "Reactivate";
+  const done = () => {
+    setPopup(null);
+    setSelected(new Set());
+  };
   const defs: ColumnDef[] = [
-    { key: "name", label: "Applicant", locked: true },
+    { key: "name", label: "Staff / Applicant", locked: true },
     { key: "nationality", label: "Nationality" },
     ...COLUMNS[kind].map((c) => ({ key: c.key, label: c.title })),
   ];
@@ -73,6 +113,24 @@ export function MovedTable({ entries, kind }: Props) {
           Filter
         </ActionButton>
       </div>
+      {entries.length > 0 && (
+        <div
+          role="toolbar"
+          aria-label="Bulk actions"
+          className={cn(
+            "flex flex-wrap items-center gap-2 rounded-card border border-border bg-background px-6 py-3",
+            !off && "sticky top-14 z-20 shadow-sm",
+          )}
+        >
+          <ActionButton variant="success-outline" off={off} onClick={() => setPopup("back")}>
+            {back}
+          </ActionButton>
+          <ActionButton variant="neutral" off={off} onClick={() => setPopup("reason")}>
+            Edit reason
+          </ActionButton>
+          <span className="ml-auto text-sm text-neutral-muted">{ids.length} selected</span>
+        </div>
+      )}
       {entries.length === 0 ? (
         kind === "rejected" ? (
           <EmptyState
@@ -110,7 +168,7 @@ export function MovedTable({ entries, kind }: Props) {
                 </th>
                 {[
                   "ID",
-                  "Applicant",
+                  "Staff / Applicant",
                   ...(show("nationality") ? ["Nationality"] : []),
                   ...columns.map((c) => c.title),
                 ].map((h) => (
@@ -164,7 +222,14 @@ export function MovedTable({ entries, kind }: Props) {
                     </td>
                   )}
                   {columns.map((c) => (
-                    <td key={c.title} className="px-4 py-3 text-neutral-muted">
+                    <td
+                      key={c.title}
+                      title={c.truncate ? e.reason : undefined}
+                      className={cn(
+                        "px-4 py-3 text-neutral-muted",
+                        c.truncate ? "max-w-[180px] truncate" : "whitespace-nowrap",
+                      )}
+                    >
                       {c.value(e)}
                     </td>
                   ))}
@@ -175,6 +240,83 @@ export function MovedTable({ entries, kind }: Props) {
           </table>
         </div>
       )}
+      <PopupModal
+        open={popup === "back"}
+        onClose={() => setPopup(null)}
+        title={
+          kind === "rejected"
+            ? `Accept ${ids.length === 1 ? "this applicant" : applicants(ids.length)}?`
+            : `Reactivate ${ids.length === 1 ? "this crew member" : crew(ids.length)}?`
+        }
+        description="They move to Joined without a zone. Assign them a zone from Joined."
+        confirmLabel={back}
+        onConfirm={() => {
+          bringBack(kind, ids);
+          done();
+        }}
+      />
+      <ReasonDialog
+        open={popup === "reason"}
+        kind={kind}
+        count={ids.length}
+        current={
+          ids.length === 1 ? (entries.find((e) => e.candidate.id === ids[0])?.reason ?? "") : ""
+        }
+        onClose={() => setPopup(null)}
+        onSave={(reason) => {
+          editReason(kind, ids, reason);
+          done();
+        }}
+      />
     </div>
+  );
+}
+
+/** Edit reason: the same pop-up family and reason box as Reject and Remove. */
+function ReasonDialog({
+  open,
+  kind,
+  count,
+  current,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  kind: Props["kind"];
+  count: number;
+  current: string;
+  onClose: () => void;
+  onSave: (reason: string) => void;
+}) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const reason = typed ?? current;
+  const close = () => {
+    setTyped(null);
+    onClose();
+  };
+  return (
+    <PopupModal
+      open={open}
+      onClose={close}
+      title={kind === "rejected" ? "Edit rejection reason" : "Edit remove reason"}
+      description={count > 1 ? `The new reason replaces it for all ${count}.` : undefined}
+      confirmLabel="Save reason"
+      confirmOff={reason.trim() ? undefined : "Write a reason"}
+      onConfirm={() => {
+        onSave(reason.trim());
+        setTyped(null);
+      }}
+    >
+      <label className="block">
+        <span className="font-medium text-neutral-muted">Reason</span>
+        <textarea
+          value={reason}
+          onChange={(e) => setTyped(e.target.value)}
+          placeholder="Add a reason"
+          rows={4}
+          className="mt-1.5 block h-[100px] w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none placeholder:text-neutral-subtle focus:border-primary"
+        />
+      </label>
+    </PopupModal>
   );
 }

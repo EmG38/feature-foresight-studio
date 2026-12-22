@@ -59,4 +59,26 @@ describe("Crew Match shared context", () => {
     expect(result.current.joined.some((j) => j.candidate.id === "c1")).toBe(false);
     expect(result.current.placed.some((p) => p.candidate.id === "c1" && !!p.zone)).toBe(true);
   });
+
+  it("Accept from Rejected and Reactivate from Removed bring people back to Joined without a zone", () => {
+    const { result, rerender } = renderHook(() => useCrewMatch(), { wrapper: CrewMatchProvider });
+    act(() => result.current.bringBack("rejected", ["r1"]));
+    rerender();
+    act(() => result.current.bringBack("removed", ["x1"]));
+    rerender();
+    expect(result.current.rejected.some((e) => e.candidate.id === "r1")).toBe(false);
+    expect(result.current.removed.some((e) => e.candidate.id === "x1")).toBe(false);
+    const back = result.current.joined.filter((j) => ["r1", "x1"].includes(j.candidate.id));
+    expect(back.map((j) => j.role).sort()).toEqual(["Usher", "Usher"]);
+  });
+
+  it("Edit reason replaces the reason of the picked people only", () => {
+    const { result, rerender } = renderHook(() => useCrewMatch(), { wrapper: CrewMatchProvider });
+    act(() => result.current.editReason("rejected", ["r2"], "Late twice"));
+    rerender();
+    expect(result.current.rejected.find((e) => e.candidate.id === "r2")!.reason).toBe("Late twice");
+    expect(result.current.rejected.find((e) => e.candidate.id === "r1")!.reason).toBe(
+      "Declined two shift confirmations",
+    );
+  });
 });

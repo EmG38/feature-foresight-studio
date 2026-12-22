@@ -10,6 +10,7 @@ import {
   rejectPendingCandidate,
   removePlaced,
   carried,
+  ROLES,
   CURRENT_ROLE,
   CURRENT_USER,
   splitIntoZones as splitIntoZonesFn,
@@ -495,6 +496,50 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     );
   };
 
+  const bringBack = (kind: "rejected" | "removed", ids: string[]) => {
+    const want = new Set(ids);
+    const list = kind === "rejected" ? rejected : removed;
+    const back = list.filter((e) => want.has(e.candidate.id));
+    if (back.length === 0) return;
+    const prev = snapshot();
+    const now = new Date();
+    const toRole = (e: MovedEntry): Role =>
+      e.appliedRole ??
+      ((ROLES as readonly string[]).includes(e.role) ? (e.role as Role) : ROLES[1]);
+    setJoined((j) => [
+      ...back.map((e) => ({
+        candidate: e.candidate,
+        role: toRole(e),
+        date: now,
+        shift: e.shift,
+        ...carried(e),
+      })),
+      ...j,
+    ]);
+    (kind === "rejected" ? setRejected : setRemoved)(list.filter((e) => !want.has(e.candidate.id)));
+    const who =
+      back.length === 1
+        ? back[0]!.candidate.name
+        : kind === "rejected"
+          ? applicants(back.length)
+          : crew(back.length);
+    notify(
+      `${who} ${kind === "rejected" ? "accepted" : "reactivated"}`,
+      prev,
+      "In Joined without a zone",
+    );
+  };
+
+  const editReason = (kind: "rejected" | "removed", ids: string[], reason: string) => {
+    const want = new Set(ids);
+    const prev = snapshot();
+    const list = kind === "rejected" ? rejected : removed;
+    (kind === "rejected" ? setRejected : setRemoved)(
+      list.map((e) => (want.has(e.candidate.id) ? { ...e, reason: reason || NO_REASON } : e)),
+    );
+    notify(ids.length === 1 ? "Reason updated" : `Reason updated for ${ids.length} people`, prev);
+  };
+
   return (
     <CrewMatchContext.Provider
       value={{
@@ -519,6 +564,8 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         unassignZone,
         editRole,
         keepWithoutZone,
+        bringBack,
+        editReason,
         tags,
         saveTag,
         deleteTags,

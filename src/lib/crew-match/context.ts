@@ -55,6 +55,10 @@ export interface CrewMatchState {
   editRole: (ids: string[], change: { role: Role; shift: string }) => void;
   /** Joined: leave these people without a zone on purpose. They stop counting as over capacity. */
   keepWithoutZone: (ids: string[]) => void;
+  /** Rejected -> Joined without a zone (Accept), or Removed -> Joined without a zone (Reactivate). */
+  bringBack: (kind: "rejected" | "removed", ids: string[]) => void;
+  /** Replace the rejection or removal reason of these people. */
+  editReason: (kind: "rejected" | "removed", ids: string[], reason: string) => void;
   /** Everyone's tag, by person id. */
   tags: Tags;
   /** Give these people this tag. Someone who already has one keeps who added it. */

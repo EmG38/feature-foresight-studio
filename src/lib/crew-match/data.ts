@@ -798,6 +798,44 @@ export const MOCK_REJECTED: MovedEntry[] = [
   },
 ];
 
+/** Crew removed after joining, so the Removed tab has rows as in Figma. */
+export const MOCK_REMOVED: MovedEntry[] = [
+  {
+    candidate: {
+      id: "x1",
+      staffId: "#223344",
+      nationality: "Saudi Arabia",
+      name: "Layla Ahmed Al-Mutairi",
+      tier: "review",
+      score: 72,
+      reason: "",
+      scoredMinutesAgo: 300,
+    },
+    zone: "Zone 2",
+    role: "Usher",
+    date: new Date("2026-11-22T09:00:00Z"),
+    reason: "Unpaid balance from a past event",
+    source: "admin",
+  },
+  {
+    candidate: {
+      id: "x2",
+      staffId: "#223351",
+      nationality: "Egypt",
+      name: "Omar Fathy",
+      tier: "review",
+      score: 66,
+      reason: "",
+      scoredMinutesAgo: 320,
+    },
+    zone: "Zone 1",
+    role: "Security",
+    date: new Date("2026-11-23T14:30:00Z"),
+    reason: "No-show on day 1",
+    source: "admin",
+  },
+];
+
 export const openSlots = (r: RoleGroup) => Math.max(r.quota - r.filled, 0);
 export const zoneOpen = (g: ZoneGroup) => g.roles.reduce((n, r) => n + openSlots(r), 0);
 export const zoneQuota = (g: ZoneGroup) => g.roles.reduce((n, r) => n + r.quota, 0);
