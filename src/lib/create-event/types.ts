@@ -66,18 +66,42 @@ export interface DraftZone {
 }
 export const ZONE_ROLES = ["Traffic", "Usher", "Security", "Host", "Photographer", "Cleaner", "Guard"] as const;
 export type ZoneRoleName = (typeof ZONE_ROLES)[number];
-export interface ZoneRoleNeed { role: ZoneRoleName; male: number; female: number }
-/** Rows a new zone starts with; the admin can add/remove rows afterwards. */
-export const DEFAULT_ZONE_ROLES: ZoneRoleName[] = ["Traffic"];
-export const emptyZoneRoles = (): ZoneRoleNeed[] => DEFAULT_ZONE_ROLES.map((role) => ({ role, male: 0, female: 0 }));
+/** role is a name from Roles & Shifts; "" until the admin picks one. */
+export interface ZoneRoleNeed { role: string; male: number; female: number }
+/** A new zone starts with one role to pick: every zone needs at least one role. */
+export const emptyZoneRoles = (): ZoneRoleNeed[] => [{ role: "", male: 0, female: 0 }];
 /** Apply a male/female edit, keeping counts whole and non-negative. */
 export function setZoneRoleCount(need: ZoneRoleNeed, field: "male" | "female", value: number): ZoneRoleNeed {
   const v = Math.max(0, Math.floor(Number.isFinite(value) ? value : 0));
   return { ...need, [field]: v };
 }
-/** Roles a row may pick: any role not already used by another row in the zone. */
-export const availableZoneRoles = (rows: ZoneRoleNeed[], current?: ZoneRoleName): ZoneRoleName[] =>
-  ZONE_ROLES.filter((r) => r === current || !rows.some((x) => x.role === r));
+/** Roles a row may pick: any role not already used by another row in the zone. Supervisor has its own field. */
+export const availableZoneRoles = (
+  rows: ZoneRoleNeed[],
+  current?: string,
+  options: readonly string[] = ZONE_ROLES,
+): string[] => options.filter((r) => r !== "Supervisor" && (r === current || !rows.some((x) => x.role === r)));
+/** Why a zone can't be saved yet, or undefined when it can. */
+export function zoneProblem(zone: Pick<DraftZone, "name" | "roles">): string | undefined {
+  if (!zone.name.trim()) return "Enter a zone name";
+  if (zone.roles.length === 0) return "Add at least one role";
+  if (zone.roles.some((r) => !r.role)) return "Pick a role for every row";
+  if (zone.roles.some((r) => r.male + r.female === 0)) return "Set how many males or females each role needs";
+  return undefined;
+}
+/** How many of each role the zone needs in total. */
+export const zoneHeadcount = (zone: Pick<DraftZone, "roles">) => zone.roles.reduce((n, r) => n + r.male + r.female, 0);
+/** What Roles & Shifts allows for a role: the zones share it. */
+export interface RoleCapacity { name: string; male: number; female: number }
+
+/** The roles defined in Roles & Shifts, as the zones see them. */
+export const capacityOf = (roles: DraftRole[]): RoleCapacity[] =>
+  roles.filter((r) => r.name.trim()).map((r) => ({ name: r.name.trim(), male: r.male, female: r.female }));
+
+/** How many of a role every zone but one takes. */
+export const usedOutside = (zones: Pick<DraftZone, "id" | "roles">[], id: string) => (role: string) =>
+  zones.filter((z) => z.id !== id).flatMap((z) => z.roles).filter((r) => r.role === role)
+    .reduce((n, r) => ({ male: n.male + r.male, female: n.female + r.female }), { male: 0, female: 0 });
 
 export interface LogisticalRequirement { id: string; name: string; quantity: string; explanation: string }
 

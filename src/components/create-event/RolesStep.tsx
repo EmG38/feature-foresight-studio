@@ -4,15 +4,21 @@ import { ChevronDown, Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { roleTotal, type DraftRole, type Shift } from "@/lib/create-event/types";
-import { Field, RemoveButton, StepFooter, StepHeading, Toggle } from "./ui";
+import { DashedAdd, Field, RemoveButton, Select, StepFooter, StepHeading, Toggle } from "./ui";
+
+const SHIFT_SLOTS = ["Morning", "Afternoon", "Night"] as const;
 
 let seq = 100;
 const newShift = (): Shift => ({ id: `shift-${seq++}`, shiftRole: "", payrollAmountHourly: "", payrollPerDay: "", startTime: "", endTime: "", checkInMargin: "", checkInAfter: "", checkOutMargin: "", checkOutAfter: "", paidTraining: false });
 const newRole = (): DraftRole => ({ id: `role-${seq++}`, name: "", male: 0, female: 0, uniformCode: "", shifts: [newShift()] });
 
 export function RolesStep({
-  roles, onChange, onBack, onNext,
-}: { roles: DraftRole[]; onChange: (roles: DraftRole[]) => void; onBack: () => void; onNext: () => void }) {
+  roles, onChange, onBack, onNext, crewSize = { limit: 75, name: "Medium" },
+}: {
+  roles: DraftRole[]; onChange: (roles: DraftRole[]) => void; onBack: () => void; onNext: () => void;
+  /** The crew size the event pays for. */
+  crewSize?: { limit: number; name: string };
+}) {
   const [activeId, setActiveId] = useState<string | undefined>(roles[0]?.id);
   const [open, setOpen] = useState(true);
   const [shiftIdx, setShiftIdx] = useState(0);
@@ -45,9 +51,17 @@ export function RolesStep({
             <p className="text-[11px] text-neutral-muted">Roles Navigation</p>
             <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
               <span className="border-b-2 border-primary pb-0.5 font-medium text-primary">Total Applicants</span>
-              <span className="text-neutral-muted">{totalStaff} / 75 · Medium</span>
+              <span className={totalStaff > crewSize.limit ? "text-destructive" : "text-primary"}>{totalStaff} / {crewSize.limit} · {crewSize.name}</span>
+            </div>
+            <div className="mt-2 h-1 overflow-hidden rounded-pill bg-muted">
+              <div className={cn("h-full rounded-pill", totalStaff > crewSize.limit ? "bg-destructive" : "bg-primary")} style={{ width: `${Math.min((totalStaff / crewSize.limit) * 100, 100)}%` }} />
             </div>
           </div>
+          {totalStaff > crewSize.limit && (
+            <p role="alert" className="rounded-card border border-warning-300 bg-warning-0 p-3 text-xs leading-5">
+              You&apos;ve exceeded your crew size by {Math.round(((totalStaff - crewSize.limit) / crewSize.limit) * 100)}%. Request a crew size upgrade from the Crew tab if you need more capacity.
+            </p>
+          )}
           {roles.map((r, i) => {
             const active = r.id === role?.id;
             return (
@@ -109,18 +123,19 @@ export function RolesStep({
                         Shift {i + 1}
                       </button>
                     ))}
-                    <Button variant="brand-text" size="ds-sm"
+                    <button
                       type="button"
                       onClick={() => { update(role.id, { shifts: [...role.shifts, newShift()] }); setShiftIdx(role.shifts.length); }}
+                      className="rounded-pill border border-dashed border-neutral-border px-4 py-1.5 text-xs text-neutral-muted transition-colors hover:border-primary hover:text-primary"
                     >
                       + Add Shift
-                    </Button>
+                    </button>
                   </div>
 
                   {shift && (
                     <div className="mt-4 rounded-card border border-border bg-muted p-4">
                       <div className="grid gap-4 sm:grid-cols-3">
-                        <Field label="Shift Slot" required><Input className="bg-background" value={shift.shiftRole} placeholder="Morning, Afternoon or Night" onChange={(e) => updateShift({ shiftRole: e.target.value })} /></Field>
+                        <Field label="Shift Slot" required><Select label="Shift Slot" value={shift.shiftRole} placeholder="Select a shift" options={SHIFT_SLOTS} onChange={(v) => updateShift({ shiftRole: v })} /></Field>
                         <Field label="Payroll Amount (total)" required><Input className="bg-background" value={shift.payrollAmountHourly} placeholder="0.00" onChange={(e) => updateShift({ payrollAmountHourly: e.target.value })} /></Field>
                         <Field label="Payroll Per Day (auto)"><Input className="bg-background" value={shift.payrollPerDay} placeholder="SAR 0.00" disabled /></Field>
                       </div>
@@ -152,11 +167,9 @@ export function RolesStep({
                         <Toggle checked={shift.paidTraining ?? false} onChange={(v) => updateShift({ paidTraining: v })} label="Paid Training Session" />
                       </div>
 
-                      {role.shifts.length > 1 && (
-                        <div className="mt-5 flex justify-center">
-                          <RemoveButton onClick={() => { update(role.id, { shifts: role.shifts.filter((s) => s.id !== shift.id) }); setShiftIdx(0); }}>Remove Shift</RemoveButton>
-                        </div>
-                      )}
+                      <div className="mt-5 flex justify-center">
+                        <RemoveButton off={role.shifts.length === 1 ? "A role needs at least one shift" : undefined} onClick={() => { update(role.id, { shifts: role.shifts.filter((s) => s.id !== shift.id) }); setShiftIdx(0); }}>Remove Shift</RemoveButton>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -164,9 +177,7 @@ export function RolesStep({
             </div>
           )}
 
-          <Button variant="brand-outline" size="ds-lg" type="button" onClick={addRole} className="w-full">
-            + Add Another Role
-          </Button>
+          <DashedAdd onClick={addRole}>Add Another Role</DashedAdd>
         </div>
       </div>
 

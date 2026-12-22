@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ZonesRouteImport } from './routes/zones'
 import { Route as ApplicantsIdRouteImport } from './routes/applicants.$id'
+import { Route as EventsEditRouteImport } from './routes/events.edit'
 import { Route as EventsNewRouteImport } from './routes/events.new'
 
 const IndexRoute = IndexRouteImport.update({
@@ -35,6 +36,11 @@ const ApplicantsIdRoute = ApplicantsIdRouteImport.update({
   path: '/applicants/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EventsEditRoute = EventsEditRouteImport.update({
+  id: '/events/edit',
+  path: '/events/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const EventsNewRoute = EventsNewRouteImport.update({
   id: '/events/new',
   path: '/events/new',
@@ -46,6 +52,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/zones': typeof ZonesRoute
   '/applicants/$id': typeof ApplicantsIdRoute
+  '/events/edit': typeof EventsEditRoute
   '/events/new': typeof EventsNewRoute
 }
 export interface FileRoutesByTo {
@@ -53,6 +60,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/zones': typeof ZonesRoute
   '/applicants/$id': typeof ApplicantsIdRoute
+  '/events/edit': typeof EventsEditRoute
   '/events/new': typeof EventsNewRoute
 }
 export interface FileRoutesById {
@@ -61,19 +69,33 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/zones': typeof ZonesRoute
   '/applicants/$id': typeof ApplicantsIdRoute
+  '/events/edit': typeof EventsEditRoute
   '/events/new': typeof EventsNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/settings' | '/zones' | '/applicants/$id' | '/events/new'
+  fullPaths:
+    | '/'
+    | '/settings'
+    | '/zones'
+    | '/applicants/$id'
+    | '/events/edit'
+    | '/events/new'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/settings' | '/zones' | '/applicants/$id' | '/events/new'
+  to:
+    | '/'
+    | '/settings'
+    | '/zones'
+    | '/applicants/$id'
+    | '/events/edit'
+    | '/events/new'
   id:
     | '__root__'
     | '/'
     | '/settings'
     | '/zones'
     | '/applicants/$id'
+    | '/events/edit'
     | '/events/new'
   fileRoutesById: FileRoutesById
 }
@@ -82,6 +104,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   ZonesRoute: typeof ZonesRoute
   ApplicantsIdRoute: typeof ApplicantsIdRoute
+  EventsEditRoute: typeof EventsEditRoute
   EventsNewRoute: typeof EventsNewRoute
 }
 
@@ -115,6 +138,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApplicantsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/events/edit': {
+      id: '/events/edit'
+      path: '/events/edit'
+      fullPath: '/events/edit'
+      preLoaderRoute: typeof EventsEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/events/new': {
       id: '/events/new'
       path: '/events/new'
@@ -130,6 +160,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   ZonesRoute: ZonesRoute,
   ApplicantsIdRoute: ApplicantsIdRoute,
+  EventsEditRoute: EventsEditRoute,
   EventsNewRoute: EventsNewRoute,
 }
 export const routeTree = rootRouteImport

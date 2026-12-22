@@ -1,57 +1,63 @@
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
-import { ChevronDown, ImageUp, Trash2 } from "lucide-react";
+import { ChevronDown, CloudUpload, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { availableZoneRoles, emptyZoneRoles, setZoneRoleCount, type DraftZone, type LogisticalRequirement, type ZoneRoleName, type ZoneRoleNeed } from "@/lib/create-event/types";
-import { Field, RemoveButton, StepFooter, StepHeading } from "./ui";
+import { capacityOf, emptyZoneRoles, usedOutside, zoneProblem, type DraftRole, type DraftZone, type LogisticalRequirement, type RoleCapacity } from "@/lib/create-event/types";
+import { DashedAdd, RemoveButton, StepFooter, StepHeading } from "./ui";
+import { ZoneBody } from "./ZoneBody";
 
 let seq = 100;
-const newZone = (n: number): DraftZone => ({ id: `zone-${seq++}`, name: `Zone ${String(n).padStart(2, "0")}`, zoneManager: "", managerEmail: "", managerPhone: "", roles: [{ role: "Traffic", male: 0, female: 0 }] });
+const newZone = (): DraftZone => ({ id: `zone-${seq++}`, name: "", zoneManager: "", managerEmail: "", managerPhone: "", roles: emptyZoneRoles() });
 const newRequirement = (): LogisticalRequirement => ({ id: `req-${seq++}`, name: "", quantity: "", explanation: "" });
 
 export function ZonesStep({
-  zones, requirements, onZonesChange, onRequirementsChange, onBack, onNext,
+  zones, requirements, roles, onZonesChange, onRequirementsChange, onBack, nextLabel, onNext, secondary,
 }: {
-  zones: DraftZone[]; requirements: LogisticalRequirement[];
+  zones: DraftZone[]; requirements: LogisticalRequirement[]; roles: DraftRole[];
   onZonesChange: (zones: DraftZone[]) => void; onRequirementsChange: (reqs: LogisticalRequirement[]) => void;
-  onBack: () => void; onNext: () => void;
+  onBack: () => void; nextLabel: string; onNext: () => void;
+  /** Create event: Save As Draft. Edit event: Cancel Editing. */
+  secondary?: { label: string; onClick?: () => void };
 }) {
   const updateZone = (id: string, patch: Partial<DraftZone>) => onZonesChange(zones.map((z) => (z.id === id ? { ...z, ...patch } : z)));
   const updateReq = (id: string, patch: Partial<LogisticalRequirement>) => onRequirementsChange(requirements.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-  const addZone = () => onZonesChange([...zones, newZone(zones.length + 1)]);
+  const addZone = () => onZonesChange([...zones, newZone()]);
   const addReq = () => onRequirementsChange([...requirements, newRequirement()]);
+  const capacity = capacityOf(roles);
+  const bad = zones.map((z, i) => ({ i, why: zoneProblem(z) })).find((x) => x.why);
+  const nextOff = zones.length === 0 ? "Add at least one zone" : bad ? `Zone ${String(bad.i + 1).padStart(2, "0")}: ${bad.why}` : undefined;
 
   return (
     <div>
       <StepHeading title="Zones & Logistical Requirements" subtitle="Finalize the operational locations and material needs for your event." />
 
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-medium">Zone Management</h3>
+        <h3 className="text-sm font-semibold">Zone Management</h3>
         <Button variant="brand-text" size="ds-sm" type="button" onClick={addZone}>+ Add New Zone</Button>
       </div>
       <div className="mt-3 flex flex-col gap-3">
         {zones.map((zone, i) => (
           <ZoneCard key={zone.id} zone={zone} index={i} defaultOpen={i === 0}
+            capacity={capacity} usedElsewhere={usedOutside(zones, zone.id)}
             onUpdate={(patch) => updateZone(zone.id, patch)}
             onRemove={() => onZonesChange(zones.filter((z) => z.id !== zone.id))}
+            removeOff={zones.length === 1 ? "An event needs at least one zone" : undefined}
           />
         ))}
-        <Button variant="brand-outline" size="ds-lg" type="button" onClick={addZone} className="w-full">
-          + Add Another Zone
-        </Button>
+        <DashedAdd onClick={addZone}>Add Another Zone</DashedAdd>
       </div>
 
-      <h3 className="mt-8 text-xs font-medium">Zone Map</h3>
-      <label className="mt-3 flex h-40 w-full max-w-md cursor-pointer flex-col items-center justify-center gap-2 rounded-card border border-border bg-card text-center transition-colors hover:border-primary">
-        <span className="flex h-8 w-8 items-center justify-center rounded-pill bg-muted text-neutral-muted"><ImageUp className="h-4 w-4" /></span>
-        <p className="text-xs">Click to upload or drag and drop Zone layout map image</p>
-        <p className="text-xs">PNG, JPG or PDF</p>
+      <h3 className="mt-8 text-sm font-semibold">Zone Map</h3>
+      <label className="mt-3 flex h-28 w-full max-w-md cursor-pointer flex-col items-center justify-center gap-1.5 rounded-card border border-dashed border-neutral-border bg-card text-center transition-colors hover:border-primary">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-border text-neutral-muted"><CloudUpload className="h-4 w-4" /></span>
+        <p className="text-xs text-neutral-muted">Click to upload or drag and drop Zone layout map Image</p>
+        <p className="text-xs text-neutral-muted">PNG, JPG or PDF</p>
         <input type="file" accept=".png,.jpg,.jpeg,.pdf" className="hidden" />
       </label>
 
       <div className="mt-8 flex items-center justify-between">
-        <h3 className="text-xs font-medium">Logistical Requirements</h3>
+        <h3 className="text-sm font-semibold">Logistical Requirements</h3>
         <Button variant="brand-text" size="ds-sm" type="button" onClick={addReq}>+ Add Item</Button>
       </div>
       <div className="mt-3 overflow-x-auto rounded-card border border-border bg-card">
@@ -84,93 +90,33 @@ export function ZonesStep({
         </table>
       </div>
 
-      <StepFooter onBack={onBack} nextLabel="Next Step: Publish & Pay" onNext={onNext} />
+      <StepFooter onBack={onBack} nextLabel={nextLabel} onNext={onNext} nextOff={nextOff} {...(secondary && { secondary })} />
     </div>
   );
 }
 
-function ZoneCard({ zone, index, defaultOpen, onUpdate, onRemove }: { zone: DraftZone; index: number; defaultOpen: boolean; onUpdate: (patch: Partial<DraftZone>) => void; onRemove: () => void }) {
+function ZoneCard({ zone, index, defaultOpen, capacity, usedElsewhere, onUpdate, onRemove, removeOff }: {
+  zone: DraftZone; index: number; defaultOpen: boolean; capacity: RoleCapacity[];
+  usedElsewhere: (role: string) => { male: number; female: number };
+  onUpdate: (patch: Partial<DraftZone>) => void; onRemove: () => void; removeOff: string | undefined;
+}) {
   const [open, setOpen] = useState(defaultOpen);
   const label = `Zone ${String(index + 1).padStart(2, "0")}`;
   return (
     <div className="rounded-card border border-border bg-card">
-      <div className="flex items-center gap-3 px-5 py-3">
+      <div className={cn("flex items-center gap-3 rounded-t-card bg-muted/60 px-5 py-3", !open && "rounded-b-card")}>
         <span className="h-1.5 w-1.5 shrink-0 rounded-pill bg-primary" />
-        <p className="flex-1 text-xs font-medium">{label}</p>
-        <RemoveButton onClick={onRemove}>Remove Zone</RemoveButton>
-        <button type="button" aria-label={open ? `Collapse ${label}` : `Expand ${label}`} aria-expanded={open} onClick={() => setOpen(!open)} className="rounded-lg p-1 text-neutral-muted hover:bg-muted">
+        <p className="flex-1 text-sm font-medium">{label}{zone.name.trim() && <span className="font-normal text-neutral-muted"> · {zone.name}</span>}</p>
+        <RemoveButton onClick={onRemove} off={removeOff}>Remove Zone</RemoveButton>
+        <button type="button" aria-label={open ? `Collapse ${label}` : `Expand ${label}`} aria-expanded={open} onClick={() => setOpen(!open)} className="rounded-lg p-1 text-neutral-muted hover:bg-background">
           <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
         </button>
       </div>
       {open && (
-        <div className="grid gap-4 border-t border-border px-5 py-5 sm:grid-cols-2">
-          <Field label="Zone Name" required><Input value={zone.name} placeholder="e.g. Main Entrance" onChange={(e) => onUpdate({ name: e.target.value })} /></Field>
-          <Field label="Supervisor Name (optional)"><Input value={zone.zoneManager} placeholder="Enter supervisor name" onChange={(e) => onUpdate({ zoneManager: e.target.value })} /></Field>
-          <ZoneRoles roles={zone.roles ?? emptyZoneRoles()} onChange={(roles) => onUpdate({ roles })} />
+        <div className="border-t border-border px-5 py-5">
+          <ZoneBody zone={zone} onChange={onUpdate} capacity={capacity} usedElsewhere={usedElsewhere} />
         </div>
       )}
-    </div>
-  );
-}
-
-function ZoneRoles({ roles, onChange }: { roles: ZoneRoleNeed[]; onChange: (roles: ZoneRoleNeed[]) => void }) {
-  const setAt = (i: number, next: ZoneRoleNeed) => onChange(roles.map((r, j) => (j === i ? next : r)));
-  const total = roles.reduce((n, r) => n + r.male + r.female, 0);
-  const free = availableZoneRoles(roles);
-  const addRow = () => { const role = free[0]; if (role) onChange([...roles, { role, male: 0, female: 0 }]); };
-  return (
-    <div className="sm:col-span-2">
-      <div className="flex items-center justify-between">
-        <p className="text-xs">Roles Needed in this Zone</p>
-        <span className="text-[11px] text-neutral-muted">Total staff: <span className="font-medium text-foreground">{total}</span></span>
-      </div>
-      <p className="mt-1 text-[11px] text-neutral-muted">Add at least one role to this zone.</p>
-      <div className="mt-2 overflow-x-auto rounded-lg border border-border">
-        <table className="w-full min-w-[480px] text-xs">
-          <thead>
-            <tr className="bg-muted">
-              <th className="px-3 py-2 text-left font-medium">Role</th>
-              <th className="px-3 py-2 text-left font-medium">Male</th>
-              <th className="px-3 py-2 text-left font-medium">Female</th>
-              <th className="px-3 py-2 text-left font-medium">Total</th>
-              <th className="px-3 py-2" />
-            </tr>
-          </thead>
-          <tbody>
-            {roles.map((r, i) => {
-              return (
-                <tr key={`${r.role}-${i}`} className="border-t border-border">
-                  <td className="px-3 py-2">
-                    <div className="relative w-40">
-                      <select
-                        aria-label="Role" value={r.role}
-                        onChange={(e) => setAt(i, { ...r, role: e.target.value as ZoneRoleName })}
-                        className="h-8 w-full appearance-none rounded-lg border border-input bg-background px-2.5 pr-7 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {availableZoneRoles(roles, r.role).map((o) => <option key={o} value={o}>{o}</option>)}
-                      </select>
-                      <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-subtle" />
-                    </div>
-                  </td>
-                  <td className="px-3 py-2"><Input aria-label={`${r.role} male`} type="number" min={0} value={r.male || ""} placeholder="0" onChange={(e) => setAt(i, setZoneRoleCount(r, "male", Number(e.target.value)))} className="h-8 w-20 text-xs" /></td>
-                  <td className="px-3 py-2"><Input aria-label={`${r.role} female`} type="number" min={0} value={r.female || ""} placeholder="0" onChange={(e) => setAt(i, setZoneRoleCount(r, "female", Number(e.target.value)))} className="h-8 w-20 text-xs" /></td>
-                  <td className="px-3 py-2 font-medium">{r.male + r.female}</td>
-                  <td className="px-3 py-2 text-right">
-                    <Button variant="neutral-ghost" size="icon-sm" type="button" aria-label={`Remove ${r.role}`} onClick={() => onChange(roles.filter((_, j) => j !== i))}><Trash2 className="h-4 w-4" /></Button>
-                  </td>
-                </tr>
-              );
-            })}
-            <tr className="border-t border-border">
-              <td colSpan={5} className="py-2.5 text-center">
-                <Button variant="brand-text" size="ds-sm" type="button" onClick={addRow} disabled={!free.length}>
-                  {free.length ? "+ Add Role" : "All roles added"}
-                </Button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
     </div>
   );
 }

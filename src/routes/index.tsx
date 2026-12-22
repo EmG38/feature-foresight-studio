@@ -4,12 +4,12 @@ import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { Pencil } from "lucide-react";
 import { ScoringRulesDialog } from "@/components/admin/ScoringRulesDialog";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
+import { EventHeader } from "@/components/event/EventHeader";
 import { isZoneFull, overCapacity, zoneFilled, zoneQuota } from "@/lib/crew-match/data";
 import { crew } from "@/lib/crew-match/copy";
 import {
@@ -60,19 +60,6 @@ export const Route = createFileRoute("/")({
   component: CrewMatchPage,
 });
 
-const EVENT_NAME = "Summer Sound Festival 2026";
-const EVENT_TABS = [
-  "Basic Info",
-  "Roles",
-  "Zones",
-  "Requirements & Comments",
-  "Applicants",
-  "Payroll",
-  "Timesheet",
-  "Reports",
-  "Evaluations",
-  "Heatmaps",
-];
 const TABS = ["Pending", "Joined", "Rejected", "Removed"] as const;
 type Tab = (typeof TABS)[number];
 const viewOf = (ai: NonNullable<AiState>): ScenarioView =>
@@ -190,58 +177,7 @@ function CrewMatchPage() {
 
   return (
     <AdminShell active="events">
-      <header className="px-8 pt-4">
-        <nav
-          aria-label="Breadcrumb"
-          className="flex items-center gap-1.5 text-sm text-neutral-muted"
-        >
-          <span>Events List</span>
-          <span className="text-neutral-subtle">/</span>
-          <span>Ongoing</span>
-          <span className="text-neutral-subtle">/</span>
-          <span className="font-medium text-primary">{EVENT_NAME}</span>
-        </nav>
-        <div className="mt-4 flex flex-wrap items-center gap-4 rounded-2xl bg-sidebar-gradient px-6 py-5 text-sidebar-accent-foreground">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-pill bg-background text-lg font-semibold text-primary-hover">
-            SS
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-xl font-semibold">{EVENT_NAME}</h1>
-              <span className="rounded-pill bg-success px-3 py-0.5 text-xs font-medium text-sidebar-accent-foreground">
-                Ongoing
-              </span>
-            </div>
-            <p className="mt-1 text-sm text-sidebar-foreground">
-              Riyadh Boulevard · Event ID: #EV-2026-0962
-            </p>
-          </div>
-          <Link
-            to="/events/new"
-            className="inline-flex items-center gap-2 rounded-lg bg-logo-gradient px-5 py-2.5 text-sm font-medium text-sidebar-accent-foreground hover:opacity-90"
-          >
-            <Pencil className="h-4 w-4" /> Edit Event
-          </Link>
-        </div>
-      </header>
-      <nav
-        aria-label="Event sections"
-        className="flex gap-6 overflow-x-auto border-b border-border px-8"
-      >
-        {EVENT_TABS.map((t) => {
-          const cls = cn(
-            "-mb-px whitespace-nowrap border-b-2 py-3 text-sm font-medium",
-            t === "Applicants"
-              ? "border-primary text-primary"
-              : "border-transparent text-neutral-muted",
-          );
-          return (
-            <span key={t} aria-current={t === "Applicants" ? "page" : undefined} className={cls}>
-              {t}
-            </span>
-          );
-        })}
-      </nav>
+      <EventHeader active="Applicants" />
       <section className="px-8 py-6">
         <PrototypeBar
           proposal={proposal}

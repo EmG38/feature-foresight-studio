@@ -45,6 +45,8 @@ const buttonVariants = cva(
         lg: "h-10 rounded-md px-8",
         icon: "h-10 w-10",
         "icon-sm": "h-8 w-8",
+        /** Small buttons inside a card header (Remove Role, View Applicants List): 28px. */
+        "ds-xs": "h-7 px-2.5 text-xs leading-4 font-medium [&_svg]:size-3.5",
         "ds-sm": "h-8 px-3 text-xs leading-4 font-medium",
         "ds-36": "h-9 px-3.5 text-[13px] leading-5 font-medium",
         "ds-md": "h-10 px-4 text-sm leading-5 font-medium",

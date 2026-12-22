@@ -1,0 +1,138 @@
+import { emptyZoneRoles } from "./types";
+import type { BasicInfo, DraftRole, DraftZone, LogisticalRequirement } from "./types";
+
+/** What Create event starts with. */
+export const SEED_INFO: BasicInfo = {
+  eventName: "Summer Sound Festival 2026",
+  eventType: "Entertainment",
+  city: "Riyadh",
+  location: "",
+  brief: "",
+  recurrency: "Monthly",
+  singleDayEvent: true,
+  numberOfDays: "",
+  paidDaysOff: "",
+  locationBoundaries: "1000",
+  buildUpStart: "",
+  buildUpEnd: "",
+  actualStart: "",
+  actualEnd: "",
+  dismantlingStart: "",
+  dismantlingEnd: "",
+  checkInMethod: "Basic Verification",
+  managers: [{ id: "pm-1", name: "Sami Al-Harbi", role: "Operations Lead" }],
+  clientName: "",
+};
+export const SEED_ROLES: DraftRole[] = [
+  {
+    id: "role-1",
+    name: "Usher",
+    male: 100,
+    female: 20,
+    uniformCode: "",
+    shifts: [
+      {
+        id: "shift-1",
+        shiftRole: "Morning",
+        payrollAmountHourly: "0.00",
+        payrollPerDay: "",
+        startTime: "",
+        endTime: "",
+        checkInMargin: "30",
+        checkInAfter: "30",
+        checkOutMargin: "30",
+        checkOutAfter: "30",
+        paidTraining: false,
+      },
+      {
+        id: "shift-2",
+        shiftRole: "Night",
+        payrollAmountHourly: "",
+        payrollPerDay: "",
+        startTime: "",
+        endTime: "",
+        checkInMargin: "",
+        checkInAfter: "",
+        checkOutMargin: "",
+        checkOutAfter: "",
+        paidTraining: false,
+      },
+    ],
+  },
+  {
+    id: "role-5",
+    name: "",
+    male: 0,
+    female: 0,
+    uniformCode: "",
+    shifts: [
+      {
+        id: "shift-3",
+        shiftRole: "",
+        payrollAmountHourly: "",
+        payrollPerDay: "",
+        startTime: "",
+        endTime: "",
+        checkInMargin: "",
+        checkInAfter: "",
+        checkOutMargin: "",
+        checkOutAfter: "",
+        paidTraining: false,
+      },
+    ],
+  },
+  {
+    id: "role-6",
+    name: "",
+    male: 0,
+    female: 0,
+    uniformCode: "",
+    shifts: [
+      {
+        id: "shift-4",
+        shiftRole: "",
+        payrollAmountHourly: "",
+        payrollPerDay: "",
+        startTime: "",
+        endTime: "",
+        checkInMargin: "",
+        checkInAfter: "",
+        checkOutMargin: "",
+        checkOutAfter: "",
+        paidTraining: false,
+      },
+    ],
+  },
+];
+export const SEED_ZONES: DraftZone[] = [
+  {
+    id: "zone-1",
+    name: "",
+    zoneManager: "",
+    managerEmail: "",
+    managerPhone: "",
+    roles: [{ role: "Usher", male: 4, female: 4 }],
+  },
+  {
+    id: "zone-2",
+    name: "",
+    zoneManager: "",
+    managerEmail: "",
+    managerPhone: "",
+    roles: emptyZoneRoles(),
+  },
+];
+export const SEED_REQUIREMENTS: LogisticalRequirement[] = [
+  {
+    id: "req-1",
+    name: "Walkie Talkies",
+    quantity: "15",
+    explanation: "Required for supervisors and team leads",
+  },
+  {
+    id: "req-2",
+    name: "Safety Vests",
+    quantity: "50",
+    explanation: "High-visibility for all Zone 1 staff",
+  },
+];

@@ -4,24 +4,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import type { BasicInfo, ProjectManager } from "@/lib/create-event/types";
-import { Card, Field, StepFooter, StepHeading, Toggle } from "./ui";
+import { Card, Field, Select, StepFooter, StepHeading, Toggle } from "./ui";
 
 let seq = 100;
-
-function Select({ value, onChange, options, placeholder }: { value: string; onChange: (v: string) => void; options: string[]; placeholder?: string }) {
-  return (
-    <div className="relative">
-      <select
-        value={value} onChange={(e) => onChange(e.target.value)}
-        className={cn("h-9 w-full appearance-none rounded-lg border border-input bg-background px-3 pr-8 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring", !value && "text-neutral-subtle")}
-      >
-        {placeholder && <option value="">{placeholder}</option>}
-        {options.map((o) => <option key={o} value={o}>{o}</option>)}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-subtle" />
-    </div>
-  );
-}
 
 const TIMELINE = [
   ["Build-up", "buildUpStart", "buildUpEnd", "text-success"],
@@ -29,7 +14,7 @@ const TIMELINE = [
   ["Dismantling", "dismantlingStart", "dismantlingEnd", "text-warning"],
 ] as const;
 
-export function BasicInfoStep({ info, onChange, onNext }: { info: BasicInfo; onChange: (info: BasicInfo) => void; onNext: () => void }) {
+export function BasicInfoStep({ info, onChange, nextLabel, onNext }: { info: BasicInfo; onChange: (info: BasicInfo) => void; nextLabel: string; onNext: () => void }) {
   const set = <K extends keyof BasicInfo>(key: K, value: BasicInfo[K]) => onChange({ ...info, [key]: value });
   const addManager = () => set("managers", [...info.managers, { id: `pm-${seq++}`, name: "", role: "" }]);
   const updateManager = (id: string, patch: Partial<ProjectManager>) =>
@@ -155,7 +140,7 @@ export function BasicInfoStep({ info, onChange, onNext }: { info: BasicInfo; onC
         </aside>
       </div>
 
-      <StepFooter nextLabel="Next Step: Crew Size" onNext={onNext} nextDisabled={!info.eventName.trim()} />
+      <StepFooter nextLabel={nextLabel} onNext={onNext} nextOff={info.eventName.trim() ? undefined : "Enter the event name"} />
     </div>
   );
 }
