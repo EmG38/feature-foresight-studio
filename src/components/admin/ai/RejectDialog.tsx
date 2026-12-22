@@ -152,8 +152,7 @@ export function RejectDialog({
         </div>
       )}
       <label className="block">
-        <span className="font-medium text-neutral-muted">Reason</span>{" "}
-        <span className="ml-1 text-xs text-neutral-muted">(optional)</span>
+        <span className="font-medium text-neutral-muted">Reason</span>
         <textarea
           value={reason}
           onChange={(e) => setTyped(e.target.value)}

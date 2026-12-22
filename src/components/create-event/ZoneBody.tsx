@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { RoleName } from "@/components/admin/ai/RoleName";
 import { PopupModal } from "@/components/ui/popup-modal";
 import { cn } from "@/lib/utils";
 import {
@@ -85,7 +84,7 @@ export function ZoneBody({
         </Field>
         <div>
           <p className="flex items-center gap-1 text-[13px] text-foreground">
-            <RoleName role="Supervisor" /> <span className="text-neutral-muted">(optional)</span>
+            Supervisor
           </p>
           <div className="mt-1.5">
             <Select

@@ -109,7 +109,7 @@ export function RolesStep({
                     <Field label="Role Name" required><TextInput value={role.name} placeholder="e.g. Supervisor" onChange={(e) => update(role.id, { name: e.target.value })} /></Field>
                     <Field label="Num. Of Males" required><TextInput type="number" min={0} placeholder="5" value={role.male || ""} onChange={(e) => update(role.id, { male: Math.max(0, Number(e.target.value) || 0) })} /></Field>
                     <Field label="Num. Of Females" required><TextInput type="number" min={0} placeholder="10" value={role.female || ""} onChange={(e) => update(role.id, { female: Math.max(0, Number(e.target.value) || 0) })} /></Field>
-                    <Field label="Uniform Code (optional)"><TextInput value={role.uniformCode} placeholder="e.g. BLU-CRS-01" onChange={(e) => update(role.id, { uniformCode: e.target.value })} /></Field>
+                    <Field label="Uniform Code"><TextInput value={role.uniformCode} placeholder="e.g. BLU-CRS-01" onChange={(e) => update(role.id, { uniformCode: e.target.value })} /></Field>
                   </div>
 
                   <p className="mt-8 text-sm font-medium">Shift Configuration</p>
