@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { PopupModal } from "@/components/ui/popup-modal";
-import { RemoveButton } from "./ui";
+import { TrashButton } from "./ui";
 
-export const ZONE_LOCKED = "Zone can not be deleted after assigning a Supervisor or applicants to it";
+export const ZONE_LOCKED = "Zone can not be removed after assigning a supervisor or applicants to it";
 
 /** Remove Zone, the same in Create event, Edit event and the Zones tab: off with a reason, or a confirm pop-up. */
 export function RemoveZone({
@@ -19,12 +19,11 @@ export function RemoveZone({
   const [asking, setAsking] = useState(false);
   return (
     <>
-      <RemoveButton
+      <TrashButton
+        label="Remove zone"
         onClick={() => setAsking(true)}
         off={locked ? ZONE_LOCKED : last ? "An event needs at least one zone" : undefined}
-      >
-        Remove Zone
-      </RemoveButton>
+      />
       <PopupModal
         open={asking}
         onClose={() => setAsking(false)}

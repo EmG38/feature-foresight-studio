@@ -15,7 +15,7 @@ import {
   type RoleErrors,
   type ZoneRoleNeed,
 } from "@/lib/create-event/types";
-import { DashedAdd, Field, RemoveButton, Select, TextInput } from "./ui";
+import { DashedAdd, Field, Select, TextInput, TrashButton } from "./ui";
 
 type ZoneFields = Pick<DraftZone, "name" | "zoneManager" | "supervisorId" | "roles">;
 
@@ -251,9 +251,7 @@ function RoleCard({
           R{index + 1}
         </span>
         <p className="min-w-0 flex-1 truncate text-sm font-medium">{label}</p>
-        <RemoveButton onClick={onRemove} off={locked ? ROLE_LOCKED : undefined}>
-          Remove Role
-        </RemoveButton>
+        <TrashButton label="Remove role" onClick={onRemove} off={locked ? ROLE_LOCKED : undefined} />
         <button
           type="button"
           aria-label={open ? `Collapse ${label}` : `Expand ${label}`}
@@ -294,7 +292,6 @@ function RoleCard({
             />
           </Field>
           {(["male", "female"] as const).map((g) => {
-            const left = cap && picked ? cap[g] - used[g] - need[g] : undefined;
             const err = seen(g) || need[g] < assigned[g] ? errors[g] : undefined;
             return (
               <Field
@@ -310,24 +307,11 @@ function RoleCard({
                   step={1}
                   value={need[g] || ""}
                   placeholder="0"
+                  disabled={!picked}
                   invalid={!!err || (totalSeen && !!errors.total)}
                   onBlur={() => touch(g)}
                   onChange={(e) => onChange(setZoneRoleCount(need, g, Number(e.target.value)))}
                 />
-                {!err && (
-                  <p
-                    className={cn(
-                      "mt-1 text-xs",
-                      left !== undefined && left < 0 ? "text-destructive" : "text-neutral-muted",
-                    )}
-                  >
-                    {left === undefined
-                      ? need.role
-                        ? "Pick a shift first"
-                        : "Pick a role first"
-                      : `${left} left${assigned[g] ? ` · ${assigned[g]} assigned` : ""}`}
-                  </p>
-                )}
               </Field>
             );
           })}

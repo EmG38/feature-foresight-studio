@@ -285,7 +285,7 @@ function Suggestions({
       >
         <RoleHeader
           role={r.role}
-          needed={need}
+          count={{ filled: r.filled, quota: r.quota }}
           bare={!panel && people.length === 0}
           select={
             <SelectRows

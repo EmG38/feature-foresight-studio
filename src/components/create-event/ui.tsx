@@ -5,6 +5,7 @@ import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { ActionButton, WhyOff } from "@/components/ui/why-off";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 /** Shared building blocks so every Create Event step matches the Figma screens. */
@@ -57,6 +58,33 @@ export function RemoveButton({ children, onClick, off }: { children: ReactNode; 
     <ActionButton variant="danger-outline" size="ds-xs" off={off} onClick={onClick}>
       <Trash2 /> {children}
     </ActionButton>
+  );
+}
+
+/**
+ * Delete zone / delete role from the Figma zone card: a trash icon only, grey and red on hover.
+ * Off, it turns lighter and its tooltip says why; on, the tooltip names the action.
+ */
+export function TrashButton({ label, onClick, off }: { label: string; onClick: () => void; off?: string | undefined }) {
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span tabIndex={off ? 0 : -1} className={cn("inline-flex rounded-lg", off && "cursor-not-allowed")}>
+            <button
+              type="button"
+              aria-label={label}
+              disabled={!!off}
+              onClick={onClick}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-neutral-muted transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:text-neutral-subtle/60"
+            >
+              <Trash2 className="h-[18px] w-[18px]" />
+            </button>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent className="bg-neutral-950 px-3 py-2 text-white">{off ?? label}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 
@@ -135,11 +163,3 @@ export const TextInput = forwardRef<HTMLInputElement, ComponentProps<typeof Inpu
 );
 TextInput.displayName = "TextInput";
 
-/** After a blocked save: bring the first field with an error into view and focus it. */
-export function scrollToFirstError(root: ParentNode = document) {
-  requestAnimationFrame(() => {
-    const el = root.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]');
-    el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    if (el?.matches("input, button")) el.focus({ preventScroll: true });
-  });
-}

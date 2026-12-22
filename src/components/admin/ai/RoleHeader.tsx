@@ -6,8 +6,8 @@ import { RoleName } from "./RoleName";
 
 interface Props {
   role: string;
-  /** How many more people the role needs; 0 shows "Filled". Leave out where it doesn't apply. */
-  needed?: number;
+  /** Filled out of needed, shown as "3/5"; green with "Filled" once complete. Leave out where it doesn't apply. */
+  count?: { filled: number; quota: number } | undefined;
   /** Leave out when the section doesn't fold. */
   open?: boolean;
   onToggle?: () => void;
@@ -19,20 +19,28 @@ interface Props {
   select?: ReactNode;
 }
 
-/** The plain role header of every AI view: "Usher · 2 needed" or "Usher ✓ Filled", nothing else. */
-export function RoleHeader({ role, needed, open, onToggle, bare = false, panel, select }: Props) {
+/** The plain role header of every AI view: "Usher · 3/5" or "Usher · 5/5 ✓ Filled", nothing else. */
+export function RoleHeader({ role, count, open, onToggle, bare = false, panel, select }: Props) {
   const title = (
     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
       <span className="text-[15px] font-semibold text-[#111827]">
         {panel && `${panel.zone} · `}
         <RoleName role={role} />
       </span>
-      {needed === 0 ? (
+      {count && count.quota > 0 && (
+        <span
+          className={cn(
+            "text-sm tabular-nums",
+            count.filled >= count.quota ? "font-medium text-success" : "text-neutral-muted",
+          )}
+        >
+          · {Math.min(count.filled, count.quota)}/{count.quota}
+        </span>
+      )}
+      {count && count.quota > 0 && count.filled >= count.quota && (
         <Chip tone="success">
           <CircleCheck className="h-3.5 w-3.5" /> Filled
         </Chip>
-      ) : (
-        needed && <span className="text-sm text-neutral-muted">· {needed} needed</span>
       )}
     </span>
   );

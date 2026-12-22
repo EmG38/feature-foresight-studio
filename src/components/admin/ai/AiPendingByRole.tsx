@@ -259,7 +259,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
       >
         <RoleHeader
           role={b.role}
-          needed={need}
+          count={{ filled: b.filled, quota: b.quota }}
           bare={!panel && (!isOpen || (nested && need === 0))}
           panel={
             panel
@@ -363,7 +363,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
                     .map((b) => (
                       <li key={b.key}>
                         <Chip>
-                          <RoleName role={b.role} /> · {b.quota - b.filled} needed
+                          <RoleName role={b.role} /> · {b.filled}/{b.quota}
                         </Chip>
                       </li>
                     ))}

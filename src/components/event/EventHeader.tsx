@@ -4,7 +4,13 @@ import { cn } from "@/lib/utils";
 import { EVENT_NAME, EVENT_TABS, type EventTab } from "@/lib/event";
 
 /** Breadcrumb, the event banner with Edit Event, and the event's tabs: the same above every tab. */
-export function EventHeader({ active }: { active: EventTab }) {
+export function EventHeader({
+  active,
+  zone,
+}: {
+  active: EventTab;
+  /** A zone's own page under the Zones tab. */ zone?: string | undefined;
+}) {
   return (
     <>
       <header className="px-8 pt-4">
@@ -16,7 +22,21 @@ export function EventHeader({ active }: { active: EventTab }) {
           <span className="text-neutral-subtle">/</span>
           <span>Ongoing</span>
           <span className="text-neutral-subtle">/</span>
-          <span className="font-medium text-primary">{EVENT_NAME}</span>
+          {zone ? (
+            <>
+              <span>{EVENT_NAME}</span>
+              <span className="text-neutral-subtle">/</span>
+              <Link to="/zones" search={{}} className="hover:text-primary">
+                Zones
+              </Link>
+              <span className="text-neutral-subtle">/</span>
+              <span aria-current="page" className="font-medium text-primary">
+                {zone}
+              </span>
+            </>
+          ) : (
+            <span className="font-medium text-primary">{EVENT_NAME}</span>
+          )}
         </nav>
         <div className="mt-4 flex flex-wrap items-center gap-4 rounded-2xl bg-sidebar-gradient px-6 py-5 text-sidebar-accent-foreground">
           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-pill bg-background text-lg font-semibold text-primary-hover">

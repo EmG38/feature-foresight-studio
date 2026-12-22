@@ -37,7 +37,7 @@ const COLUMNS: ColumnDef[] = [
   { key: "rating", label: "Rating", hiddenByDefault: true },
 ];
 
-/** Manual Joined table: everyone accepted, with their zone or a "No zone" chip (RS 9.4). */
+/** Manual Joined table: everyone accepted, with their zone or "No zone" as plain text (RS 9.4). */
 export function ManualJoinedTable({ joined, placed, only }: Props) {
   const navigate = useNavigate();
   const { groups, tags, assignZone, unassignZone, removeJoined, editRole } = useCrewMatch();
@@ -186,13 +186,7 @@ export function ManualJoinedTable({ joined, placed, only }: Props) {
                   )}
                   {show("zone") && (
                     <td className="px-3 py-3">
-                      {zone ? (
-                        zone
-                      ) : kept ? (
-                        <Chip>Kept without zone</Chip>
-                      ) : (
-                        <Chip tone="warning">No zone</Chip>
-                      )}
+                      {zone ?? (kept ? "Kept without zone" : "No zone")}
                     </td>
                   )}
                   {show("date") && (

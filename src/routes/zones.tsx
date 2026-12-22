@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ActionButton } from "@/components/ui/why-off";
 import { dsToast } from "@/components/ui/ds-toast";
 import { PopupModal } from "@/components/ui/popup-modal";
-import { scrollToFirstError } from "@/components/create-event/ui";
+import { scrollToFirstError } from "@/lib/create-event/scroll";
 import { supervisorChoices } from "@/lib/create-event/from-crew";
 import { useZonePlan, type PlanZone } from "@/lib/zone-plan/context";
 import { assignedIn, zoneCrew } from "@/lib/zone-plan/crew";
@@ -135,175 +135,177 @@ function ZonesPage() {
 
   return (
     <AdminShell active="events">
-      <EventHeader active="Zones" />
+      <EventHeader active="Zones" zone={listed?.name} />
       {listed ? (
         <section className="px-8 pb-8 pt-6">
-          <ZoneApplicants zone={listed} onBack={() => navigate({ search: {} })} />
+          <ZoneApplicants zone={listed} />
         </section>
       ) : (
-      <section className="px-8 pt-6">
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="text-[22px] font-semibold leading-8">Event Zones</h2>
-          <ActionButton variant="neutral" size="ds-md" off={busy} onClick={add}>
-            <Plus /> Add Zone
-          </ActionButton>
-        </div>
-        <div className="mt-5 flex flex-col gap-3">
-          {all.map((zone) => {
-            const isOpen = editing?.draft.id === zone.id;
-            const shown = isOpen ? editing.draft : zone;
-            const isNew = isOpen && editing.mode === "add";
-            return (
-              <section
-                key={zone.id}
-                className="overflow-hidden rounded-card border border-border bg-card shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
-              >
-                <div
-                  className={cn(
-                    "flex items-center gap-3 bg-muted/60 px-5 py-3",
-                    isOpen && "border-b border-border",
-                  )}
+        <section className="px-8 pt-6">
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="text-[22px] font-semibold leading-8">Event Zones</h2>
+            <ActionButton variant="neutral" size="ds-md" off={busy} onClick={add}>
+              <Plus /> Add Zone
+            </ActionButton>
+          </div>
+          <div className="mt-5 flex flex-col gap-3">
+            {all.map((zone) => {
+              const isOpen = editing?.draft.id === zone.id;
+              const shown = isOpen ? editing.draft : zone;
+              const isNew = isOpen && editing.mode === "add";
+              return (
+                <section
+                  key={zone.id}
+                  className="overflow-hidden rounded-card border border-border bg-card shadow-[0_1px_2px_rgba(16,24,40,0.04)]"
                 >
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => !isNew && open(zone)}
-                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  <div
+                    className={cn(
+                      "flex items-center gap-3 bg-muted/60 px-5 py-3",
+                      isOpen && "border-b border-border",
+                    )}
                   >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-background text-xs font-medium text-primary">
-                      {shown.badge}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">
-                        {isNew ? `Zone ${zones.length + 1}` : shown.name || "Untitled zone"}
-                      </span>
-                      <span className="block truncate text-xs text-neutral-muted">
-                        {shown.type}
-                      </span>
-                    </span>
-                  </button>
-                  {!isOpen && (
-                    <span className="rounded-lg bg-muted px-2.5 py-1 text-xs text-neutral-muted">
-                      Total Staff: {String(zoneHeadcount(zone)).padStart(2, "0")}
-                    </span>
-                  )}
-                  {!isNew && (
-                    <Button
-                      variant="neutral"
-                      size="ds-xs"
-                      type="button"
-                      onClick={() => (busy ? dsToast("info", busy) : navigate({ search: { list: zone.id } }))}
-                    >
-                      View Applicants List
-                    </Button>
-                  )}
-                  {isOpen && !isNew && (
-                    <RemoveZone
-                      locked={isLocked(zone)}
-                      last={zones.length === 1}
-                      onRemove={() => {
-                        setZones((x) => x.filter((z) => z.id !== zone.id));
-                        close();
-                        dsToast("success", `${zone.name} removed`);
-                      }}
-                    />
-                  )}
-                  {!isNew && (
                     <button
                       type="button"
-                      aria-label={isOpen ? `Close ${zone.name}` : `Edit ${zone.name}`}
-                      onClick={() => open(zone)}
-                      className="rounded-lg p-1 text-neutral-muted hover:bg-background"
+                      aria-expanded={isOpen}
+                      onClick={() => !isNew && open(zone)}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
                     >
-                      <ChevronDown
-                        className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")}
-                      />
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-background text-xs font-medium text-primary">
+                        {shown.badge}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">
+                          {isNew ? `Zone ${zones.length + 1}` : shown.name || "Untitled zone"}
+                        </span>
+                        <span className="block truncate text-xs text-neutral-muted">
+                          {shown.type}
+                        </span>
+                      </span>
                     </button>
-                  )}
-                </div>
-                {isOpen && (
-                  <div className="px-5 py-6">
-                    <ZoneBody
-                      zone={editing.draft}
-                      capacity={capacity}
-                      usedElsewhere={usedElsewhere(zone.id)}
-                      assigned={assignedIn(crew, zone.id)}
-                      otherNames={others.map((z) => z.name)}
-                      supervisors={supervisorChoices(pool, [...others, editing.draft], zone.id)}
-                      showAll={showAll}
-                      onChange={(patch) =>
-                        setEditing((e) => (e ? { ...e, draft: { ...e.draft, ...patch } } : e))
-                      }
-                    />
+                    {!isOpen && (
+                      <span className="rounded-lg bg-muted px-2.5 py-1 text-xs text-neutral-muted">
+                        Total Staff: {String(zoneHeadcount(zone)).padStart(2, "0")}
+                      </span>
+                    )}
+                    {!isNew && (
+                      <Button
+                        variant="neutral"
+                        size="ds-xs"
+                        type="button"
+                        onClick={() =>
+                          busy ? dsToast("info", busy) : navigate({ search: { list: zone.id } })
+                        }
+                      >
+                        View Applicants List
+                      </Button>
+                    )}
+                    {isOpen && !isNew && (
+                      <RemoveZone
+                        locked={isLocked(zone)}
+                        last={zones.length === 1}
+                        onRemove={() => {
+                          setZones((x) => x.filter((z) => z.id !== zone.id));
+                          close();
+                          dsToast("success", `${zone.name} removed`);
+                        }}
+                      />
+                    )}
+                    {!isNew && (
+                      <button
+                        type="button"
+                        aria-label={isOpen ? `Close ${zone.name}` : `Edit ${zone.name}`}
+                        onClick={() => open(zone)}
+                        className="rounded-lg p-1 text-neutral-muted hover:bg-background"
+                      >
+                        <ChevronDown
+                          className={cn("h-4 w-4 transition-transform", isOpen && "rotate-180")}
+                        />
+                      </button>
+                    )}
                   </div>
-                )}
-              </section>
-            );
-          })}
-        </div>
-        <section className="mt-6 max-w-xl overflow-hidden rounded-card border border-border bg-card">
-          <h3 className="px-5 py-3.5 text-sm font-semibold">Zone Map</h3>
-          <div className="relative h-64 border-t border-border bg-[linear-gradient(#eef0f4_1px,transparent_1px),linear-gradient(90deg,#eef0f4_1px,transparent_1px)] bg-[size:28px_28px]">
-            <span className="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-pill bg-destructive text-white shadow">
-              <MapPin className="h-4 w-4" />
-            </span>
+                  {isOpen && (
+                    <div className="px-5 py-6">
+                      <ZoneBody
+                        zone={editing.draft}
+                        capacity={capacity}
+                        usedElsewhere={usedElsewhere(zone.id)}
+                        assigned={assignedIn(crew, zone.id)}
+                        otherNames={others.map((z) => z.name)}
+                        supervisors={supervisorChoices(pool, [...others, editing.draft], zone.id)}
+                        showAll={showAll}
+                        onChange={(patch) =>
+                          setEditing((e) => (e ? { ...e, draft: { ...e.draft, ...patch } } : e))
+                        }
+                      />
+                    </div>
+                  )}
+                </section>
+              );
+            })}
           </div>
-        </section>
-        {editing ? (
-          <div className="sticky bottom-0 z-10 -mx-8 mt-8 flex items-center justify-between gap-4 border-t border-border bg-background px-8 py-3">
-            <div>
-              <p className="text-sm font-medium">
-                {editing.mode === "add"
-                  ? `Adding Zone ${zones.length + 1}`
-                  : `Editing ${original?.name ?? editing.draft.name}`}
-              </p>
-              {(editing.mode === "add" || dirty) && (
-                <span className="mt-1 inline-block rounded-pill bg-warning-0 px-3 py-0.5 text-xs font-medium text-warning-500">
-                  {editing.mode === "add" ? "New zone" : "Unsaved changes"}
-                </span>
-              )}
+          <section className="mt-6 max-w-xl overflow-hidden rounded-card border border-border bg-card">
+            <h3 className="px-5 py-3.5 text-sm font-semibold">Zone Map</h3>
+            <div className="relative h-64 border-t border-border bg-[linear-gradient(#eef0f4_1px,transparent_1px),linear-gradient(90deg,#eef0f4_1px,transparent_1px)] bg-[size:28px_28px]">
+              <span className="absolute left-1/2 top-1/2 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-pill bg-destructive text-white shadow">
+                <MapPin className="h-4 w-4" />
+              </span>
             </div>
-            <div className="flex gap-2">
-              <Button
-                variant="neutral"
-                size="ds-md"
-                className="px-5"
-                type="button"
-                onClick={() =>
-                  (dirty && editing.mode === "edit") ||
-                  (editing.mode === "add" && !same(editing.draft, blank(editing.draft)))
-                    ? setDiscarding(true)
-                    : close()
-                }
-              >
-                Cancel
-              </Button>
-              <div
-                onClick={
-                  problem
-                    ? () => {
-                        setShowAll(true);
-                        scrollToFirstError();
-                      }
-                    : undefined
-                }
-              >
-                <ActionButton
-                  variant="brand"
+          </section>
+          {editing ? (
+            <div className="sticky bottom-0 z-10 -mx-8 mt-8 flex items-center justify-between gap-4 border-t border-border bg-background px-8 py-3">
+              <div>
+                <p className="text-sm font-medium">
+                  {editing.mode === "add"
+                    ? `Adding Zone ${zones.length + 1}`
+                    : `Editing ${original?.name ?? editing.draft.name}`}
+                </p>
+                {(editing.mode === "add" || dirty) && (
+                  <span className="mt-1 inline-block rounded-pill bg-warning-0 px-3 py-0.5 text-xs font-medium text-warning-500">
+                    {editing.mode === "add" ? "New zone" : "Unsaved changes"}
+                  </span>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="neutral"
                   size="ds-md"
                   className="px-5"
-                  off={problem ?? (dirty ? undefined : "No changes yet")}
-                  onClick={save}
+                  type="button"
+                  onClick={() =>
+                    (dirty && editing.mode === "edit") ||
+                    (editing.mode === "add" && !same(editing.draft, blank(editing.draft)))
+                      ? setDiscarding(true)
+                      : close()
+                  }
                 >
-                  {editing.mode === "add" ? "Add Zone" : "Save Changes"}
-                </ActionButton>
+                  Cancel
+                </Button>
+                <div
+                  onClick={
+                    problem
+                      ? () => {
+                          setShowAll(true);
+                          scrollToFirstError();
+                        }
+                      : undefined
+                  }
+                >
+                  <ActionButton
+                    variant="brand"
+                    size="ds-md"
+                    className="px-5"
+                    off={problem ?? (dirty ? undefined : "No changes yet")}
+                    onClick={save}
+                  >
+                    {editing.mode === "add" ? "Add Zone" : "Save Changes"}
+                  </ActionButton>
+                </div>
               </div>
             </div>
-          </div>
-        ) : (
-          <div className="h-8" />
-        )}
-      </section>
+          ) : (
+            <div className="h-8" />
+          )}
+        </section>
       )}
       <PopupModal
         open={discarding}

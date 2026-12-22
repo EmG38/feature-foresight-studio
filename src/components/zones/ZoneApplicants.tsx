@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeftRight, ChevronLeft, Plus, SlidersHorizontal, Star } from "lucide-react";
+import { ArrowLeftRight, Plus, SlidersHorizontal, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { dsToast } from "@/components/ui/ds-toast";
@@ -14,7 +14,7 @@ import { assignBlock, zoneCrew, type CrewMember } from "@/lib/zone-plan/crew";
 import { cn } from "@/lib/utils";
 
 const shiftName = (capacity: RoleCapacity[], role: string, shiftId: string) =>
-  capacity.find((c) => c.name === role)?.shifts.find((s) => s.id === shiftId)?.label ?? "No shift";
+  capacity.find((c) => c.name === role)?.shifts.find((s) => s.id === shiftId)?.slot || "No shift";
 
 function Avatar({ name, className }: { name: string; className?: string }) {
   return (
@@ -30,7 +30,7 @@ function Avatar({ name, className }: { name: string; className?: string }) {
 }
 
 /** A zone's own page in the Zones tab: its supervisor and the applicants assigned to it. */
-export function ZoneApplicants({ zone, onBack }: { zone: PlanZone; onBack: () => void }) {
+export function ZoneApplicants({ zone }: { zone: PlanZone }) {
   const { crew, roles, zones, setZones, supervisors, assign, unassign } = useZonePlan();
   const capacity = capacityOf(roles);
   const [query, setQuery] = useState("");
@@ -49,7 +49,11 @@ export function ZoneApplicants({ zone, onBack }: { zone: PlanZone; onBack: () =>
     setZones((list) =>
       list.map((z) =>
         z.id === zone.id
-          ? { ...z, supervisorId: id, zoneManager: supervisors.find((s) => s.id === id)?.name ?? "" }
+          ? {
+              ...z,
+              supervisorId: id,
+              zoneManager: supervisors.find((s) => s.id === id)?.name ?? "",
+            }
           : z,
       ),
     );
@@ -67,14 +71,7 @@ export function ZoneApplicants({ zone, onBack }: { zone: PlanZone; onBack: () =>
 
   return (
     <div>
-      <button
-        type="button"
-        onClick={onBack}
-        className="flex items-center gap-1 rounded-lg text-[22px] font-semibold leading-8 hover:text-primary"
-      >
-        <ChevronLeft className="h-5 w-5" /> {zone.name}
-      </button>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <SearchBox
           value={query}
           onChange={(v) => {
@@ -103,7 +100,10 @@ export function ZoneApplicants({ zone, onBack }: { zone: PlanZone; onBack: () =>
           <Select
             label="Role"
             value={roleFilter}
-            options={[{ value: "all", label: "All roles" }, ...zone.roles.map((r) => r.role).filter((r, i, a) => r && a.indexOf(r) === i)]}
+            options={[
+              { value: "all", label: "All roles" },
+              ...zone.roles.map((r) => r.role).filter((r, i, a) => r && a.indexOf(r) === i),
+            ]}
             onChange={(v) => {
               setRoleFilter(v);
               setPage(0);
@@ -122,19 +122,37 @@ export function ZoneApplicants({ zone, onBack }: { zone: PlanZone; onBack: () =>
       )}
 
       <section className="mt-4 flex flex-wrap items-center gap-3 rounded-card border border-border bg-card px-5 py-4">
-        <Avatar name={supervisor?.name ?? "?"} className={cn("h-11 w-11 text-sm", !supervisor && "bg-muted text-neutral-subtle")} />
+        <Avatar
+          name={supervisor?.name ?? "?"}
+          className={cn("h-11 w-11 text-sm", !supervisor && "bg-muted text-neutral-subtle")}
+        />
         <div className="min-w-0 flex-1">
           <p className="text-xs text-neutral-muted">Supervisor</p>
-          <p className={cn("truncate text-sm font-medium", !supervisor && "font-normal text-neutral-muted")}>
+          <p
+            className={cn(
+              "truncate text-sm font-medium",
+              !supervisor && "font-normal text-neutral-muted",
+            )}
+          >
             {supervisor?.name ?? "Not assigned yet"}
           </p>
         </div>
         {supervisor && (
-          <Button variant="danger-outline" size="ds-36" type="button" onClick={() => setSupervisorLeaving(true)}>
+          <Button
+            variant="danger-outline"
+            size="ds-36"
+            type="button"
+            onClick={() => setSupervisorLeaving(true)}
+          >
             Unassign
           </Button>
         )}
-        <Button variant="brand-outline" size="ds-36" type="button" onClick={() => setPickingSupervisor(true)}>
+        <Button
+          variant="brand-outline"
+          size="ds-36"
+          type="button"
+          onClick={() => setPickingSupervisor(true)}
+        >
           {supervisor ? "Change Supervisor" : "Assign Supervisor"}
         </Button>
       </section>
@@ -143,11 +161,13 @@ export function ZoneApplicants({ zone, onBack }: { zone: PlanZone; onBack: () =>
         <table className="w-full min-w-[720px] border-collapse text-left text-sm">
           <thead>
             <tr className="bg-muted text-xs">
-              {["ID", "Staff / Applicant", "Role", "Shift", "Gender", "Rating", "Action"].map((h) => (
-                <th key={h} className="px-4 py-3 font-medium">
-                  {h}
-                </th>
-              ))}
+              {["ID", "Staff / Applicant", "Role", "Shift", "Gender", "Rating", "Action"].map(
+                (h) => (
+                  <th key={h} className="px-4 py-3 font-medium">
+                    {h}
+                  </th>
+                ),
+              )}
             </tr>
           </thead>
           <tbody>
@@ -170,7 +190,12 @@ export function ZoneApplicants({ zone, onBack }: { zone: PlanZone; onBack: () =>
                   </span>
                 </td>
                 <td className="px-4 py-3">
-                  <Button variant="danger-outline" size="ds-xs" type="button" onClick={() => setLeaving(m)}>
+                  <Button
+                    variant="danger-outline"
+                    size="ds-xs"
+                    type="button"
+                    onClick={() => setLeaving(m)}
+                  >
                     Unassign
                   </Button>
                 </td>
@@ -254,7 +279,9 @@ export function ZoneApplicants({ zone, onBack }: { zone: PlanZone; onBack: () =>
         onClose={() => setPickingSupervisor(false)}
         current={supervisor}
         choices={supervisors.filter(
-          (s) => s.id !== zone.supervisorId && !zones.some((z) => z.id !== zone.id && z.supervisorId === s.id),
+          (s) =>
+            s.id !== zone.supervisorId &&
+            !zones.some((z) => z.id !== zone.id && z.supervisorId === s.id),
         )}
         onPick={(id) => {
           setSupervisor(id);
@@ -284,7 +311,8 @@ export function ZoneApplicants({ zone, onBack }: { zone: PlanZone; onBack: () =>
         }}
       >
         <Note>
-          Allocation status: Assigned → <span className="font-medium text-foreground">Unassigned</span>
+          Allocation status: Assigned →{" "}
+          <span className="font-medium text-foreground">Unassigned</span>
         </Note>
       </PopupModal>
       <PopupModal
@@ -292,7 +320,9 @@ export function ZoneApplicants({ zone, onBack }: { zone: PlanZone; onBack: () =>
         onClose={() => setSupervisorLeaving(false)}
         tone="danger"
         title="Confirm un-assignment"
-        lead={supervisor && <ProfileCard name={supervisor.name} sub={`Supervisor · ${zone.name}`} />}
+        lead={
+          supervisor && <ProfileCard name={supervisor.name} sub={`Supervisor · ${zone.name}`} />
+        }
         description="Are you sure you want to unassign this supervisor from their zone?"
         confirmLabel="Unassign"
         onConfirm={() => {
@@ -383,7 +413,10 @@ function AssignApplicants({
           value={shift}
           options={[
             { value: "all", label: role === "zone" ? "This zone's shifts" : "All shifts" },
-            ...shifts.map((s) => ({ value: s.id, label: [s.label, s.slot].filter(Boolean).join(" · ") })),
+            ...shifts.map((s) => ({
+              value: s.id,
+              label: [s.label, s.slot].filter(Boolean).join(" · "),
+            })),
           ]}
           onChange={setShift}
         />
@@ -425,7 +458,9 @@ function AssignApplicants({
                 <label
                   className={cn(
                     "flex items-center gap-3 rounded-xl border border-border px-3 py-2.5",
-                    off ? "cursor-not-allowed bg-muted/60 text-neutral-subtle" : "cursor-pointer hover:border-primary-soft",
+                    off
+                      ? "cursor-not-allowed bg-muted/60 text-neutral-subtle"
+                      : "cursor-pointer hover:border-primary-soft",
                     picked.has(m.id) && "border-primary bg-primary-subtle/40",
                   )}
                 >
@@ -486,9 +521,15 @@ function SupervisorPicker({
       onConfirm={() => next && onPick(next.id)}
     >
       {choices.length === 0 ? (
-        <p className="rounded-xl bg-muted px-4 py-8 text-center font-medium">No Available Supervisor</p>
+        <p className="rounded-xl bg-muted px-4 py-8 text-center font-medium">
+          No Available Supervisor
+        </p>
       ) : (
-        <div role="radiogroup" aria-label="Supervisor" className="flex max-h-72 flex-col gap-2 overflow-y-auto">
+        <div
+          role="radiogroup"
+          aria-label="Supervisor"
+          className="flex max-h-72 flex-col gap-2 overflow-y-auto"
+        >
           {choices.map((s) => (
             <button
               key={s.id}
@@ -498,7 +539,9 @@ function SupervisorPicker({
               onClick={() => setPicked(s.id)}
               className={cn(
                 "flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left",
-                picked === s.id ? "border-primary bg-primary-subtle/40" : "border-border hover:border-primary-soft",
+                picked === s.id
+                  ? "border-primary bg-primary-subtle/40"
+                  : "border-border hover:border-primary-soft",
               )}
             >
               <Avatar name={s.name} />
