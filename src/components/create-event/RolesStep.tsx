@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { roleTotal, type DraftRole, type Shift } from "@/lib/create-event/types";
-import { DashedAdd, Field, RemoveButton, Select, StepFooter, StepHeading, Toggle, TextInput } from "./ui";
+import { DashedAdd, Field, Select, StepFooter, StepHeading, Toggle, TextInput, TrashButton } from "./ui";
 
 const SHIFT_SLOTS = ["Morning", "Afternoon", "Night"] as const;
 
@@ -97,7 +97,7 @@ export function RolesStep({
                 <span className="text-xs text-primary">R{roleIndex + 1}</span>
                 <span className="h-4 w-px bg-border" />
                 <p className="flex-1 text-sm font-medium">{role.name || "New role"}</p>
-                <RemoveButton onClick={() => removeRole(role.id)}>Remove Role</RemoveButton>
+                <TrashButton label="Remove role" onClick={() => removeRole(role.id)} />
                 <button type="button" aria-label={open ? "Collapse role" : "Expand role"} aria-expanded={open} onClick={() => setOpen(!open)} className="rounded-lg p-1 text-neutral-muted hover:bg-muted">
                   <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
                 </button>
@@ -167,7 +167,7 @@ export function RolesStep({
                       </div>
 
                       <div className="mt-5 flex justify-center">
-                        <RemoveButton off={role.shifts.length === 1 ? "A role needs at least one shift" : undefined} onClick={() => { update(role.id, { shifts: role.shifts.filter((s) => s.id !== shift.id) }); setShiftIdx(0); }}>Remove Shift</RemoveButton>
+                        <TrashButton label="Remove shift" off={role.shifts.length === 1 ? "A role needs at least one shift" : undefined} onClick={() => { update(role.id, { shifts: role.shifts.filter((s) => s.id !== shift.id) }); setShiftIdx(0); }} />
                       </div>
                     </div>
                   )}

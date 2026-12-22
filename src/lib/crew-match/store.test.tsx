@@ -81,4 +81,37 @@ describe("Crew Match shared context", () => {
       "Declined two shift confirmations",
     );
   });
+
+  it("Saving zones sets the AI quotas, renames zones and places the picked supervisor", () => {
+    const { result, rerender } = renderHook(() => useCrewMatch(), { wrapper: CrewMatchProvider });
+    const g = result.current.groups[0]!;
+    const sup = [...result.current.joined, ...result.current.placed].find(
+      (e) => e.role === "Supervisor" && !("zone" in e && e.zone === g.zone),
+    )!;
+    act(() =>
+      result.current.syncZones([
+        {
+          id: g.id,
+          name: "Main Gate",
+          area: g.area,
+          roles: [
+            { role: "Usher", count: 4 },
+            { role: "Usher", count: 2 },
+          ],
+          supervisorId: sup.candidate.id,
+        },
+      ]),
+    );
+    rerender();
+    const [only] = result.current.groups;
+    expect(result.current.groups).toHaveLength(1);
+    expect(only!.zone).toBe("Main Gate");
+    expect(only!.roles.find((r) => r.role === "Usher")!.quota).toBe(6);
+    expect(only!.roles.find((r) => r.role === "Supervisor")).toMatchObject({ quota: 1, filled: 1 });
+    expect(result.current.placed.find((m) => m.candidate.id === sup.candidate.id)!.zone).toBe(
+      "Main Gate",
+    );
+    // Nobody is left in a zone that's gone.
+    expect(result.current.placed.every((m) => m.zone === "Main Gate")).toBe(true);
+  });
 });

@@ -20,7 +20,7 @@ import {
   type Role,
   type ZoneGroup,
 } from "./data";
-import { CrewMatchContext } from "./context";
+import { CrewMatchContext, type ZoneSync } from "./context";
 import { scenarioData, type ScenarioId } from "./scenarios";
 import type { Tags } from "./tags";
 
@@ -363,7 +363,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
   const removeJoined = (ids: string[], reason: string) => leaveEvent(ids, reason, "removed");
   const rejectJoined = (ids: string[], reason: string) => leaveEvent(ids, reason, "rejected");
 
-  const assignZone = (ids: string[], groupId: string) => {
+  const assignZone = (ids: string[], groupId: string, opts?: { quiet?: boolean }) => {
     const g = groups.find((x) => x.id === groupId);
     if (!g) return;
     const prev = snapshot();
@@ -413,14 +413,15 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setGroups(gs);
     setJoined(keepJoined);
     setPlaced([...fromJoined, ...nextPlaced]);
-    notify(
-      `${crew(moved.length)} assigned to ${g.zone}`,
-      prev,
-      skipped ? `${skipped} skipped: ${g.zone} has no places for their role` : undefined,
-    );
+    if (!opts?.quiet)
+      notify(
+        `${crew(moved.length)} assigned to ${g.zone}`,
+        prev,
+        skipped ? `${skipped} skipped: ${g.zone} has no places for their role` : undefined,
+      );
   };
 
-  const unassignZone = (ids: string[]) => {
+  const unassignZone = (ids: string[], opts?: { quiet?: boolean }) => {
     const prev = snapshot();
     const want = new Set(ids);
     const back = placed.filter((m) => want.has(m.candidate.id));
@@ -438,12 +439,99 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
       })),
       ...x,
     ]);
-    notify(
-      back.length === 1
-        ? `${back[0]!.candidate.name} unassigned`
-        : `${crew(back.length)} unassigned`,
-      prev,
+    if (!opts?.quiet)
+      notify(
+        back.length === 1
+          ? `${back[0]!.candidate.name} unassigned`
+          : `${crew(back.length)} unassigned`,
+        prev,
+      );
+  };
+
+  const syncZones = (plan: ZoneSync[]) => {
+    const rename = new Map<string, string>();
+    for (const g of groups) {
+      const z = plan.find((p) => p.id === g.id);
+      if (z && z.name !== g.zone) rename.set(g.zone, z.name);
+    }
+    const live = new Set(plan.map((z) => z.name));
+    let pl: MovedEntry[] = placed.map((m) => {
+      const to = m.zone ? rename.get(m.zone) : undefined;
+      return to ? { ...m, zone: to } : m;
+    });
+    // People left in a removed zone, or a supervisor no longer picked, go back to Joined without a zone.
+    const out = pl.filter(
+      (m) =>
+        (m.zone && !live.has(m.zone)) ||
+        (m.role === "Supervisor" &&
+          plan.find((z) => z.name === m.zone)?.supervisorId !== m.candidate.id),
     );
+    pl = pl.filter((m) => !out.includes(m));
+    let jn: JoinedEntry[] = [
+      ...out.map((m) => ({
+        candidate: m.candidate,
+        role: m.role as Role,
+        date: m.date,
+        ...carried(m),
+      })),
+      ...joined,
+    ];
+    const now = new Date();
+    for (const z of plan) {
+      const id = z.supervisorId;
+      if (!id || pl.some((m) => m.candidate.id === id && m.zone === z.name)) continue;
+      const there = pl.find((m) => m.candidate.id === id);
+      if (there) {
+        pl = pl.map((m) => (m === there ? { ...m, zone: z.name } : m));
+        continue;
+      }
+      const j = jn.find((x) => x.candidate.id === id);
+      if (!j) continue;
+      jn = jn.filter((x) => x !== j);
+      pl = [
+        {
+          candidate: j.candidate,
+          zone: z.name,
+          role: "Supervisor",
+          shift: j.shift,
+          date: now,
+          ...carried(j),
+        },
+        ...pl,
+      ];
+    }
+    const gs: ZoneGroup[] = plan.map((z, i) => {
+      const old = groups.find((g) => g.id === z.id);
+      const totals = new Map<string, number>();
+      for (const r of z.roles)
+        if (r.role && r.role !== "Supervisor")
+          totals.set(r.role, (totals.get(r.role) ?? 0) + r.count);
+      const filled = (role: string) =>
+        pl.filter((m) => m.zone === z.name && m.role === role).length;
+      return {
+        id: z.id,
+        zone: z.name,
+        area: old?.area ?? z.area,
+        shift: old?.shift ?? groups[i % Math.max(groups.length, 1)]?.shift ?? "Morning",
+        roles: [
+          ...[...totals].map(([role, quota]) => ({
+            id: `${z.id}:${role}`,
+            role: role as Role,
+            quota,
+            filled: filled(role),
+          })),
+          {
+            id: `${z.id}:Supervisor`,
+            role: "Supervisor" as Role,
+            quota: 1,
+            filled: filled("Supervisor"),
+          },
+        ],
+      };
+    });
+    setGroups(gs);
+    setPlaced(pl);
+    setJoined(jn);
   };
 
   const keepWithoutZone = (ids: string[]) => {
@@ -562,6 +650,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         rejectJoined,
         assignZone,
         unassignZone,
+        syncZones,
         editRole,
         keepWithoutZone,
         bringBack,

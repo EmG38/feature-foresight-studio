@@ -3,6 +3,16 @@ import type { ScenarioId } from "./scenarios";
 import type { JoinedEntry, MovedEntry, PendingRoleGroup, Role, ZoneGroup } from "./data";
 import type { Tags } from "./tags";
 
+/** One zone as the Zones tab saves it. */
+export interface ZoneSync {
+  id: string;
+  name: string;
+  area: string;
+  /** Places per role, summed over the zone's role + shift cards. */
+  roles: { role: string; count: number }[];
+  supervisorId?: string | undefined;
+}
+
 export interface CrewMatchState {
   groups: ZoneGroup[];
   pending: PendingRoleGroup[];
@@ -48,9 +58,14 @@ export interface CrewMatchState {
   /** Joined: like removeJoined, but they go to Rejected (Reject by score). */
   rejectJoined: (ids: string[], reason: string) => void;
   /** Joined: put these people in this zone (moves them if they already have one). */
-  assignZone: (ids: string[], groupId: string) => void;
-  /** Joined: take these people out of their zone; they stay joined with "No zone". */
-  unassignZone: (ids: string[]) => void;
+  assignZone: (ids: string[], groupId: string, opts?: { quiet?: boolean }) => void;
+  /** Joined: take these people out of their zone; they stay joined with "No zone". quiet: the caller shows its own toast. */
+  unassignZone: (ids: string[], opts?: { quiet?: boolean }) => void;
+  /**
+   * The Zones tab / Edit event saved the event's zones: each zone's role places become the AI's
+   * quotas, renames follow, and each zone's picked supervisor takes its one Supervisor place.
+   */
+  syncZones: (plan: ZoneSync[]) => void;
   /** Joined: move these people to another role and shift. Anyone whose zone lacks the role loses the zone. */
   editRole: (ids: string[], change: { role: Role; shift: string }) => void;
   /** Joined: leave these people without a zone on purpose. They stop counting as over capacity. */

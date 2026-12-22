@@ -209,21 +209,52 @@ function CrewMatchPage() {
               </button>
             ))}
           </div>
-          {tab === "Joined" && !aiOn && (
-            <div className="ml-auto flex items-center gap-5" aria-label="Check-in on the event day">
-              <p className="flex items-baseline gap-1.5 text-success">
-                <span className="text-xl font-semibold tabular-nums">{checkedIn}</span>
-                <span className="text-xs font-medium">Checked-in</span>
-              </p>
-              <span className="h-8 w-px bg-border" />
-              <p className="flex items-baseline gap-1.5 text-warning-500">
-                <span className="text-xl font-semibold tabular-nums">
-                  {counts.Joined - checkedIn}
-                </span>
-                <span className="text-xs font-medium">Not Checked-in</span>
-              </p>
-            </div>
-          )}
+          <div className="ml-auto flex items-center gap-6">
+            {tab === "Joined" && !aiOn && (
+              <div
+                className="hidden items-center gap-5 min-[1200px]:flex"
+                aria-label="Check-in on the event day"
+              >
+                <p className="flex items-baseline gap-1.5 text-success">
+                  <span className="text-xl font-semibold tabular-nums">{checkedIn}</span>
+                  <span className="text-xs font-medium">Checked-in</span>
+                </p>
+                <span className="h-8 w-px bg-border" />
+                <p className="flex items-baseline gap-1.5 text-warning-500">
+                  <span className="text-xl font-semibold tabular-nums">
+                    {counts.Joined - checkedIn}
+                  </span>
+                  <span className="text-xs font-medium">Not Checked-in</span>
+                </p>
+              </div>
+            )}
+            {tab === "Pending" && (
+              <AiTriggerButton
+                onClick={() =>
+                  proposal === 2 ? enterAi({ tab: "Pending", mode: "zones" }) : setSetupOpen(true)
+                }
+                off={
+                  aiOn
+                    ? "AI mode is already on"
+                    : pendingCount === 0
+                      ? "No pending applicants"
+                      : undefined
+                }
+              >
+                Suggest with AI
+              </AiTriggerButton>
+            )}
+            {tab === "Joined" && (
+              <AiTriggerButton
+                onClick={() => enterAi({ tab: "Joined" })}
+                off={
+                  aiOn ? "AI mode is already on" : counts.Joined === 0 ? "No crew yet" : undefined
+                }
+              >
+                Split into zones with AI
+              </AiTriggerButton>
+            )}
+          </div>
         </div>
         <div className="mt-6">
           {tab === "Pending" && !aiOn && (
@@ -232,22 +263,6 @@ function CrewMatchPage() {
               pending={pending}
               actions={
                 <>
-                  <AiTriggerButton
-                    onClick={() =>
-                      proposal === 2
-                        ? enterAi({ tab: "Pending", mode: "zones" })
-                        : setSetupOpen(true)
-                    }
-                    off={
-                      aiOn
-                        ? "AI mode is already on"
-                        : pendingCount === 0
-                          ? "No pending applicants"
-                          : undefined
-                    }
-                  >
-                    Suggest with AI
-                  </AiTriggerButton>
                   <ActionButton
                     variant="brand-outline"
                     size="ds-md"
@@ -305,18 +320,6 @@ function CrewMatchPage() {
                 only={showOver ? over.ids : undefined}
                 actions={
                   <>
-                    <AiTriggerButton
-                      onClick={() => enterAi({ tab: "Joined" })}
-                      off={
-                        aiOn
-                          ? "AI mode is already on"
-                          : counts.Joined === 0
-                            ? "No crew yet"
-                            : undefined
-                      }
-                    >
-                      Split into zones with AI
-                    </AiTriggerButton>
                     <ExportAll count={counts.Joined} />
                   </>
                 }
