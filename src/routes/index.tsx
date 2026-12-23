@@ -34,7 +34,7 @@ import { AiZoneSuggestions } from "@/components/admin/ai/AiZoneSuggestions";
 import { ManualJoinedTable } from "@/components/admin/ai/ManualJoinedTable";
 import { SuggestSetupDialog, type SuggestMode } from "@/components/admin/ai/SuggestSetupDialog";
 import { AiIntro } from "@/components/admin/ai/AiIntro";
-import { forgetIntros, introSeen, markIntroSeen, type IntroKind } from "@/lib/prototype/intro";
+import { forgetIntros, introHidden, type IntroKind } from "@/lib/prototype/intro";
 import { OneZoneBanner } from "@/components/admin/ai/OneZoneBanner";
 import { OverCapacityBanner } from "@/components/admin/ai/OverCapacityBanner";
 import { useAiView } from "@/components/admin/ai/useAiView";
@@ -83,7 +83,7 @@ function CrewMatchPage() {
   // The 3-step intro: shown the first time each AI starts, and again from "How it works".
   const [intro, setIntro] = useState<{ kind: IntroKind; go: () => void } | null>(null);
   const withIntro = (kind: IntroKind, go: () => void) => {
-    if (introSeen(kind)) go();
+    if (introHidden(kind)) go();
     else setIntro({ kind, go });
   };
   const [ai, setAiRaw] = useState<AiState>(zone ? { tab: "Joined" } : null);
@@ -448,12 +448,8 @@ function CrewMatchPage() {
         <AiIntro
           kind={intro.kind}
           open
-          onClose={() => {
-            markIntroSeen(intro.kind);
-            setIntro(null);
-          }}
+          onClose={() => setIntro(null)}
           onStart={() => {
-            markIntroSeen(intro.kind);
             setIntro(null);
             intro.go();
           }}

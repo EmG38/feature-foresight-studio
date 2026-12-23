@@ -156,7 +156,7 @@ const SHOWCASE_FILLED: Shares = {
  */
 const NORMAL_FILLED: Shares = {
   "z1-main": { Supervisor: 1, Usher: 0.3, Security: 0.35 },
-  "z2-logistics": { Traffic: 0.3, Cleaner: 0.3 },
+  "z2-logistics": { Traffic: 0.2, Cleaner: 0.3 },
   "z3-vip": { Supervisor: 1, Guard: 0.3, Host: 0.3 },
   "z4-media": { Supervisor: 1, Photographer: 0.3, Security: 0.3 },
   "z5-food": { Usher: 0.25, Cleaner: 0.25 },

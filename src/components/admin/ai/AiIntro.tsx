@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PopupModal } from "@/components/ui/popup-modal";
 import { cn } from "@/lib/utils";
-import { INTRO_STEPS, type IntroKind } from "@/lib/prototype/intro";
+import { INTRO_STEPS, introHidden, setIntroHidden, type IntroKind } from "@/lib/prototype/intro";
 
 /**
  * The first time someone starts the AI: a walkthrough, one step per screen, each with a moving
@@ -22,6 +22,7 @@ export function AiIntro({
   onStart: () => void;
 }) {
   const steps = INTRO_STEPS[kind];
+  const [hide, setHide] = useState(() => introHidden(kind));
   const [at, setAt] = useState({ i: 0, dir: 1 });
   const last = at.i === steps.length - 1;
   const go = (dir: number) =>
@@ -59,9 +60,23 @@ export function AiIntro({
       divider={false}
       footer={
         <div className="flex items-center gap-3">
-          <Button variant="brand-text" type="button" onClick={onStart} className="mr-auto px-0">
-            Skip
-          </Button>
+          <div className="mr-auto flex items-center gap-5">
+            <Button variant="brand-text" type="button" onClick={onStart} className="px-0">
+              Skip
+            </Button>
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-neutral-muted">
+              <input
+                type="checkbox"
+                checked={hide}
+                onChange={(e) => {
+                  setHide(e.target.checked);
+                  setIntroHidden(kind, e.target.checked);
+                }}
+                className="h-4 w-4 accent-primary"
+              />
+              Don&apos;t show again
+            </label>
+          </div>
           <Button
             variant="brand-outline"
             type="button"

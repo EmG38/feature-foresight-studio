@@ -670,7 +670,7 @@ describe("expanded mock data", () => {
       for (const r of rest) {
         expect(r.role).not.toBe("Supervisor");
         expect(r.quota).toBeGreaterThanOrEqual(80);
-        expect(r.quota).toBeLessThanOrEqual(100);
+        expect(r.quota).toBeLessThanOrEqual(150);
       }
     }
     const applied = MOCK_PENDING.reduce((n, pg) => n + pg.candidates.length, 0);
@@ -701,5 +701,18 @@ describe("expanded mock data", () => {
         for (const r of z.roles.filter((x) => x.role !== "Supervisor"))
           expect(r.candidates.length).toBe(r.quota - r.filled);
     }
+  });
+  it("Normal: Traffic · Morning needs 120, so the AI suggests 50, 50, then 20", () => {
+    const d = scenarioData("normal");
+    const z2 = d.groups.find((g) => g.id === "z2-logistics")!;
+    const traffic = z2.roles.find((r) => r.role === "Traffic")!;
+    expect(openSlots(traffic)).toBe(120);
+    const plan = pendingByZone(d.groups, d.pending, suggestForZones(d.groups, d.pending));
+    const row = plan.zones
+      .find((z) => z.group.id === z2.id)!
+      .roles.find((r) => r.role === "Traffic")!;
+    expect(row.candidates).toHaveLength(120);
+    const role = roleShiftPlaces(d.groups, d.joined).find((x) => x.key === "Traffic·Morning")!;
+    expect(role.quota - role.filled).toBe(120);
   });
 });

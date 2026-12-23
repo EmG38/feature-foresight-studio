@@ -1,18 +1,30 @@
 /** Which AI intro this is: picking applicants (Pending) or splitting crew into zones (Joined). */
 export type IntroKind = "pending" | "joined";
 
-// Kept in memory only, never saved in the browser: after every page load the walkthrough opens
-// again the first time each AI starts. Closing or finishing it keeps it shut until the next load;
-// "How it works" opens it at any time.
-const seen = new Set<IntroKind>();
+// The walkthrough opens every time an AI starts, unless "Don't show again" was ticked. Only that
+// choice is saved in the browser.
+const key = (k: IntroKind) => `proline-ai-intro-hide:${k}`;
 
-export const introSeen = (k: IntroKind) => seen.has(k);
+export const introHidden = (k: IntroKind) => {
+  try {
+    return localStorage.getItem(key(k)) === "1";
+  } catch {
+    return false;
+  }
+};
 
-/** Reset demo data: the walkthrough opens again the next time the AI starts. */
-export const forgetIntros = () => seen.clear();
+export const setIntroHidden = (k: IntroKind, hide: boolean) => {
+  try {
+    if (hide) localStorage.setItem(key(k), "1");
+    else localStorage.removeItem(key(k));
+  } catch {
+    // Private mode: it just keeps showing.
+  }
+};
 
-export const markIntroSeen = (k: IntroKind) => {
-  seen.add(k);
+/** Reset demo data: the walkthrough shows again. */
+export const forgetIntros = () => {
+  for (const k of ["pending", "joined"] as const) setIntroHidden(k, false);
 };
 
 /** One screen per step: a short title and one line. */

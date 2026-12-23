@@ -658,7 +658,8 @@ const QUOTA: Record<string, Partial<Record<Role, number>>> = {
   // Two roles per zone (plus its supervisor), each with well over 50 places still open, so the
   // AI always shows a full batch of 50 and a next one.
   "z1-main": { Usher: 180, Security: 100 },
-  "z2-logistics": { Traffic: 90, Cleaner: 90 },
+  // Traffic: 150 places, 30 filled, so 120 open: batches of 50, 50 and 20.
+  "z2-logistics": { Traffic: 150, Cleaner: 90 },
   "z3-vip": { Guard: 90, Host: 100 },
   "z4-media": { Photographer: 80, Security: 100 },
   "z5-food": { Usher: 90, Cleaner: 90 },

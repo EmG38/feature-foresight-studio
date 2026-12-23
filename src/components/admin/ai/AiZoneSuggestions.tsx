@@ -20,8 +20,14 @@ import {
   type PlacementTarget,
 } from "./ApproveDialog";
 import { BatchTable } from "./BatchTable";
-import { NextBatch } from "./NextBatch";
-import { BATCH } from "@/lib/crew-match/batch";
+import { BatchTag, NextBatch } from "./NextBatch";
+import {
+  addBatch,
+  batchView,
+  startBatch,
+  swapBatch,
+  type BatchState,
+} from "@/lib/crew-match/batch";
 import { toastReshuffled, type Reshuffler } from "./reshuffle";
 import { AiToolbar } from "./AiToolbar";
 import { AssignDialog, BulkToolbar, SelectRows } from "./BulkToolbar";
@@ -188,7 +194,7 @@ function Suggestions({
     return m;
   }, [preview]);
   // At most 50 suggestions per zone role at a time, kept until that batch is decided.
-  const batches = useRef(new Map<string, { ids: Set<string>; n: number }>());
+  const batches = useRef(new Map<string, BatchState>());
   const [, setBatchRun] = useState(0);
   /**
    * Who is suggested for one zone role. A role in two shifts takes the people who joined for its
@@ -218,24 +224,17 @@ function Suggestions({
     const every = suggestedAll(g, r);
     let x = batches.current.get(key);
     if (!x) {
-      x = { ids: new Set(every.slice(0, BATCH).map((s) => s.c.id)), n: 1 };
+      x = startBatch(every.map((s) => s.c.id));
       batches.current.set(key, x);
     }
-    const ids = x.ids;
-    const rows = every.filter((s) => ids.has(s.c.id));
-    const after = every.length - rows.length;
-    return { rows, n: x.n, of: x.n + Math.ceil(after / BATCH), more: after > 0, after };
+    const st = x;
+    return { ...batchView(every, (s) => s.c.id, st), from: (id: string) => st.of.get(id) ?? 1 };
   };
-  const nextBatch = (g: ZoneGroup, r: RoleGroup) => {
+  /** "Suggest next 50" (adds to the table) or Reshuffle (swaps who is waiting). */
+  const changeBatch = (g: ZoneGroup, r: RoleGroup, how: typeof addBatch) => {
     const key = `${g.id}:${r.id}`;
-    batches.current.set(key, {
-      ids: new Set(
-        suggestedAll(g, r)
-          .slice(0, BATCH)
-          .map((s) => s.c.id),
-      ),
-      n: (batches.current.get(key)?.n ?? 0) + 1,
-    });
+    const ids = suggestedAll(g, r).map((s) => s.c.id);
+    batches.current.set(key, how(ids, batches.current.get(key) ?? startBatch(ids)));
     setBatchRun((n) => n + 1);
   };
   const all = groups.flatMap((g) =>
@@ -397,13 +396,21 @@ function Suggestions({
             shiftOf={() => slotShift(r, g)}
             joinedOf={joinedOf}
             zone={g}
+            {...(batch.n > 1
+              ? {
+                  badge: (c: Candidate) =>
+                    batch.from(c.id) < batch.n ? <BatchTag n={batch.from(c.id)} /> : null,
+                }
+              : {})}
           />
         )}
-        {isOpen && batch.more && !needle && (
+        {isOpen && !needle && (
           <NextBatch
-            left={batch.rows.length}
-            next={Math.min(BATCH, batch.after)}
-            onNext={() => nextBatch(g, r)}
+            waiting={batch.rows.length}
+            after={batch.after}
+            full={openSlots(r) === 0}
+            onNext={() => changeBatch(g, r, addBatch)}
+            onSwap={() => changeBatch(g, r, swapBatch)}
           />
         )}
       </section>

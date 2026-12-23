@@ -6,7 +6,6 @@ import { RoleName } from "./RoleName";
 import { ACCEPT_NOTICE } from "@/lib/crew-match/notify";
 import { ChevronRight } from "lucide-react";
 import { summarize, summaryKey, summaryLine } from "@/lib/crew-match/summary";
-import { SelectAllCheckbox } from "./BulkToolbar";
 import { PopupModal, ProfileCard } from "@/components/ui/popup-modal";
 import { HeadsUpNote } from "@/components/admin/TierChip";
 import { fireConfetti } from "@/lib/confetti";
@@ -321,7 +320,7 @@ export function ApproveDialog({
           {checking ? (
             <Summary targets={last2.targets} skip={skip} onSkip={setSkip} />
           ) : (
-            many && <Summary targets={going} />
+            many && <Summary targets={going} place={place} />
           )}
           {!single && flagged + low > 0 && (
             <HeadsUpNote plain>
@@ -377,16 +376,19 @@ const shiftOfTarget = (t: ApproveTarget) =>
   t.shift ?? t.c.shift ?? applicantMeta(t.c.id, t.c.score).shift;
 
 /**
- * Who will be accepted or assigned: one row per zone (with its roles under it) or, without zones,
- * one row per role. With onSkip every row has a checkbox, all checked at first: unchecking one
- * leaves those people where they are this time.
+ * Who will be accepted or assigned. With onSkip (Accept all / Assign all) it's a list with one
+ * checkbox per zone, or per role without zones, all checked at first: unchecking one leaves those
+ * people where they are this time. The roles show as one plain line under each zone. Without it,
+ * it's plain text: "Zone 1 · Usher · Morning · 12 applicants".
  */
 function Summary({
   targets,
+  place = false,
   skip,
   onSkip,
 }: {
   targets: ApproveTarget[];
+  place?: boolean;
   skip?: Set<string>;
   onSkip?: (s: Set<string>) => void;
 }) {
@@ -394,9 +396,23 @@ function Summary({
   const groups = summarize(
     targets.map((t) => ({ zone: t.zone, role: t.role, shift: shiftOfTarget(t) })),
   );
+  if (!onSkip) {
+    const who = place ? crew : applicants;
+    return (
+      <ul className="flex flex-col gap-1 text-left text-sm text-[#344054]">
+        {groups.flatMap((g) =>
+          g.lines.map((l) => (
+            <li key={l.key}>
+              {byZone && `${g.name} · `}
+              <RoleName role={l.role} /> · {l.shift} · {who(l.n)}
+            </li>
+          )),
+        )}
+      </ul>
+    );
+  }
   const off = skip ?? new Set<string>();
   const toggle = (keys: string[], on: boolean) => {
-    if (!onSkip) return;
     const next = new Set(off);
     for (const k of keys) {
       if (on) next.delete(k);
@@ -408,72 +424,39 @@ function Summary({
     <ul className="divide-y divide-[#EAECF0] overflow-hidden rounded-xl border border-[#EAECF0] text-left">
       {groups.map((g) => {
         const keys = g.lines.map((l) => l.key);
-        const onKeys = keys.filter((k) => !off.has(k));
-        const n = g.lines.filter((l) => !off.has(l.key)).reduce((s, l) => s + l.n, 0);
-        // By zone, each of its roles is its own line to skip; by role the row is the role.
-        const nested = byZone && !!onSkip;
+        const on = keys.every((k) => !off.has(k));
         return (
-          <li key={g.key} className="p-3">
-            <label className={cn("flex items-center gap-3", onSkip && "cursor-pointer")}>
-              {onSkip && (
-                <SelectAllCheckbox
-                  label={`${n > 0 ? "Skip" : "Include"} ${g.name}`}
-                  selected={onKeys.length}
-                  total={keys.length}
-                  onChange={() => toggle(keys, onKeys.length < keys.length)}
-                />
-              )}
+          <li key={g.key}>
+            <label className="flex cursor-pointer items-center gap-3 p-3">
+              <input
+                type="checkbox"
+                aria-label={`${on ? "Skip" : "Include"} ${g.name}`}
+                checked={on}
+                onChange={() => toggle(keys, !on)}
+                className="h-4 w-4 shrink-0 accent-primary"
+              />
               <span className="min-w-0 flex-1">
                 <span
                   className={cn(
                     "block text-sm font-medium text-[#121212]",
-                    n === 0 && "text-neutral-muted",
+                    !on && "text-neutral-muted",
                   )}
                 >
                   {byZone ? g.name : <RoleName role={g.name} />}
                 </span>
-                {!nested && (
-                  <span className="block truncate text-xs text-neutral-muted">
-                    {summaryLine(g, byZone)}
-                  </span>
-                )}
+                <span className="block text-xs text-neutral-muted">
+                  {summaryLine(g, byZone, g.lines.length)}
+                </span>
               </span>
               <span
                 className={cn(
                   "text-sm font-semibold tabular-nums text-[#121212]",
-                  n === 0 && "text-neutral-muted",
+                  !on && "text-neutral-muted",
                 )}
               >
-                {n}
+                {on ? g.n : 0}
               </span>
             </label>
-            {nested && (
-              <ul className="mt-2 flex flex-col gap-2 pl-7">
-                {g.lines.map((l) => {
-                  const on = !off.has(l.key);
-                  return (
-                    <li key={l.key}>
-                      <label className="flex cursor-pointer items-center gap-3 text-sm text-[#344054]">
-                        <input
-                          type="checkbox"
-                          aria-label={`${on ? "Skip" : "Include"} ${l.role} · ${l.shift} in ${g.name}`}
-                          checked={on}
-                          onChange={() => toggle([l.key], !on)}
-                          className="h-4 w-4 accent-primary"
-                        />
-                        <span className={cn("flex-1", !on && "text-neutral-muted")}>
-                          <RoleName role={l.role} />
-                          <span className="text-neutral-muted"> · {l.shift}</span>
-                        </span>
-                        <span className={cn("tabular-nums", !on && "text-neutral-muted")}>
-                          {on ? l.n : 0}
-                        </span>
-                      </label>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
           </li>
         );
       })}
@@ -512,8 +495,8 @@ function RoleFields({
       <Select label="Select shift" value={shift} options={SHIFTS} onChange={onShift} />
       {zoneField}
       {role && shift && (
-        <div className="rounded-xl bg-primary-subtle/70 p-3">
-          <p className="flex flex-wrap items-center gap-2 font-medium">
+        <div>
+          <p className="flex flex-wrap items-center gap-2 text-sm text-[#344054]">
             {from.length === 1 ? from[0] : "Current roles"}
             <ChevronRight className="h-4 w-4 text-neutral-muted" /> {role}
             <span>

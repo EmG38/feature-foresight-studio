@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { forgetIntros, introSeen, markIntroSeen } from "./intro";
+import { forgetIntros, introHidden, setIntroHidden } from "./intro";
 
 describe("AI walkthrough", () => {
-  it("is remembered in memory only, never in the browser", () => {
+  it("shows every time until Don't show again is ticked; Reset demo data shows it again", () => {
     localStorage.clear();
-    expect(introSeen("pending")).toBe(false);
-    markIntroSeen("pending");
-    expect(introSeen("pending")).toBe(true);
-    expect(introSeen("joined")).toBe(false);
-    expect(localStorage.length).toBe(0);
+    expect(introHidden("pending")).toBe(false);
+    setIntroHidden("pending", true);
+    expect(introHidden("pending")).toBe(true);
+    expect(introHidden("joined")).toBe(false);
+    setIntroHidden("pending", false);
+    expect(introHidden("pending")).toBe(false);
+    setIntroHidden("joined", true);
     forgetIntros();
-    expect(introSeen("pending")).toBe(false);
+    expect(introHidden("joined")).toBe(false);
   });
 });

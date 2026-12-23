@@ -19,8 +19,14 @@ import {
 } from "@/lib/crew-match/data";
 import { ApproveDialog, type ApproveTarget } from "./ApproveDialog";
 import { BatchTable } from "./BatchTable";
-import { NextBatch } from "./NextBatch";
-import { BATCH } from "@/lib/crew-match/batch";
+import { BatchTag, NextBatch } from "./NextBatch";
+import {
+  addBatch,
+  batchView,
+  startBatch,
+  swapBatch,
+  type BatchState,
+} from "@/lib/crew-match/batch";
 import { toastReshuffled, type Reshuffler } from "./reshuffle";
 import { AiToolbar } from "./AiToolbar";
 import { BulkToolbar, SelectRows } from "./BulkToolbar";
@@ -115,7 +121,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
   const rounds = useRef(0);
   // The AI suggests at most 50 people per role at a time. Each role's batch is fixed once shown;
   // "Suggest next 50" takes the next ones once this batch is decided.
-  const batches = useRef(new Map<string, { ids: Set<string>; n: number }>());
+  const batches = useRef(new Map<string, BatchState>());
   const [, setBatchRun] = useState(0);
   useImperativeHandle(handle, () => ({
     // Only who is still in Pending takes part, so accepted and rejected people never move.
@@ -175,23 +181,23 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
 
   /** The batch on screen for a role: its first 50 suggestions, kept until it is decided. */
   const batchOf = (b: Block) => {
-    if (b.spare) return { rows: b.candidates, n: 1, of: 1, more: false };
+    if (b.spare) return { rows: b.candidates, n: 1, of: 1, after: 0, more: false, from: () => 1 };
+    const ids = b.candidates.map((c) => c.id);
     let x = batches.current.get(b.key);
     if (!x) {
-      x = { ids: new Set(b.candidates.slice(0, BATCH).map((c) => c.id)), n: 1 };
+      x = startBatch(ids);
       batches.current.set(b.key, x);
     }
-    const ids = x.ids;
-    const rows = b.candidates.filter((c) => ids.has(c.id));
-    const after = b.candidates.length - rows.length;
-    return { rows, n: x.n, of: x.n + Math.ceil(after / BATCH), more: after > 0 };
+    const st = x;
+    return {
+      ...batchView(b.candidates, (c) => c.id, st),
+      from: (id: string) => st.of.get(id) ?? 1,
+    };
   };
-  const nextBatch = (b: Block) => {
-    const x = batches.current.get(b.key);
-    batches.current.set(b.key, {
-      ids: new Set(b.candidates.slice(0, BATCH).map((c) => c.id)),
-      n: (x?.n ?? 0) + 1,
-    });
+  /** "Suggest next 50" (adds to the table) or Reshuffle (swaps who is waiting). */
+  const changeBatch = (b: Block, how: typeof addBatch) => {
+    const ids = b.candidates.map((c) => c.id);
+    batches.current.set(b.key, how(ids, batches.current.get(b.key) ?? startBatch(ids)));
     setBatchRun((n) => n + 1);
   };
 
@@ -361,13 +367,21 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
             actions={rowMenu}
             zone={groups.find((g) => g.id === b.groupId)}
             {...(b.shift ? { shiftOf: () => b.shift } : {})}
+            {...(batch.n > 1
+              ? {
+                  badge: (c: Candidate) =>
+                    batch.from(c.id) < batch.n ? <BatchTag n={batch.from(c.id)} /> : null,
+                }
+              : {})}
           />
         )}
-        {isOpen && batch.more && !narrowed && (
+        {isOpen && !b.spare && !narrowed && (
           <NextBatch
-            left={batch.rows.length}
-            next={Math.min(BATCH, b.candidates.length - batch.rows.length)}
-            onNext={() => nextBatch(b)}
+            waiting={batch.rows.length}
+            after={batch.after}
+            full={need === 0}
+            onNext={() => changeBatch(b, addBatch)}
+            onSwap={() => changeBatch(b, swapBatch)}
           />
         )}
       </section>
