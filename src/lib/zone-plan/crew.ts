@@ -31,8 +31,13 @@ export function seedPlan(groups: ZoneGroup[], placed: MovedEntry[]) {
   const profiles: Record<string, Profile> = {};
   groups.forEach((g, gi) => {
     for (const need of zones[gi]?.roles ?? []) {
+      const slot = roles
+        .find((x) => x.name === need.role)
+        ?.shifts.find((sh) => sh.id === need.shiftId)?.shiftRole;
       placed
-        .filter((m) => m.zone === g.zone && m.role === need.role)
+        .filter(
+          (m) => m.zone === g.zone && m.role === need.role && (!m.shift || m.shift === slot),
+        )
         .forEach((m, i) => {
           profiles[m.candidate.id] = { gender: i < need.male ? "Male" : "Female", shiftId: need.shiftId };
         });

@@ -1,8 +1,8 @@
 import { cn } from "@/lib/utils";
 
 /** The Figma table look shared by Pending, Joined, Rejected, Removed and the zone lists. */
-export const TABLE_CARD = "overflow-x-auto rounded-xl border border-[#EAECF0] bg-white";
-export const TABLE_HEAD = "bg-[#F5F3FF] text-xs text-[#667085]";
+export const TABLE_CARD = "overflow-x-auto rounded-xl border border-[#E2E8F0] bg-white";
+export const TABLE_HEAD = "bg-[#F5F3FF] text-xs text-[#64748B]";
 export const HEAD_BG = "bg-[#F5F3FF]";
 /** Rows alternate white and a very light lavender; a picked row is purple. */
 export const rowTone = (picked: boolean) =>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Pagination } from "@/components/admin/Pagination";
 import { ArrowLeftRight, Plus, SlidersHorizontal, Star } from "lucide-react";
+import { RoleName } from "@/components/admin/ai/RoleName";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { dsToast } from "@/components/ui/ds-toast";
@@ -181,7 +182,9 @@ export function ZoneApplicants({ zone }: { zone: PlanZone }) {
                     <span className="font-medium">{m.name}</span>
                   </span>
                 </td>
-                <td className="px-4 py-3">{m.role}</td>
+                <td className="px-4 py-3">
+                  <RoleName role={m.role} />
+                </td>
                 <td className="px-4 py-3">{shiftName(capacity, m.role, m.shiftId)}</td>
                 <td className="px-4 py-3">{m.gender}</td>
                 <td className="px-4 py-3">
@@ -378,7 +381,7 @@ function AssignApplicants({
             { value: "all", label: role === "zone" ? "This zone's shifts" : "All shifts" },
             ...shifts.map((s) => ({
               value: s.id,
-              label: [s.label, s.slot].filter(Boolean).join(" · "),
+              label: s.slot || s.label,
             })),
           ]}
           onChange={setShift}

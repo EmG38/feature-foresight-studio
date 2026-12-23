@@ -257,16 +257,14 @@ export function ManualPendingTable({ pending, actions }: Props) {
                 })}
               </tbody>
             </table>
-            <div className="px-4">
-              <Pagination
-                total={rows.length}
-                page={current}
-                perPage={perPage}
-                onPage={setPage}
-                onPerPage={setPerPage}
-              />
-            </div>
           </div>
+          <Pagination
+            total={rows.length}
+            page={current}
+            perPage={perPage}
+            onPage={setPage}
+            onPerPage={setPerPage}
+          />
         </>
       )}
       {tagging.popup}

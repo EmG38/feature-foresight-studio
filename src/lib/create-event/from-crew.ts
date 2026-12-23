@@ -1,5 +1,5 @@
 import type { JoinedEntry, MovedEntry, ZoneGroup } from "@/lib/crew-match/data";
-import { SHIFTS } from "@/lib/crew-match/data";
+import { SHIFTS, slotShift } from "@/lib/crew-match/data";
 import type { DraftRole, DraftZone, Shift } from "./types";
 
 /** Illustrative split of a zone's places into males and females (the crew data has no gender). */
@@ -38,30 +38,48 @@ export function eventFromGroups(
     roles: g.roles
       .filter((r) => r.role !== "Supervisor")
       .map((r) => {
-        // Never fewer places than people already in the zone for the role.
-        const here = placed.filter((m) => m.zone === g.zone && m.role === r.role).length;
-        return { role: r.role, shiftId: "", ...split(Math.max(r.quota, here)) };
+        // Never fewer places than people already in the zone for the role and shift.
+        const at = slotShift(r, g);
+        const here = placed.filter(
+          (m) => m.zone === g.zone && m.role === r.role && (m.shift ?? at) === at,
+        ).length;
+        // The shift id is set below, once the role's shifts exist.
+        return { role: r.role, shiftId: at, ...split(Math.max(r.quota, here)) };
       }),
   }));
   const names = [...new Set(zones.flatMap((z) => z.roles.map((r) => r.role)))];
+  const order = (x: string) => SHIFTS.indexOf(x as (typeof SHIFTS)[number]);
   const roles: DraftRole[] = names.map((name, i) => {
     const needs = zones.flatMap((z) => z.roles).filter((r) => r.role === name);
+    // The shifts the zones use for this role, and at least two, so another can be picked.
+    const used = [...new Set(needs.map((r) => r.shiftId))].sort((x, y) => order(x) - order(y));
+    const slots =
+      used.length >= 2
+        ? used
+        : [...used, SHIFTS.find((x) => !used.includes(x)) ?? SHIFTS[0]];
+    // The role's maximum holds for each shift: the busiest shift sets it, plus a few spare.
+    const most = (k: "male" | "female") =>
+      Math.max(
+        0,
+        ...slots.map((sl) =>
+          needs.filter((r) => r.shiftId === sl).reduce((n, r) => n + r[k], 0),
+        ),
+      );
     return {
       id: `role-${i + 1}`,
       name,
-      male: needs.reduce((n, r) => n + r.male, 0) + 3,
-      female: needs.reduce((n, r) => n + r.female, 0) + 2,
+      male: most("male") + 3,
+      female: most("female") + 2,
       uniformCode: "",
-      // Two shifts per role; each shift is staffed with the role's headcount.
-      shifts: [
-        shift(`shift-${i + 1}-1`, SHIFTS[i % SHIFTS.length]!),
-        shift(`shift-${i + 1}-2`, SHIFTS[(i + 1) % SHIFTS.length]!),
-      ],
+      shifts: slots.map((sl, k) => shift(`shift-${i + 1}-${k + 1}`, sl)),
     };
   });
-  // The running event staffs every zone on each role's first shift.
+  // Each zone role takes the role's shift with the same name.
   for (const z of zones)
-    for (const r of z.roles) r.shiftId = roles.find((x) => x.name === r.role)?.shifts[0]?.id ?? "";
+    for (const r of z.roles)
+      r.shiftId =
+        roles.find((x) => x.name === r.role)?.shifts.find((sh) => sh.shiftRole === r.shiftId)?.id ??
+        "";
   return { roles, zones };
 }
 

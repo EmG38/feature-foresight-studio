@@ -49,6 +49,7 @@ import {
   type Role,
   type ZoneGroup,
   roleShift,
+  slotOf,
   slotShift,
   type RoleGroup,
 } from "@/lib/crew-match/data";
@@ -280,7 +281,7 @@ function Suggestions({
     next.set(by.id, g.id);
     setPlan(next);
     dsToast("success", `${by.name} replaces ${out.name}`, {
-      description: `${role} · ${g.zone}. Not sent until you assign.`,
+      description: `${roleShift(role, slotOf(g, role, shiftOf(out))?.shift ?? g.shift)} · ${g.zone}. Not sent until you assign.`,
       duration: 6000,
       action: { label: "Undo", onClick: () => setPlan(before) },
     });

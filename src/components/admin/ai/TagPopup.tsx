@@ -75,7 +75,8 @@ export function TagPopup({ ask, onClose }: { ask: TagAsk | null; onClose: () => 
         description={nothing ? undefined : "Are you sure you want to continue?"}
         cancelLabel="Cancel"
         confirmLabel="Delete"
-        {...(nothing ? {} : { onConfirm: () => finish(() => deleteTags(plan.ids)) })}
+        confirmOff={nothing ? "None of them has a tag to delete" : undefined}
+        onConfirm={() => finish(() => deleteTags(plan.ids))}
       />
     );
 
@@ -97,8 +98,10 @@ export function TagPopup({ ask, onClose }: { ask: TagAsk | null; onClose: () => 
       }
       cancelLabel="Cancel"
       confirmLabel="Save Tag"
-      confirmOff={name ? undefined : "Select a tag first"}
-      {...(nothing ? {} : { onConfirm: () => finish(() => saveTag(plan.ids, name)) })}
+      confirmOff={
+        nothing ? "None of them can be tagged here" : name ? undefined : "Select a tag first"
+      }
+      onConfirm={() => finish(() => saveTag(plan.ids, name))}
     >
       {!nothing && (
         <div className="flex flex-col gap-4">

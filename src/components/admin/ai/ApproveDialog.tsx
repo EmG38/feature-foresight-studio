@@ -234,7 +234,7 @@ export function ApproveDialog({
           <div className="flex flex-col gap-3">
             <ProfileCard
               name={single.c.name}
-              sub={`${place ? "Role" : "Requested role"}: ${single.role}${choices ? "" : single.zone ? ` · ${single.zone}` : noZone ? " · No zone" : ""}`}
+              sub={`${place ? "Role" : "Requested role"}: ${single.role}${single.shift ? ` · ${single.shift}` : ""}${choices ? "" : single.zone ? ` · ${single.zone}` : noZone ? " · No zone" : ""}`}
             />
             {single.c.headsUp && <HeadsUpNote>{single.c.headsUp}</HeadsUpNote>}
           </div>
@@ -457,7 +457,6 @@ function RoleFields({
               · {shift} {zone && ` · ${zone}`}
             </span>
           </p>
-          <p className="mt-1 text-neutral-muted">They'll be notified of the change.</p>
         </div>
       )}
     </div>
@@ -568,7 +567,7 @@ export function EditPlacementDialog({
       lead={
         <ProfileCard
           name={shown.c.name}
-          sub={`Role: ${shown.role} · ${shown.groupId ? `Suggested: ${nameOf(shown.groupId)}` : "No zone"}`}
+          sub={`Role: ${shown.role}${shown.shift ? ` · ${shown.shift}` : ""} · ${shown.groupId ? `Suggested: ${nameOf(shown.groupId)}` : "No zone"}`}
         />
       }
       description="They'll be notified of their zone, role and shift."

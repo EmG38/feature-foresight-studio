@@ -246,15 +246,15 @@ function RoleCard({
   const locked = assigned.male + assigned.female > 0;
   const picked = !!need.role && !!need.shiftId;
   return (
-    <section className="rounded-card border border-border bg-card">
-      <div className="flex items-center gap-3 rounded-t-card bg-muted/60 px-4 py-2.5">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-background text-xs font-medium text-primary">
+    <section className="rounded-2xl border border-border bg-card shadow-[0_1px_3px_#0000001a,0_1px_2px_-1px_#0000001a]">
+      <div className="flex h-14 items-center gap-3 rounded-t-2xl bg-[#F5F3FF] px-6">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FAFAFA] text-sm font-medium text-[#9645FF]">
           R{index + 1}
         </span>
-        <p className="flex min-w-0 flex-1 items-center gap-2 truncate text-sm font-medium">
+        <p className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium text-[#31237D]">
           <span className="truncate">{need.role || "New role"}</span>
           {shift && (
-            <span className="shrink-0 rounded-md bg-background px-1.5 py-0.5 text-xs font-normal text-neutral-muted">
+            <span className="shrink-0 rounded-md bg-white px-1.5 py-0.5 text-xs font-normal text-[#64748B]">
               {shift.slot || shift.label}
             </span>
           )}
@@ -267,12 +267,12 @@ function RoleCard({
           onClick={() => setOpen(!open)}
           className="rounded-lg p-1 text-neutral-muted hover:bg-background"
         >
-          <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
+          <ChevronDown className={cn("h-6 w-6 transition-transform", open && "rotate-180")} />
         </button>
       </div>
       {/* Hidden, not unmounted, so a collapsed card still keeps its errors for the scroll. */}
-      <div className={cn("border-t border-border p-4", !open && "hidden")}>
-        <div className="grid gap-4 sm:grid-cols-4">
+      <div className={cn("border-t border-border p-6", !open && "hidden")}>
+        <div className="grid gap-6 sm:grid-cols-4">
           <Field
             label="Role"
             required

@@ -3,7 +3,7 @@ import { Pagination } from "@/components/admin/Pagination";
 import { pageOf } from "@/lib/prototype/paging";
 import { HEAD_BG, TABLE_CARD, TABLE_HEAD, rowTone } from "@/lib/prototype/table-style";
 import { useEffect, useState, type ReactNode } from "react";
-import { notifyingIn } from "@/lib/crew-match/notify";
+import { ACCEPT_NOTICE, notifyingIn } from "@/lib/crew-match/notify";
 import { Star, UserMinus, UserX } from "lucide-react";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { applicantMeta } from "@/lib/crew-match/score";
@@ -159,117 +159,117 @@ export function MovedTable({ entries, kind, actions }: Props) {
       ) : rows.length === 0 ? (
         <NoMatches query={q} onClear={() => setQ("")} />
       ) : (
-        <div className={TABLE_CARD}>
-          <table className="w-full text-left text-sm">
-            <thead className={TABLE_HEAD}>
-              <tr>
-                <th className="w-10 px-4 py-3">
-                  <SelectAllCheckbox
-                    label="Select all"
-                    selected={picked}
-                    total={shown.length}
-                    onChange={() =>
-                      setSelected((s) => {
-                        const n = new Set(s);
-                        for (const e of shown)
-                          if (picked === shown.length) n.delete(e.candidate.id);
-                          else n.add(e.candidate.id);
-                        return n;
-                      })
-                    }
-                  />
-                </th>
-                {[
-                  "ID",
-                  "Staff / Applicant",
-                  ...(show("nationality") ? ["Nationality"] : []),
-                  ...columns.map((c) => c.title),
-                ].map((h) => (
-                  <th key={h} className="whitespace-nowrap px-4 py-3 font-medium">
-                    {h}
-                  </th>
-                ))}
-                <ManageColumns
-                  bg={HEAD_BG}
-                  columns={defs}
-                  hidden={hidden}
-                  onToggle={toggleColumn}
-                />
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((e) => (
-                <tr key={e.candidate.id} className={rowTone(selected.has(e.candidate.id))}>
-                  <td className="px-4 py-3">
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${e.candidate.name}`}
-                      checked={selected.has(e.candidate.id)}
+        <>
+          <div className={TABLE_CARD}>
+            <table className="w-full text-left text-sm">
+              <thead className={TABLE_HEAD}>
+                <tr>
+                  <th className="w-10 px-4 py-3">
+                    <SelectAllCheckbox
+                      label="Select all"
+                      selected={picked}
+                      total={shown.length}
                       onChange={() =>
                         setSelected((s) => {
                           const n = new Set(s);
-                          if (!n.delete(e.candidate.id)) n.add(e.candidate.id);
+                          for (const e of shown)
+                            if (picked === shown.length) n.delete(e.candidate.id);
+                            else n.add(e.candidate.id);
                           return n;
                         })
                       }
-                      className="h-4 w-4 accent-primary"
                     />
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">
-                    {e.candidate.staffId}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-primary-subtle text-xs font-semibold text-primary">
-                        {initials(e.candidate.name)}
-                      </div>
-                      <div>
-                        <span className="whitespace-nowrap font-medium">{e.candidate.name}</span>
-                        {kind === "rejected" && !e.zone && notifyingIn(e.date, now) && (
-                          <span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-neutral-muted">
-                            Notifying in {notifyingIn(e.date, now)} ·
-                            <button
-                              type="button"
-                              onClick={() => undoReject([e.candidate.id])}
-                              className="font-medium text-primary hover:underline"
-                            >
-                              Undo
-                            </button>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </td>
-                  {show("nationality") && (
-                    <td className="whitespace-nowrap px-4 py-3">{e.candidate.nationality}</td>
-                  )}
-                  {columns.map((c) => (
-                    <td
-                      key={c.title}
-                      title={c.truncate ? e.reason : undefined}
-                      className={cn(
-                        "px-4 py-3",
-                        c.truncate ? "max-w-[180px] truncate" : "whitespace-nowrap",
-                      )}
-                    >
-                      {c.value(e)}
-                    </td>
+                  </th>
+                  {[
+                    "ID",
+                    "Staff / Applicant",
+                    ...(show("nationality") ? ["Nationality"] : []),
+                    ...columns.map((c) => c.title),
+                  ].map((h) => (
+                    <th key={h} className="whitespace-nowrap px-4 py-3 font-medium">
+                      {h}
+                    </th>
                   ))}
-                  <ManageColumnsSpacer />
+                  <ManageColumns
+                    bg={HEAD_BG}
+                    columns={defs}
+                    hidden={hidden}
+                    onToggle={toggleColumn}
+                  />
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="px-4">
-            <Pagination
-              total={rows.length}
-              page={page}
-              perPage={perPage}
-              onPage={setPage}
-              onPerPage={setPerPage}
-            />
+              </thead>
+              <tbody>
+                {shown.map((e) => (
+                  <tr key={e.candidate.id} className={rowTone(selected.has(e.candidate.id))}>
+                    <td className="px-4 py-3">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${e.candidate.name}`}
+                        checked={selected.has(e.candidate.id)}
+                        onChange={() =>
+                          setSelected((s) => {
+                            const n = new Set(s);
+                            if (!n.delete(e.candidate.id)) n.add(e.candidate.id);
+                            return n;
+                          })
+                        }
+                        className="h-4 w-4 accent-primary"
+                      />
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-neutral-muted">
+                      {e.candidate.staffId}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-primary-subtle text-xs font-semibold text-primary">
+                          {initials(e.candidate.name)}
+                        </div>
+                        <div>
+                          <span className="whitespace-nowrap font-medium">{e.candidate.name}</span>
+                          {kind === "rejected" && !e.zone && notifyingIn(e.date, now) && (
+                            <span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-neutral-muted">
+                              Notifying in {notifyingIn(e.date, now)} ·
+                              <button
+                                type="button"
+                                onClick={() => undoReject([e.candidate.id])}
+                                className="font-medium text-primary hover:underline"
+                              >
+                                Undo
+                              </button>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    {show("nationality") && (
+                      <td className="whitespace-nowrap px-4 py-3">{e.candidate.nationality}</td>
+                    )}
+                    {columns.map((c) => (
+                      <td
+                        key={c.title}
+                        title={c.truncate ? e.reason : undefined}
+                        className={cn(
+                          "px-4 py-3",
+                          c.truncate ? "max-w-[180px] truncate" : "whitespace-nowrap",
+                        )}
+                      >
+                        {c.value(e)}
+                      </td>
+                    ))}
+                    <ManageColumnsSpacer />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </div>
+          <Pagination
+            total={rows.length}
+            page={page}
+            perPage={perPage}
+            onPage={setPage}
+            onPerPage={setPerPage}
+          />
+        </>
       )}
       <PopupModal
         open={popup === "back"}
@@ -279,7 +279,11 @@ export function MovedTable({ entries, kind, actions }: Props) {
             ? `Accept ${ids.length === 1 ? "this applicant" : applicants(ids.length)}?`
             : `Reactivate ${ids.length === 1 ? "this crew member" : crew(ids.length)}?`
         }
-        description="They move to Joined without a zone. Assign them a zone from Joined."
+        description={
+          kind === "rejected"
+            ? `They move to Joined without a zone. Assign them a zone from Joined. ${ACCEPT_NOTICE}`
+            : "They move to Joined without a zone. Assign them a zone from Joined."
+        }
         confirmLabel={back}
         onConfirm={() => {
           bringBack(kind, ids);

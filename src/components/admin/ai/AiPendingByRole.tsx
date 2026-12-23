@@ -289,7 +289,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
       >
         <RoleHeader
           role={b.role}
-          shift={b.shift}
+          shift={b.shift ?? groups.find((g) => g.id === b.groupId)?.shift}
           count={{ filled: b.filled, quota: b.quota }}
           suggested={b.spare ? undefined : batch.rows.length}
           batch={!b.spare && batch.of > 1 ? { n: batch.n, of: batch.of } : undefined}
@@ -404,7 +404,8 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
                     .map((b) => (
                       <li key={b.key}>
                         <Chip>
-                          <RoleName role={b.role} /> · {b.filled}/{b.quota}
+                          <RoleName role={b.role} />
+                          {b.shift && ` · ${b.shift}`} · {b.filled}/{b.quota}
                         </Chip>
                       </li>
                     ))}

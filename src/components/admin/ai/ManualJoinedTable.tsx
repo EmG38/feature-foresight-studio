@@ -143,142 +143,142 @@ export function ManualJoinedTable({ joined, placed, only, actions }: Props) {
       ) : rows.length === 0 ? (
         <NoMatches query={q} onClear={() => setQ("")} />
       ) : (
-        <div className={TABLE_CARD}>
-          <table className="w-full min-w-[1080px] text-sm [&_td]:whitespace-nowrap">
-            <thead className={TABLE_HEAD}>
-              <tr className="text-left">
-                <th className="w-12 px-4 py-3">
-                  <SelectAllCheckbox
-                    label="Select all"
-                    selected={onPage}
-                    total={shown.length}
-                    onChange={() =>
-                      setSelected((s) => {
-                        const n = new Set(s);
-                        for (const r of shown)
-                          if (onPage === shown.length) n.delete(r.c.id);
-                          else n.add(r.c.id);
-                        return n;
-                      })
-                    }
-                  />
-                </th>
-                <th className="px-3 py-3 font-medium">ID</th>
-                <th className="px-3 py-3 font-medium">Staff / Applicant</th>
-                {show("nationality") && <th className="px-3 py-3 font-medium">Nationality</th>}
-                {show("zone") && <th className="px-3 py-3 font-medium">Zone</th>}
-                {show("role") && <th className="px-3 py-3 font-medium">Role</th>}
-                {show("shift") && <th className="px-3 py-3 font-medium">Shift</th>}
-                {show("checkin") && <th className="px-3 py-3 font-medium">Check-in</th>}
-                {show("date") && <th className="px-3 py-3 font-medium">Joined date</th>}
-                {show("tags") && <th className="px-3 py-3 text-center font-medium">Tags</th>}
-                {show("hours") && <th className="px-3 py-3 font-medium">Working hours</th>}
-                {show("rating") && <th className="px-3 py-3 font-medium">Rating</th>}
-                <ManageColumns
-                  bg={HEAD_BG}
-                  columns={COLUMNS}
-                  hidden={hidden}
-                  onToggle={toggleColumn}
-                />
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map(({ c, role, zone, kept, shift, date, accepted }) => (
-                <tr key={c.id} className={rowTone(selected.has(c.id))}>
-                  <td className="px-4 py-3">
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${c.name}`}
-                      checked={selected.has(c.id)}
+        <>
+          <div className={TABLE_CARD}>
+            <table className="w-full min-w-[1080px] text-sm [&_td]:whitespace-nowrap">
+              <thead className={TABLE_HEAD}>
+                <tr className="text-left">
+                  <th className="w-12 px-4 py-3">
+                    <SelectAllCheckbox
+                      label="Select all"
+                      selected={onPage}
+                      total={shown.length}
                       onChange={() =>
                         setSelected((s) => {
                           const n = new Set(s);
-                          if (n.has(c.id)) n.delete(c.id);
-                          else n.add(c.id);
+                          for (const r of shown)
+                            if (onPage === shown.length) n.delete(r.c.id);
+                            else n.add(r.c.id);
                           return n;
                         })
                       }
-                      className="h-4 w-4 accent-primary"
                     />
-                  </td>
-                  <td className="px-3 py-3 text-neutral-muted">{c.staffId}</td>
-                  <td className="px-3 py-3">
-                    <button
-                      type="button"
-                      onClick={() => navigate({ to: "/applicants/$id", params: { id: c.id } })}
-                      className="flex items-center gap-2.5 font-medium hover:text-primary"
-                    >
-                      <span className="flex h-8 w-8 items-center justify-center rounded-pill bg-primary-subtle text-xs font-semibold text-primary">
-                        {initials(c.name)}
-                      </span>
-                      {c.name}
-                    </button>
-                  </td>
-                  {show("nationality") && <td className="px-3 py-3">{c.nationality}</td>}
-                  {show("zone") && (
-                    <td className="px-3 py-3">
-                      {zone ?? (kept ? "Kept without zone" : "No zone")}
-                    </td>
-                  )}
-                  {show("role") && (
-                    <td className="px-3 py-3">
-                      <RoleName role={role} />
-                    </td>
-                  )}
-                  {show("shift") && (
-                    <td className="px-3 py-3">{shift ?? applicantMeta(c.id, c.score).shift}</td>
-                  )}
-                  {show("checkin") && (
-                    <td className="whitespace-nowrap px-3 py-3">
-                      {isCheckedIn(c.id, !!zone) ? (
-                        <span className="flex items-center gap-2">
-                          <span className="h-1.5 w-1.5 rounded-full bg-success" /> Checked-in
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-2 text-neutral-muted">
-                          <span className="h-1.5 w-1.5 rounded-full bg-neutral-border" /> Not
-                          Checked-in
-                        </span>
-                      )}
-                    </td>
-                  )}
-                  {show("date") && (
-                    <td className="px-3 py-3 text-neutral-muted">
-                      <JoinedDate date={date} label={accepted ? acceptedLabel(accepted) : null} />
-                    </td>
-                  )}
-                  {show("tags") && (
-                    <td className="px-3 py-3 text-center">
-                      <TagCell name={c.name} tag={tags[c.id]} onEdit={() => tagging.edit(c.id)} />
-                    </td>
-                  )}
-                  {show("hours") && (
-                    <td className="px-3 py-3">{applicantMeta(c.id, c.score).hours} hr</td>
-                  )}
-                  {show("rating") && (
-                    <td className="px-3 py-3">
-                      <span className="inline-flex items-center gap-1">
-                        {applicantMeta(c.id, c.score).rating}{" "}
-                        <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                      </span>
-                    </td>
-                  )}
-                  <ManageColumnsSpacer />
+                  </th>
+                  <th className="px-3 py-3 font-medium">ID</th>
+                  <th className="px-3 py-3 font-medium">Staff / Applicant</th>
+                  {show("nationality") && <th className="px-3 py-3 font-medium">Nationality</th>}
+                  {show("zone") && <th className="px-3 py-3 font-medium">Zone</th>}
+                  {show("role") && <th className="px-3 py-3 font-medium">Role</th>}
+                  {show("shift") && <th className="px-3 py-3 font-medium">Shift</th>}
+                  {show("checkin") && <th className="px-3 py-3 font-medium">Check-in</th>}
+                  {show("date") && <th className="px-3 py-3 font-medium">Joined date</th>}
+                  {show("tags") && <th className="px-3 py-3 text-center font-medium">Tags</th>}
+                  {show("hours") && <th className="px-3 py-3 font-medium">Working hours</th>}
+                  {show("rating") && <th className="px-3 py-3 font-medium">Rating</th>}
+                  <ManageColumns
+                    bg={HEAD_BG}
+                    columns={COLUMNS}
+                    hidden={hidden}
+                    onToggle={toggleColumn}
+                  />
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="px-4">
-            <Pagination
-              total={rows.length}
-              page={page}
-              perPage={perPage}
-              onPage={setPage}
-              onPerPage={setPerPage}
-              noun="crew"
-            />
+              </thead>
+              <tbody>
+                {shown.map(({ c, role, zone, kept, shift, date, accepted }) => (
+                  <tr key={c.id} className={rowTone(selected.has(c.id))}>
+                    <td className="px-4 py-3">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${c.name}`}
+                        checked={selected.has(c.id)}
+                        onChange={() =>
+                          setSelected((s) => {
+                            const n = new Set(s);
+                            if (n.has(c.id)) n.delete(c.id);
+                            else n.add(c.id);
+                            return n;
+                          })
+                        }
+                        className="h-4 w-4 accent-primary"
+                      />
+                    </td>
+                    <td className="px-3 py-3 text-neutral-muted">{c.staffId}</td>
+                    <td className="px-3 py-3">
+                      <button
+                        type="button"
+                        onClick={() => navigate({ to: "/applicants/$id", params: { id: c.id } })}
+                        className="flex items-center gap-2.5 font-medium hover:text-primary"
+                      >
+                        <span className="flex h-8 w-8 items-center justify-center rounded-pill bg-primary-subtle text-xs font-semibold text-primary">
+                          {initials(c.name)}
+                        </span>
+                        {c.name}
+                      </button>
+                    </td>
+                    {show("nationality") && <td className="px-3 py-3">{c.nationality}</td>}
+                    {show("zone") && (
+                      <td className="px-3 py-3">
+                        {zone ?? (kept ? "Kept without zone" : "No zone")}
+                      </td>
+                    )}
+                    {show("role") && (
+                      <td className="px-3 py-3">
+                        <RoleName role={role} />
+                      </td>
+                    )}
+                    {show("shift") && (
+                      <td className="px-3 py-3">{shift ?? applicantMeta(c.id, c.score).shift}</td>
+                    )}
+                    {show("checkin") && (
+                      <td className="whitespace-nowrap px-3 py-3">
+                        {isCheckedIn(c.id, !!zone) ? (
+                          <span className="flex items-center gap-2">
+                            <span className="h-1.5 w-1.5 rounded-full bg-success" /> Checked-in
+                          </span>
+                        ) : (
+                          <span className="flex items-center gap-2 text-neutral-muted">
+                            <span className="h-1.5 w-1.5 rounded-full bg-neutral-border" /> Not
+                            Checked-in
+                          </span>
+                        )}
+                      </td>
+                    )}
+                    {show("date") && (
+                      <td className="px-3 py-3 text-neutral-muted">
+                        <JoinedDate date={date} label={accepted ? acceptedLabel(accepted) : null} />
+                      </td>
+                    )}
+                    {show("tags") && (
+                      <td className="px-3 py-3 text-center">
+                        <TagCell name={c.name} tag={tags[c.id]} onEdit={() => tagging.edit(c.id)} />
+                      </td>
+                    )}
+                    {show("hours") && (
+                      <td className="px-3 py-3">{applicantMeta(c.id, c.score).hours} hr</td>
+                    )}
+                    {show("rating") && (
+                      <td className="px-3 py-3">
+                        <span className="inline-flex items-center gap-1">
+                          {applicantMeta(c.id, c.score).rating}{" "}
+                          <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                        </span>
+                      </td>
+                    )}
+                    <ManageColumnsSpacer />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </div>
+          <Pagination
+            total={rows.length}
+            page={page}
+            perPage={perPage}
+            onPage={setPage}
+            onPerPage={setPerPage}
+            noun="crew"
+          />
+        </>
       )}
       {tagging.popup}
     </div>
