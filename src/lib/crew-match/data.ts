@@ -606,11 +606,11 @@ const EXTRA_ROLES: Record<string, Role[]> = {
   "z5-food": ["Security"],
 };
 const FIRST =
-  "Abdullah Sara Mohammed Maha Ali Dana Hamad Nouf Sultan Rawan Ibrahim Ghada Mansour Lina Waleed Asma Ziyad Hind Majid Reema Khalid Amal Saad Layla Fahad Mona Bandar Salma Yazeed Huda Nasser Areej Turki Jawaher Faris Shahad Hussam Latifa Rayan Abeer Omar Najla Talal Wafa Yousef Bayan Adel Joud".split(
+  "Abdullah Sara Mohammed Maha Ali Dana Hamad Nouf Sultan Rawan Ibrahim Ghada Mansour Lina Waleed Asma Ziyad Hind Majid Reema Khalid Amal Saad Layla Fahad Mona Bandar Salma Yazeed Huda Nasser Areej Turki Jawaher Faris Shahad Hussam Latifa Rayan Abeer Omar Najla Talal Wafa Yousef Bayan Adel Joud Hatem Ruba Anas Lujain Marwan Danah Basil Raghad Nawaf Ohoud".split(
     " ",
   );
 const LAST =
-  "Al-Harbi Al-Otaibi Al-Qahtani Al-Shehri Al-Malki Al-Zahrani Al-Juhani Al-Enezi Al-Balawi Al-Shammari Al-Dosari Al-Mutairi Al-Ghamdi Al-Rashidi Al-Subaie Al-Anazi Al-Tamimi Al-Amri Al-Khaldi Al-Yami Al-Sharif Al-Hazmi Al-Saleh Al-Faifi Al-Omari Al-Qarni Al-Sulami Al-Bishi Al-Asmari Al-Jaber".split(
+  "Al-Harbi Al-Otaibi Al-Qahtani Al-Shehri Al-Malki Al-Zahrani Al-Juhani Al-Enezi Al-Balawi Al-Shammari Al-Dosari Al-Mutairi Al-Ghamdi Al-Rashidi Al-Subaie Al-Anazi Al-Tamimi Al-Amri Al-Khaldi Al-Yami Al-Sharif Al-Hazmi Al-Saleh Al-Faifi Al-Omari Al-Qarni Al-Sulami Al-Bishi Al-Asmari Al-Jaber Al-Ruwaili Al-Harthi Al-Qurashi Al-Mansour Al-Hamdan Al-Fahad Al-Sudairi Al-Thunayan Al-Rasheed Al-Muhanna Al-Ajmi Al-Kathiri Al-Hajri Al-Marri Al-Dossary Al-Nasser Al-Hussaini Al-Shahrani Al-Zahri Al-Bakr".split(
     " ",
   );
 /** Every first and last name pair once, without the hand-written people's names. */
@@ -622,12 +622,11 @@ const NAMES: string[] = (() => {
   ]);
   return Array.from(
     { length: FIRST.length * LAST.length },
-    (_, k) =>
-      `${FIRST[k % FIRST.length]} ${LAST[(k + Math.floor(k / FIRST.length)) % LAST.length]}`,
+    (_, k) => `${FIRST[k % FIRST.length]} ${LAST[Math.floor(k / FIRST.length) % LAST.length]}`,
   ).filter((n) => !taken.has(n));
 })();
 /** Where each mock list starts taking names, so no two people ever share one. */
-const JOINED_NAMES = 900;
+const JOINED_NAMES = 1500;
 const NAT = ["Saudi Arabia", "Saudi Arabia", "Saudi Arabia", "Yemen", "Egypt", "Jordan"];
 const REASONS: Record<Candidate["tier"], string[]> = {
   ready: [
@@ -656,18 +655,20 @@ export const headsUpFor = (c: Pick<Candidate, "nationality" | "reason">, n: numb
  * Guard 50, Traffic 40, Photographer 10, and one supervisor per zone.
  */
 const QUOTA: Record<string, Partial<Record<Role, number>>> = {
-  "z1-main": { Usher: 40, Security: 20, Cleaner: 20 },
-  "z2-logistics": { Traffic: 40, Security: 16, Cleaner: 15, Guard: 25 },
-  "z3-vip": { Usher: 30, Security: 12, Host: 20, Guard: 25 },
-  "z4-media": { Security: 16, Host: 20, Photographer: 10 },
-  "z5-food": { Usher: 30, Security: 16, Host: 20, Cleaner: 15 },
+  // Two roles per zone (plus its supervisor), each with well over 50 places still open, so the
+  // AI always shows a full batch of 50 and a next one.
+  "z1-main": { Usher: 180, Security: 100 },
+  "z2-logistics": { Traffic: 90, Cleaner: 90 },
+  "z3-vip": { Guard: 90, Host: 100 },
+  "z4-media": { Photographer: 80, Security: 100 },
+  "z5-food": { Usher: 90, Cleaner: 90 },
 };
 /** Roles a zone needs in two shifts: Zone 1 has Ushers in the morning and in the evening. */
 const SPLIT_SHIFTS: Record<string, Partial<Record<Role, [string, string]>>> = {
   "z1-main": { Usher: ["Morning", "Evening"] },
 };
-/** About two applicants for every place, so each role has plenty of good ones to choose from. */
-const APPLIED_PER_PLACE = 2;
+/** About 1.3 applicants for every place: every place has someone, and some are left over. */
+const APPLIED_PER_PLACE = 1.3;
 
 function expand(base: GenZone[]): GenZone[] {
   const groups = base.map((g) => ({
@@ -675,11 +676,12 @@ function expand(base: GenZone[]): GenZone[] {
     roles: [
       ...g.roles.map((r) => ({ ...r })),
       ...(EXTRA_ROLES[g.id] ?? []).map((r) => role(g.id, r, 0)),
-    ],
+    ].filter((r, i, all) => all.findIndex((x) => x.role === r.role) === i),
   }));
   for (const g of groups)
     for (const r of g.roles) {
-      r.quota = r.role === "Supervisor" ? 1 : (QUOTA[g.id]?.[r.role] ?? 10);
+      // A role the zone has no places for keeps its applicants for the event, but no places.
+      r.quota = r.role === "Supervisor" ? 1 : (QUOTA[g.id]?.[r.role] ?? 0);
       r.filled = Math.min(r.filled, r.quota);
     }
   // Every zone has one supervisor place, listed before the other roles.
@@ -691,7 +693,7 @@ function expand(base: GenZone[]): GenZone[] {
   const all = groups.flatMap((g) => g.roles);
   let i = 0;
   for (const r of all) {
-    const want = r.role === "Supervisor" ? 4 : r.quota * APPLIED_PER_PLACE;
+    const want = r.role === "Supervisor" ? 4 : Math.ceil(r.quota * APPLIED_PER_PLACE);
     while (r.candidates.length < want) {
       const flagged = i % 7 === 6;
       const t = flagged || i % 3 === 2 ? "review" : "ready";
@@ -729,6 +731,7 @@ export const MOCK_GROUPS: ZoneGroup[] = EXPANDED.map((z) => ({
   area: z.area,
   shift: z.shift,
   roles: z.roles.flatMap((r): RoleGroup[] => {
+    if (r.quota === 0) return [];
     const base = { id: r.id, role: r.role, shift: z.shift, quota: r.quota, filled: r.filled };
     const split = SPLIT_SHIFTS[z.id]?.[r.role];
     if (!split) return [base];

@@ -155,11 +155,11 @@ const SHOWCASE_FILLED: Shares = {
  * the five zones, nothing over capacity. The crew without a zone come on top (STARTING_CREW).
  */
 const NORMAL_FILLED: Shares = {
-  "z1-main": { Supervisor: 1, Usher: 0.4, Security: 0.5, Cleaner: 0.3 },
-  "z2-logistics": { Security: 0.4, Cleaner: 0.4, Guard: 0.3 },
-  "z3-vip": { Supervisor: 1, Usher: 0.4, Host: 0.3 },
-  "z4-media": { Supervisor: 1, Host: 0.4, Photographer: 0.4 },
-  "z5-food": { Security: 0.25 },
+  "z1-main": { Supervisor: 1, Usher: 0.3, Security: 0.35 },
+  "z2-logistics": { Traffic: 0.3, Cleaner: 0.3 },
+  "z3-vip": { Supervisor: 1, Guard: 0.3, Host: 0.3 },
+  "z4-media": { Supervisor: 1, Photographer: 0.3, Security: 0.3 },
+  "z5-food": { Usher: 0.25, Cleaner: 0.25 },
 };
 /** How much of a role's places are filled in a zone, from 0 to 1 (1: full). */
 const share = (s: Shares, g: ZoneGroup, r: ZoneGroup["roles"][number]) =>
@@ -173,7 +173,7 @@ const SHOWCASE_APPLIED: Partial<Record<Role, number>> = {
 };
 
 /** The empty-zone event: these roles are needed in Zone 1 only, and nobody applied for them. */
-const EMPTY_ZONE_ROLES: Role[] = ["Cleaner", "Supervisor"];
+const EMPTY_ZONE_ROLES: Role[] = ["Security", "Supervisor"];
 /** The empty-role event: needed in the zones, but nobody applied. */
 const EMPTY_ROLE: Role = "Supervisor";
 

@@ -27,6 +27,7 @@ import {
   type PendingRoleGroup,
   type ZoneGroup,
   slotShift,
+  roleShiftPlaces,
 } from "./data";
 import { MOCK_JOINED, SCENARIOS, scenarioData, type ScenarioId } from "./scenarios";
 
@@ -664,17 +665,41 @@ describe("expanded mock data", () => {
     for (const g of MOCK_GROUPS) {
       const [first, ...rest] = g.roles;
       expect(first).toMatchObject({ role: "Supervisor", quota: 1 });
-      expect(rest.length).toBeGreaterThanOrEqual(3);
-      expect(rest.length).toBeLessThanOrEqual(4);
+      // Two roles per zone; Zone 1 has its Ushers in two shifts.
+      expect(new Set(rest.map((r) => r.role)).size).toBe(2);
       for (const r of rest) {
         expect(r.role).not.toBe("Supervisor");
-        expect(r.quota).toBeGreaterThanOrEqual(10);
-        expect(r.quota).toBeLessThanOrEqual(40);
+        expect(r.quota).toBeGreaterThanOrEqual(80);
+        expect(r.quota).toBeLessThanOrEqual(100);
       }
     }
     const applied = MOCK_PENDING.reduce((n, pg) => n + pg.candidates.length, 0);
-    expect(applied).toBeGreaterThanOrEqual(600);
-    expect(applied).toBeLessThanOrEqual(1000);
+    expect(applied).toBeGreaterThanOrEqual(1000);
+    expect(applied).toBeLessThanOrEqual(1500);
     expect(ONE_ZONE_GROUPS[0]!.roles[0]).toMatchObject({ role: "Supervisor", quota: 1 });
+  });
+  it("Normal and Event with 1 zone: every role and shift has more than 50 open places, and enough applicants for them", () => {
+    for (const id of ["normal", "oneZone"] as const) {
+      const d = scenarioData(id);
+      const applied = (role: string, shift: string | undefined) =>
+        d.pending.find((pg) => pg.role === role)!.candidates.filter((c) => c.shift === shift)
+          .length;
+      // By zone: each zone place.
+      for (const g of d.groups)
+        for (const r of g.roles.filter((x) => x.role !== "Supervisor")) {
+          expect(openSlots(r), `${id} ${g.zone} ${r.role}`).toBeGreaterThan(50);
+          expect(applied(r.role, slotShift(r, g))).toBeGreaterThanOrEqual(openSlots(r));
+        }
+      // By role (only the 5-zone event has it): each role and shift across the event, after the
+      // crew who joined without a zone.
+      if (id === "normal")
+        for (const x of roleShiftPlaces(d.groups, d.joined).filter((x) => x.role !== "Supervisor"))
+          expect(x.quota - x.filled, `${id} ${x.key}`).toBeGreaterThan(50);
+      // The AI fills every open place by zone, with a full batch of 50 or more each.
+      const plan = pendingByZone(d.groups, d.pending, suggestForZones(d.groups, d.pending));
+      for (const z of plan.zones)
+        for (const r of z.roles.filter((x) => x.role !== "Supervisor"))
+          expect(r.candidates.length).toBe(r.quota - r.filled);
+    }
   });
 });
