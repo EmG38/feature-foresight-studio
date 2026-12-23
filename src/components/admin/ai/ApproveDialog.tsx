@@ -1,10 +1,11 @@
 import { ScopeField } from "./ScopeButton";
 import { pickedCount, type Scopes } from "./scopes";
-import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { RoleName } from "./RoleName";
 import { ACCEPT_NOTICE } from "@/lib/crew-match/notify";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { summarize, summaryLine } from "@/lib/crew-match/summary";
 import { PopupModal, ProfileCard } from "@/components/ui/popup-modal";
 import { HeadsUpNote } from "@/components/admin/TierChip";
 import { fireConfetti } from "@/lib/confetti";
@@ -196,8 +197,11 @@ export function ApproveDialog({
   const zoneNames = [...new Set(shown.targets.map((t) => t.zone))];
   const people = place ? crew : applicants;
   const who = roles.length === 1 ? people(n).replace(" ", ` ${roles[0]} `) : people(n);
-  const title =
-    n === 0
+  const title = pickFrom
+    ? place
+      ? "Assign all"
+      : "Accept all"
+    : n === 0
       ? place
         ? "Assign crew to zones?"
         : "Accept applicants?"
@@ -277,7 +281,16 @@ export function ApproveDialog({
       {(pickFrom || many || shown.allowChange || choices) && (
         <div className="flex flex-col gap-4">
           {pickFrom && (
-            <div>
+            <div className="flex flex-col gap-4">
+              <p className="text-center text-[21px] font-semibold leading-7 text-[#121212]">
+                {n === 0
+                  ? place
+                    ? "Choose who to assign"
+                    : "Choose who to accept"
+                  : place
+                    ? `${crew(n)} will be assigned`
+                    : `${applicants(n)} will be accepted`}
+              </p>
               <ScopeField
                 label={place ? "Crew" : "Applicants"}
                 scopes={pickFrom}
@@ -340,81 +353,64 @@ export function ApproveDialog({
  * zone with its subtotal, and the total at the bottom. Without zones: Role | Shift | Count.
  */
 function Summary({ targets }: { targets: ApproveTarget[] }) {
-  const zoned = targets.some((t) => t.zone);
-  const rows = new Map<string, { zone: string; role: Role; shift: string; n: number }>();
-  for (const t of targets) {
-    const zone = zoned ? (t.zone ?? "No zone") : "";
-    const shift = t.shift ?? t.c.shift ?? applicantMeta(t.c.id, t.c.score).shift;
-    const key = `${zone}|${t.role}|${shift}`;
-    const row = rows.get(key) ?? { zone, role: t.role, shift, n: 0 };
-    row.n += 1;
-    rows.set(key, row);
-  }
-  const order = (r: { role: Role; shift: string }) =>
-    ROLES.indexOf(r.role) * 10 + SHIFTS.indexOf(r.shift as (typeof SHIFTS)[number]);
-  const list = [...rows.values()].sort(
-    (a, b) =>
-      (a.zone === "No zone" ? 1 : 0) - (b.zone === "No zone" ? 1 : 0) ||
-      a.zone.localeCompare(b.zone, undefined, { numeric: true }) ||
-      order(a) - order(b),
+  const byZone = targets.some((t) => t.zone);
+  const groups = summarize(
+    targets.map((t) => ({
+      zone: t.zone,
+      role: t.role,
+      shift: t.shift ?? t.c.shift ?? applicantMeta(t.c.id, t.c.score).shift,
+    })),
   );
-  const zones = [...new Set(list.map((r) => r.zone))];
-  const th = "bg-[#F5F3FF] px-3 py-2 text-left text-xs font-medium text-[#667085]";
+  // All closed at first; one open at a time.
+  const [open, setOpen] = useState<string | null>(null);
   return (
-    <div className="max-h-[280px] overflow-y-auto rounded-xl border border-[#EAECF0]">
-      <table className="w-full text-sm">
-        <thead className="sticky top-0 z-10">
-          <tr>
-            {zoned && <th className={th}>Zone</th>}
-            <th className={th}>Role</th>
-            <th className={th}>Shift</th>
-            <th className={cn(th, "text-right")}>Count</th>
-          </tr>
-        </thead>
-        <tbody>
-          {zones.map((z) => {
-            const inZone = list.filter((r) => r.zone === z);
-            return (
-              <Fragment key={z || "all"}>
-                {zoned && (
-                  <tr className="border-t border-[#EAECF0] bg-[#FAF9FF]">
-                    <td colSpan={3} className="px-3 py-2 font-semibold text-[#121212]">
-                      {z}
-                    </td>
-                    <td className="px-3 py-2 text-right font-semibold tabular-nums">
-                      {inZone.reduce((n, r) => n + r.n, 0)}
-                    </td>
-                  </tr>
-                )}
-                {inZone.map((r) => (
-                  <tr key={`${r.role}|${r.shift}`} className="border-t border-[#EAECF0]">
-                    {zoned && <td className="px-3 py-2" />}
-                    <td className="px-3 py-2">
-                      <RoleName role={r.role} />
-                    </td>
-                    <td className="px-3 py-2 text-neutral-muted">{r.shift}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{r.n}</td>
-                  </tr>
-                ))}
-              </Fragment>
-            );
-          })}
-        </tbody>
-        <tfoot className="sticky bottom-0">
-          <tr>
-            <td
-              colSpan={zoned ? 3 : 2}
-              className="border-t border-[#EAECF0] bg-white px-3 py-2 font-semibold"
+    <ul className="divide-y divide-[#EAECF0] overflow-hidden rounded-xl border border-[#EAECF0] text-left">
+      {groups.map((g) => {
+        const isOpen = open === g.key;
+        return (
+          <li key={g.key}>
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              onClick={() => setOpen(isOpen ? null : g.key)}
+              className="flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-[#FAF9FF]"
             >
-              Total
-            </td>
-            <td className="border-t border-[#EAECF0] bg-white px-3 py-2 text-right font-semibold tabular-nums">
-              {targets.length}
-            </td>
-          </tr>
-        </tfoot>
-      </table>
-    </div>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-[#121212]">
+                  {byZone ? g.name : <RoleName role={g.name} />}
+                </span>
+                <span className="block truncate text-xs text-neutral-muted">
+                  {summaryLine(g, byZone)}
+                </span>
+              </span>
+              <span className="text-sm font-semibold tabular-nums text-[#121212]">{g.n}</span>
+              <ChevronDown
+                className={cn(
+                  "h-4 w-4 shrink-0 text-neutral-muted transition-transform duration-200",
+                  isOpen && "rotate-180",
+                )}
+              />
+            </button>
+            {isOpen && (
+              <ul className="flex flex-col gap-2 bg-[#FAF9FF] px-3 pb-3 pt-1">
+                {g.lines.map((l) => (
+                  <li
+                    key={`${l.role}|${l.shift}`}
+                    className="flex items-center gap-3 pr-7 text-sm text-[#344054]"
+                  >
+                    <span className="flex-1">
+                      <RoleName role={l.role} />
+                      <span className="text-neutral-muted"> · {l.shift}</span>
+                    </span>
+                    <span className="tabular-nums">{l.n}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
