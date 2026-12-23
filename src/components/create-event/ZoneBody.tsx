@@ -123,7 +123,7 @@ export function ZoneBody({
           Roles &amp; Headcount<span className="text-destructive"> *</span>
         </p>
         <p className="mt-1 text-[13px] text-neutral-muted">
-          Add the roles this zone needs from Roles &amp; Shifts, pick the shift, then set how many
+          Pick each role and shift this zone needs from Roles &amp; Shifts, then set how many
           males and females.
         </p>
         {errors.roles && (seen("roles") || showAll) && (
