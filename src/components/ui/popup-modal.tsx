@@ -40,6 +40,8 @@ interface Props {
   onConfirm?: () => void;
   /** When set, the pop-up shows the animated check and closes itself after SUCCESS_MS. */
   success?: { title: string; text: string } | null;
+  /** Its own buttons in place of Cancel and Confirm (a walkthrough's Skip, Back and Next). */
+  footer?: ReactNode;
 }
 
 /** The design system's "Popup Modal". Every pop-up is drawn with it so they read as one family. */
@@ -61,6 +63,7 @@ export function PopupModal({
   confirmOff,
   onConfirm,
   success,
+  footer,
 }: Props) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(o) => !o && onClose()}>
@@ -120,28 +123,32 @@ export function PopupModal({
                   {children && <div className={cn(description && "mt-4")}>{children}</div>}
                 </div>
                 {/* Outside the scroll area, so the buttons are always on screen. */}
-                <div className={cn("grid shrink-0 gap-3 px-8 pb-8", onConfirm && "grid-cols-2")}>
-                  <Button
-                    variant={cancelText ? "brand-text" : "neutral"}
-                    type="button"
-                    onClick={onCancel ?? onClose}
-                  >
-                    {cancelLabel ?? (onConfirm ? "Cancel" : "Close")}
-                  </Button>
-                  {onConfirm && (
-                    <WhyOff reason={confirmOff}>
-                      <Button
-                        variant={tone === "danger" ? "danger" : "brand"}
-                        type="button"
-                        className="w-full"
-                        disabled={!!confirmOff}
-                        onClick={onConfirm}
-                      >
-                        {confirmLabel}
-                      </Button>
-                    </WhyOff>
-                  )}
-                </div>
+                {footer ? (
+                  <div className="shrink-0 px-8 pb-8">{footer}</div>
+                ) : (
+                  <div className={cn("grid shrink-0 gap-3 px-8 pb-8", onConfirm && "grid-cols-2")}>
+                    <Button
+                      variant={cancelText ? "brand-text" : "neutral"}
+                      type="button"
+                      onClick={onCancel ?? onClose}
+                    >
+                      {cancelLabel ?? (onConfirm ? "Cancel" : "Close")}
+                    </Button>
+                    {onConfirm && (
+                      <WhyOff reason={confirmOff}>
+                        <Button
+                          variant={tone === "danger" ? "danger" : "brand"}
+                          type="button"
+                          className="w-full"
+                          disabled={!!confirmOff}
+                          onClick={onConfirm}
+                        >
+                          {confirmLabel}
+                        </Button>
+                      </WhyOff>
+                    )}
+                  </div>
+                )}
               </>
             )}
           </div>

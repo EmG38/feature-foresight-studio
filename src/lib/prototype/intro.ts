@@ -19,11 +19,21 @@ export const markIntroSeen = (k: IntroKind) => {
   }
 };
 
-export const INTRO_STEPS: Record<IntroKind, [string, string, string]> = {
+/** One screen per step: a short title and one line. */
+export interface IntroStep {
+  title: string;
+  line: string;
+}
+
+export const INTRO_STEPS: Record<IntroKind, [IntroStep, IntroStep, IntroStep]> = {
   pending: [
-    "AI picks the best match for each role.",
-    "Review up to 50 at a time.",
-    "Accept, then get the next batch.",
+    { title: "AI picks", line: "AI picks the best match for each role and shift." },
+    { title: "You review", line: "Check up to 50 at a time." },
+    { title: "Accept and continue", line: "Accept, then get the next batch." },
   ],
-  joined: ["AI places crew in zones.", "Review each zone.", "Assign, then you're done."],
+  joined: [
+    { title: "AI places crew", line: "AI places crew in the right zones." },
+    { title: "You review", line: "Check each zone's suggestions." },
+    { title: "Assign", line: "Assign, and you're done." },
+  ],
 };

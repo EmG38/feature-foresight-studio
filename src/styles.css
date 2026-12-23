@@ -701,7 +701,7 @@ body:has([role="dialog"][data-state="open"]) .prototype-bar { display: none; }
 }
 @keyframes intro-scroll {
   0%, 15% { transform: translateY(0); }
-  55%, 70% { transform: translateY(-34px); }
+  55%, 70% { transform: translateY(-74px); }
   100% { transform: translateY(0); }
 }
 @keyframes intro-tick {
@@ -712,6 +712,13 @@ body:has([role="dialog"][data-state="open"]) .prototype-bar { display: none; }
 .intro-pick { animation: intro-pick 2.8s cubic-bezier(0.23, 1, 0.32, 1) infinite; }
 .intro-scroll { animation: intro-scroll 3.2s cubic-bezier(0.77, 0, 0.175, 1) infinite; }
 .intro-tick { animation: intro-tick 2.8s cubic-bezier(0.23, 1, 0.32, 1) infinite; }
+/* Walkthrough: each step slides in from the side it comes from. */
+@keyframes intro-in-next { from { opacity: 0; transform: translateX(24px); } }
+@keyframes intro-in-back { from { opacity: 0; transform: translateX(-24px); } }
+.intro-in-next { animation: intro-in-next 240ms cubic-bezier(0.23, 1, 0.32, 1); }
+.intro-in-back { animation: intro-in-back 240ms cubic-bezier(0.23, 1, 0.32, 1); }
 @media (prefers-reduced-motion: reduce) {
   .intro-pick, .intro-scroll, .intro-tick { animation: none; opacity: 1; transform: none; }
+  .intro-in-next, .intro-in-back { animation: intro-fade 160ms ease-out; }
 }
+@keyframes intro-fade { from { opacity: 0; } }
