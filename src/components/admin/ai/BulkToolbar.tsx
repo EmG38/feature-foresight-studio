@@ -130,7 +130,16 @@ export function BulkToolbar(props: Props) {
             open={popup === "assign"}
             roles={props.roles}
             groups={props.groups}
-            suggested={props.suggested}
+            suggested={
+              props.suggested && {
+                ...props.suggested,
+                // Assigning to the suggested zones closes the pop-up too.
+                onAssign: () => {
+                  close();
+                  props.suggested?.onAssign();
+                },
+              }
+            }
             onCancel={close}
             onConfirm={(id) => {
               close();

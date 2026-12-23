@@ -167,7 +167,13 @@ export function ManualPendingTable({ pending, actions }: Props) {
           body="New applicants will appear here."
         />
       ) : rows.length === 0 ? (
-        <NoMatches query={q} onClear={() => setQ("")} />
+        <NoMatches
+          query={q || (below !== null ? `score below ${below}` : "")}
+          onClear={() => {
+            setQ("");
+            setBelow(null);
+          }}
+        />
       ) : (
         <>
           <div className={TABLE_CARD}>

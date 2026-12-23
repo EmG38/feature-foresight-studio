@@ -23,7 +23,8 @@ export function ScopeButton({
   /** Why it's off when nobody is in any scope. */
   none: string;
 }) {
-  const first = scopes.find((s) => s.n > 0);
+  // Only people with a suggested place: the ones with no place are picked on purpose, in the pop-up.
+  const first = scopes.find((s) => s.n > 0 && !s.apart);
   return (
     <WhyOff reason={first ? undefined : none}>
       <button

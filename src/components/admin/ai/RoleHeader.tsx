@@ -43,7 +43,7 @@ export function RoleHeader({
       <span className="text-[15px] font-semibold text-[#111827]">
         {panel && `${panel.zone} · `}
         <RoleName role={role} />
-        {shift && <span className="font-normal text-neutral-muted">· {shift}</span>}
+        {shift && <span className="font-normal text-neutral-muted"> · {shift}</span>}
       </span>
       {count && count.quota > 0 && (
         <span
