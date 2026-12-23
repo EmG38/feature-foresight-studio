@@ -26,6 +26,8 @@ import {
   batchView,
   startBatch,
   swapBatch,
+  batchesOf,
+  topUp,
   type BatchState,
 } from "@/lib/crew-match/batch";
 import { toastReshuffled, type Reshuffler } from "./reshuffle";
@@ -44,6 +46,7 @@ import { ZoneHeader } from "./ZoneHeader";
 import {
   ROLES,
   openSlots,
+  fitsShift,
   joinedByZone,
   samePlan,
   shuffleZones,
@@ -230,12 +233,31 @@ function Suggestions({
     const st = x;
     return { ...batchView(every, (s) => s.c.id, st), from: (id: string) => st.of.get(id) ?? 1 };
   };
-  /** "Suggest next 50" (adds to the table) or Reshuffle (swaps who is waiting). */
-  const changeBatch = (g: ZoneGroup, r: RoleGroup, how: typeof addBatch) => {
+  /** Crew waiting for a zone that the AI hasn't put anywhere yet, for this role and shift. */
+  const poolOf = (g: ZoneGroup, r: RoleGroup) =>
+    waiting
+      .filter(
+        (j) =>
+          j.role === r.role &&
+          !plan.has(j.candidate.id) &&
+          fitsShift(shiftOfEntry(j), slotShift(r, g)),
+      )
+      .sort((a, b) => (b.candidate.score ?? 0) - (a.candidate.score ?? 0))
+      .map((j) => j.candidate.id);
+  /**
+   * "Suggest next N": tops up the plan from the role's real open places (crew moved away or
+   * removed free theirs), then adds them to the same table. Reshuffle swaps who is waiting.
+   */
+  const changeBatch = (g: ZoneGroup, r: RoleGroup, how: typeof addBatch, n = 0) => {
     const key = `${g.id}:${r.id}`;
-    const ids = suggestedAll(g, r).map((s) => s.c.id);
-    batches.current.set(key, how(ids, batches.current.get(key) ?? startBatch(ids)));
-    setBatchRun((n) => n + 1);
+    const every = suggestedAll(g, r).map((s) => s.c.id);
+    const st = batches.current.get(key) ?? startBatch(every);
+    const later = every.filter((id) => !st.of.has(id)).length;
+    const add = how === addBatch && n > later ? poolOf(g, r).slice(0, n - later) : [];
+    if (add.length > 0) setPlan((p) => topUp(p, add, g.id, add.length));
+    const ids = [...every, ...add];
+    batches.current.set(key, how === addBatch ? addBatch(ids, st, n) : how(ids, st));
+    setBatchRun((x) => x + 1);
   };
   const all = groups.flatMap((g) =>
     g.roles.flatMap((r) => batchOf(g, r).rows.map((x) => ({ ...x, shift: slotShift(r, g) }))),
@@ -364,7 +386,11 @@ function Suggestions({
           shift={slotShift(r, g)}
           count={{ filled: r.filled, quota: r.quota }}
           suggested={people.length}
-          batch={batch.of > 1 ? { n: batch.n, of: batch.of } : undefined}
+          batch={
+            batchesOf(batch.n, openSlots(r), batch.rows.length) > 1
+              ? { n: batch.n, of: batchesOf(batch.n, openSlots(r), batch.rows.length) }
+              : undefined
+          }
           bare={!panel && !isOpen}
           {...(panel
             ? {}
@@ -406,10 +432,10 @@ function Suggestions({
         )}
         {isOpen && !needle && (
           <NextBatch
+            open={openSlots(r)}
             waiting={batch.rows.length}
-            after={batch.after}
-            full={openSlots(r) === 0}
-            onNext={() => changeBatch(g, r, addBatch)}
+            available={batch.after + poolOf(g, r).length}
+            onNext={(n) => changeBatch(g, r, addBatch, n)}
             onSwap={() => changeBatch(g, r, swapBatch)}
           />
         )}

@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { BATCH, addBatch, batchView, startBatch, swapBatch } from "./batch";
+import {
+  BATCH,
+  addBatch,
+  batchView,
+  batchesOf,
+  nextOff,
+  nextSize,
+  startBatch,
+  swapBatch,
+  topUp,
+} from "./batch";
 
 const ids = (n: number, from = 0) => Array.from({ length: n }, (_, i) => `p${from + i}`);
 const view = (all: string[], st: ReturnType<typeof startBatch>) => batchView(all, (x) => x, st);
@@ -38,5 +48,45 @@ describe("batches of 50", () => {
     const v = view(all, st);
     expect(v.rows).toHaveLength(50);
     expect(v.rows.filter((x) => Number(x.slice(1)) >= 50)).toHaveLength(20);
+  });
+});
+
+describe("Suggest next works from the real open places", () => {
+  it("120 needed: 50, accept 40 and reject 10, then 50, then the last 30, then full", () => {
+    const needed = 120;
+    let accepted = 0;
+    let waiting = 50; // batch 1
+    let pool = 300; // matching applicants not suggested yet
+    const step = () => ({ open: needed - accepted, waiting, available: pool });
+    // Batch 1 undecided: the next 50 doesn't fit yet... it does, 70 places are free.
+    expect(nextSize(step())).toBe(50);
+    accepted += 40;
+    waiting -= 50; // 40 accepted, 10 rejected: their places are free again
+    expect(nextSize(step())).toBe(50);
+    expect(batchesOf(1, needed - accepted, waiting)).toBe(3);
+    waiting += 50;
+    pool -= 50;
+    accepted += 50;
+    waiting -= 50;
+    expect(nextSize(step())).toBe(30);
+    waiting += 30;
+    pool -= 30;
+    expect(nextOff(step())).toBe("Decide on waiting people first");
+    accepted += 30;
+    waiting -= 30;
+    expect(nextSize(step())).toBe(0);
+    expect(nextOff(step())).toBe("Role is full");
+  });
+  it("no applicants left", () => {
+    expect(nextOff({ open: 20, waiting: 0, available: 0 })).toBe("No more applicants");
+  });
+  it("topUp adds only people the plan doesn't have yet", () => {
+    const plan = new Map([["a", "x"]]);
+    const next = topUp(plan, ["a", "b", "c", "d"], "y", 2);
+    expect([...next]).toEqual([
+      ["a", "x"],
+      ["b", "y"],
+      ["c", "y"],
+    ]);
   });
 });

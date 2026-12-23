@@ -1,53 +1,56 @@
 import { Shuffle, Sparkles } from "lucide-react";
 import { ActionButton } from "@/components/ui/why-off";
-import { BATCH } from "@/lib/crew-match/batch";
+import { BATCH, nextOff, nextSize } from "@/lib/crew-match/batch";
 
 /**
- * Under every role's table in AI mode, always shown: "Suggest next 50" adds the next batch to the
- * same table at any time (whoever is still waiting stays), and Reshuffle swaps the people still
- * waiting for others. Each is only off with a reason.
+ * Under every role's table in AI mode, always shown. "Suggest next N" adds the next batch to the
+ * same table, counted from the role's real open places: rejected people free their places again.
+ * Whoever is still waiting stays. Reshuffle swaps the people still waiting for others.
  */
 export function NextBatch({
+  open,
   waiting,
-  after,
-  full,
+  available,
   onNext,
   onSwap,
 }: {
-  /** People in the table still waiting for a decision. */
+  /** Places still to fill: needed minus accepted. */
+  open: number;
+  /** In the table, waiting for a decision. */
   waiting: number;
-  /** Suggestions not shown yet. */
-  after: number;
-  /** Every place of this role is filled. */
-  full: boolean;
-  onNext: () => void;
+  /** Matching applicants not suggested yet. */
+  available: number;
+  onNext: (n: number) => void;
   onSwap: () => void;
 }) {
-  const next = after > 0 ? Math.min(BATCH, after) : BATCH;
-  const nextOff = full ? "Role is full" : after === 0 ? "No more applicants" : undefined;
+  const p = { open, waiting, available };
+  const n = nextSize(p);
+  const off = nextOff(p);
   const swapOff =
     waiting === 0
       ? "No one waiting to swap"
-      : after === 0
+      : available === 0
         ? "No other applicants to swap in"
         : undefined;
+  const free = Math.max(open - waiting, 0);
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
       <p className="text-sm text-neutral-muted">
-        {full
+        {open <= 0
           ? "All places for this role are filled."
-          : waiting > 0
-            ? `${waiting} waiting for a decision${after > 0 ? ` · ${after} more suggested after this` : ""}.`
-            : after > 0
-              ? `Batch done. ${after} more suggested for this role.`
-              : "No more applicants for this role."}
+          : [
+              waiting > 0 && `${waiting} waiting for a decision`,
+              free > 0 && `${free} ${free === 1 ? "place" : "places"} still free`,
+            ]
+              .filter(Boolean)
+              .join(" · ") + "."}
       </p>
       <div className="flex items-center gap-2">
         <ActionButton variant="brand-outline" off={swapOff} onClick={onSwap}>
           <Shuffle className="h-4 w-4" /> Reshuffle
         </ActionButton>
-        <ActionButton variant="brand-outline" off={nextOff} onClick={onNext}>
-          <Sparkles className="h-4 w-4" /> Suggest next {next}
+        <ActionButton variant="brand-outline" off={off} onClick={() => onNext(n)}>
+          <Sparkles className="h-4 w-4" /> Suggest next {n || BATCH}
         </ActionButton>
       </div>
     </div>

@@ -6,6 +6,8 @@ import { Chip } from "@/components/admin/Chip";
 import { cn } from "@/lib/utils";
 import {
   isZoneFull,
+  fitsShift,
+  byScore as rankByScore,
   pendingByRoleShift,
   pendingByZone,
   pendingOpen,
@@ -25,6 +27,8 @@ import {
   batchView,
   startBatch,
   swapBatch,
+  batchesOf,
+  topUp,
   type BatchState,
 } from "@/lib/crew-match/batch";
 import { toastReshuffled, type Reshuffler } from "./reshuffle";
@@ -68,6 +72,8 @@ interface Block {
   groupId?: string;
   /** Left over: no place for them in this view. */
   spare?: boolean;
+  /** What the plan calls this place: the zone role id, or "Usher·Morning" by role. */
+  planKey?: string;
 }
 
 /** The people left over: without zones, what they miss is an open role, not a zone. */
@@ -169,13 +175,14 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
           if (ar !== br) return ar ? -1 : 1;
           return b.quota - b.filled - (a.quota - a.filled);
         })
-        .map((x) => ({ ...x })),
+        .map((x) => ({ ...x, planKey: x.key })),
     [roles],
   );
   const zoneBlocks = (z: (typeof zones)[number]): Block[] =>
     z.roles.map((r) => ({
       key: `${z.group.id}:${r.id}`,
       groupId: z.group.id,
+      planKey: r.id,
       ...r,
     }));
 
@@ -194,11 +201,29 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
       from: (id: string) => st.of.get(id) ?? 1,
     };
   };
-  /** "Suggest next 50" (adds to the table) or Reshuffle (swaps who is waiting). */
-  const changeBatch = (b: Block, how: typeof addBatch) => {
-    const ids = b.candidates.map((c) => c.id);
-    batches.current.set(b.key, how(ids, batches.current.get(b.key) ?? startBatch(ids)));
-    setBatchRun((n) => n + 1);
+  /** Applicants for this place the AI hasn't suggested anywhere yet, best first. */
+  const poolOf = (b: Block) =>
+    [...(pending.find((p) => p.role === b.role)?.candidates ?? [])]
+      .filter((c) => !plan.has(c.id) && (!b.shift || fitsShift(c.shift, b.shift)))
+      .sort(rankByScore);
+  /**
+   * "Suggest next N": tops up the plan from the role's real open places (rejected people free
+   * theirs), then adds them to the same table. Reshuffle swaps who is waiting.
+   */
+  const changeBatch = (b: Block, how: typeof addBatch, n = 0) => {
+    const st = batches.current.get(b.key) ?? startBatch(b.candidates.map((c) => c.id));
+    const shown = b.candidates.filter((c) => st.of.has(c.id)).length;
+    const later = b.candidates.length - shown;
+    const add =
+      how === addBatch && b.planKey && n > later
+        ? poolOf(b)
+            .slice(0, n - later)
+            .map((c) => c.id)
+        : [];
+    if (add.length > 0) setPlan((p) => topUp(p, add, b.planKey!, add.length));
+    const ids = [...b.candidates.map((c) => c.id), ...add];
+    batches.current.set(b.key, how === addBatch ? addBatch(ids, st, n) : how(ids, st));
+    setBatchRun((x) => x + 1);
   };
 
   // Only one role is open at a time; zones can stay open around it.
@@ -310,7 +335,11 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
           shift={b.shift ?? groups.find((g) => g.id === b.groupId)?.shift}
           count={{ filled: b.filled, quota: b.quota }}
           suggested={b.spare ? undefined : batch.rows.length}
-          batch={!b.spare && batch.of > 1 ? { n: batch.n, of: batch.of } : undefined}
+          batch={
+            !b.spare && batchesOf(batch.n, b.quota - b.filled, batch.rows.length) > 1
+              ? { n: batch.n, of: batchesOf(batch.n, b.quota - b.filled, batch.rows.length) }
+              : undefined
+          }
           bare={!panel && !isOpen}
           panel={
             panel
@@ -377,10 +406,10 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         )}
         {isOpen && !b.spare && !narrowed && (
           <NextBatch
+            open={need}
             waiting={batch.rows.length}
-            after={batch.after}
-            full={need === 0}
-            onNext={() => changeBatch(b, addBatch)}
+            available={batch.after + poolOf(b).length}
+            onNext={(n) => changeBatch(b, addBatch, n)}
             onSwap={() => changeBatch(b, swapBatch)}
           />
         )}
