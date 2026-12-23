@@ -13,8 +13,12 @@ export interface SummaryGroup {
   /** "Zone 1", "No zone", or the role by role. */
   name: string;
   n: number;
-  lines: { role: Role; shift: string; n: number }[];
+  lines: { key: string; role: Role; shift: string; n: number }[];
 }
+
+/** The line a person is counted in: its group (zone, or role), role and shift. */
+export const summaryKey = (t: SummaryItem, byZone: boolean) =>
+  `${byZone ? (t.zone ?? "No zone") : t.role}|${t.role}|${t.shift}`;
 
 const order = (role: string, shift: string) =>
   ROLES.indexOf(role as Role) * 10 + SHIFTS.indexOf(shift as (typeof SHIFTS)[number]);
@@ -25,12 +29,15 @@ const order = (role: string, shift: string) =>
  */
 export function summarize(items: SummaryItem[]): SummaryGroup[] {
   const byZone = items.some((t) => t.zone);
-  const groups = new Map<string, Map<string, { role: Role; shift: string; n: number }>>();
+  const groups = new Map<
+    string,
+    Map<string, { key: string; role: Role; shift: string; n: number }>
+  >();
   for (const t of items) {
     const name = byZone ? (t.zone ?? "No zone") : t.role;
     const lines = groups.get(name) ?? new Map();
     const k = `${t.role}|${t.shift}`;
-    const line = lines.get(k) ?? { role: t.role, shift: t.shift, n: 0 };
+    const line = lines.get(k) ?? { key: summaryKey(t, byZone), role: t.role, shift: t.shift, n: 0 };
     line.n += 1;
     lines.set(k, line);
     groups.set(name, lines);

@@ -110,13 +110,15 @@ export function AiZoneSuggestions({ onPlace, ...props }: Props) {
           zone: groups.find((g) => g.id === s.groupId)?.zone,
         }))}
         onClose={() => setPlacing({ items: [] })}
-        onApprove={() =>
+        onApprove={(_change, _zone, kept) =>
           onPlace(
-            placing.items.map((s) => ({
-              id: s.c.id,
-              groupId: s.groupId,
-              ...(s.shift ? { shift: s.shift } : {}),
-            })),
+            placing.items
+              .filter((_, i) => kept[i])
+              .map((s) => ({
+                id: s.c.id,
+                groupId: s.groupId,
+                ...(s.shift ? { shift: s.shift } : {}),
+              })),
           )
         }
       />

@@ -23,8 +23,8 @@ interface Props {
   zone?: ZoneGroup | undefined;
   /** A short label after someone's name, like "Assigned". */
   badge?: ((c: Candidate) => ReactNode) | undefined;
-  /** Inside a scrolling box: the column titles stay on top. */
-  stickyHead?: boolean;
+  /** AI lists: the columns fit the width, so there is no scrolling sideways. */
+  fit?: boolean;
 }
 
 /**
@@ -41,7 +41,7 @@ export function ApplicantTable({
   joinedOf,
   zone,
   badge,
-  stickyHead = false,
+  fit = false,
 }: Props) {
   const toggle = (id: string) => {
     const n = new Set(selected);
@@ -51,11 +51,9 @@ export function ApplicantTable({
   if (people.length === 0) return null;
   return (
     <TooltipProvider delayDuration={350}>
-      <div className={stickyHead ? undefined : "overflow-x-auto"}>
-        <table className="w-full min-w-[760px] table-fixed text-sm">
-          <thead
-            className={cn("bg-muted text-xs text-neutral-muted", stickyHead && "sticky top-0 z-10")}
-          >
+      <div className={fit ? undefined : "overflow-x-auto"}>
+        <table className={cn("w-full table-fixed text-sm", !fit && "min-w-[760px]")}>
+          <thead className="bg-muted text-xs text-neutral-muted">
             <tr className="text-left">
               <th className="w-12 px-4 py-3">
                 <span className="sr-only">Select</span>

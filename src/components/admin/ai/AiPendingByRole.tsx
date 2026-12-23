@@ -601,10 +601,12 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         zones={groups}
         laterLabel={mode === "role" ? "Assign later" : undefined}
         onClose={() => setApproving({ targets: [], from: approving.from })}
-        onApprove={(change, zone) => {
+        onApprove={(change, zone, kept) => {
+          // Roles unchecked in Accept all stay in the list.
+          const going = approving.targets.filter((_, i) => kept[i]);
           const zoneOf: Record<string, string | null> = {};
           const shiftOf: Record<string, string> = {};
-          for (const t of approving.targets) {
+          for (const t of going) {
             if (t.shift && zone === undefined) shiftOf[t.c.id] = t.shift;
             const to = zone === undefined ? t.groupId : zone;
             if (to) zoneOf[t.c.id] = to;
@@ -613,17 +615,17 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
             else if (t.noZone && !change) zoneOf[t.c.id] = null;
           }
           approve(
-            approving.targets.map((t) => t.c.id),
+            going.map((t) => t.c.id),
             {
               ...(change ?? {}),
               zoneOf,
               shiftOf,
-              suggested: approving.targets.filter((t) => t.suggested).map((t) => t.c.id),
+              suggested: going.filter((t) => t.suggested).map((t) => t.c.id),
             },
           );
           setSelected((s) => {
             const n = new Set(s);
-            for (const t of approving.targets) n.delete(t.c.id);
+            for (const t of going) n.delete(t.c.id);
             return n;
           });
         }}

@@ -4,8 +4,9 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { RoleName } from "./RoleName";
 import { ACCEPT_NOTICE } from "@/lib/crew-match/notify";
-import { ChevronDown, ChevronRight } from "lucide-react";
-import { summarize, summaryLine } from "@/lib/crew-match/summary";
+import { ChevronRight } from "lucide-react";
+import { summarize, summaryKey, summaryLine } from "@/lib/crew-match/summary";
+import { SelectAllCheckbox } from "./BulkToolbar";
 import { PopupModal, ProfileCard } from "@/components/ui/popup-modal";
 import { HeadsUpNote } from "@/components/admin/TierChip";
 import { fireConfetti } from "@/lib/confetti";
@@ -59,7 +60,7 @@ interface Props {
    * zone: the picked zone's id, null for "No zone yet", undefined when everyone keeps their own
    * suggested zone (or there was nothing to pick).
    */
-  onApprove: (change: RoleChange | null, zone?: string | null) => void;
+  onApprove: (change: RoleChange | null, zone: string | null | undefined, kept: boolean[]) => void;
 }
 
 const NO_ZONE = "none";
@@ -120,9 +121,19 @@ export function ApproveDialog({
   const last = useRef({ targets, variant, allowChange, scopes });
   if (open) last.current = { targets, variant, allowChange, scopes };
   const pickFrom = last.current.scopes;
-  const shown = last.current;
+  const last2 = last.current;
+  // Accept all / Assign all: a role (or a zone's role) can be unchecked to leave it out this time.
+  const [skip, setSkip] = useState<Set<string>>(new Set());
+  const byZone = last2.targets.some((t) => t.zone);
+  const keys = last2.targets.map((t) =>
+    summaryKey({ zone: t.zone, role: t.role, shift: shiftOfTarget(t) }, byZone),
+  );
+  const kept = last2.targets.map((_, i) => !pickFrom || !skip.has(keys[i]!));
+  const shown = { ...last2, targets: last2.targets.filter((_, i) => kept[i]) };
   const n = shown.targets.length;
-  const single = n === 1 ? shown.targets[0] : undefined;
+  // Accept all keeps its summary even when only one person is left checked.
+  const checking = !!pickFrom && last2.targets.length > 1;
+  const single = n === 1 && !checking ? shown.targets[0] : undefined;
 
   const [mode, setMode] = useState<"same" | "change">("same");
   const [role, setRole] = useState<Role | "">("");
@@ -137,6 +148,7 @@ export function ApproveDialog({
       setShift("");
       setZone(firstZone);
       setDone(false);
+      setSkip(new Set());
     }
     // Only when it opens: the targets are a new list on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -144,7 +156,10 @@ export function ApproveDialog({
   // Another pick: start from its own zones.
   const pickKey = scopes?.picked.join();
   useLayoutEffect(() => {
-    if (open) setZone(firstZone);
+    if (open) {
+      setZone(firstZone);
+      setSkip(new Set());
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pickKey]);
 
@@ -214,7 +229,7 @@ export function ApproveDialog({
         : single
           ? "Accept applicant?"
           : `Accept ${who}?`;
-  const many = !single && n > 0;
+  const many = !single && n > 0 && !checking;
   // Many people: a summary table and one plain line replace the description.
   const plainLine = place
     ? "They'll be notified after you assign. You can change zones later."
@@ -249,7 +264,9 @@ export function ApproveDialog({
       confirmLabel={`${place ? "Assign" : "Accept"}${pickFrom ? ` ${n}` : ""}`}
       confirmOff={
         n === 0
-          ? `Choose who to ${place ? "assign" : "accept"}`
+          ? pickFrom && last2.targets.length > 0
+            ? "Select at least one role"
+            : `Choose who to ${place ? "assign" : "accept"}`
           : ready
             ? undefined
             : zoneOk
@@ -260,6 +277,7 @@ export function ApproveDialog({
         onApprove(
           change,
           !choices || pick === OWN_ZONE ? undefined : pick === NO_ZONE ? null : pick,
+          kept,
         );
         setDone(true);
         fireConfetti();
@@ -283,13 +301,15 @@ export function ApproveDialog({
           {pickFrom && (
             <div className="flex flex-col gap-4">
               <p className="text-center text-[21px] font-semibold leading-7 text-[#121212]">
-                {n === 0
-                  ? place
-                    ? "Choose who to assign"
-                    : "Choose who to accept"
-                  : place
-                    ? `${crew(n)} will be assigned`
-                    : `${applicants(n)} will be accepted`}
+                {n === 0 && last2.targets.length > 0
+                  ? "Select at least one role"
+                  : n === 0
+                    ? place
+                      ? "Choose who to assign"
+                      : "Choose who to accept"
+                    : place
+                      ? `${crew(n)} will be assigned`
+                      : `${applicants(n)} will be accepted`}
               </p>
               <ScopeField
                 label={place ? "Crew" : "Applicants"}
@@ -298,7 +318,11 @@ export function ApproveDialog({
               />
             </div>
           )}
-          {many && <Summary targets={going} />}
+          {checking ? (
+            <Summary targets={last2.targets} skip={skip} onSkip={setSkip} />
+          ) : (
+            many && <Summary targets={going} />
+          )}
           {!single && flagged + low > 0 && (
             <HeadsUpNote plain>
               {low > 0 && `${low} of them ${low === 1 ? "scores" : "score"} below ${READY_SCORE}. `}
@@ -341,70 +365,113 @@ export function ApproveDialog({
             />
           )}
           {mode === "same" && !pickFrom && zoneField}
-          {many && <p className="text-sm text-neutral-muted">{plainLine}</p>}
+          {(many || checking) && <p className="text-sm text-neutral-muted">{plainLine}</p>}
         </div>
       )}
     </PopupModal>
   );
 }
 
+/** The shift a person is counted under. */
+const shiftOfTarget = (t: ApproveTarget) =>
+  t.shift ?? t.c.shift ?? applicantMeta(t.c.id, t.c.score).shift;
+
 /**
- * Who will be accepted or assigned, as a table: Zone | Role | Shift | Count, grouped under each
- * zone with its subtotal, and the total at the bottom. Without zones: Role | Shift | Count.
+ * Who will be accepted or assigned: one row per zone (with its roles under it) or, without zones,
+ * one row per role. With onSkip every row has a checkbox, all checked at first: unchecking one
+ * leaves those people where they are this time.
  */
-function Summary({ targets }: { targets: ApproveTarget[] }) {
+function Summary({
+  targets,
+  skip,
+  onSkip,
+}: {
+  targets: ApproveTarget[];
+  skip?: Set<string>;
+  onSkip?: (s: Set<string>) => void;
+}) {
   const byZone = targets.some((t) => t.zone);
   const groups = summarize(
-    targets.map((t) => ({
-      zone: t.zone,
-      role: t.role,
-      shift: t.shift ?? t.c.shift ?? applicantMeta(t.c.id, t.c.score).shift,
-    })),
+    targets.map((t) => ({ zone: t.zone, role: t.role, shift: shiftOfTarget(t) })),
   );
-  // All closed at first; one open at a time.
-  const [open, setOpen] = useState<string | null>(null);
+  const off = skip ?? new Set<string>();
+  const toggle = (keys: string[], on: boolean) => {
+    if (!onSkip) return;
+    const next = new Set(off);
+    for (const k of keys) {
+      if (on) next.delete(k);
+      else next.add(k);
+    }
+    onSkip(next);
+  };
   return (
     <ul className="divide-y divide-[#EAECF0] overflow-hidden rounded-xl border border-[#EAECF0] text-left">
       {groups.map((g) => {
-        const isOpen = open === g.key;
+        const keys = g.lines.map((l) => l.key);
+        const onKeys = keys.filter((k) => !off.has(k));
+        const n = g.lines.filter((l) => !off.has(l.key)).reduce((s, l) => s + l.n, 0);
+        // By zone, each of its roles is its own line to skip; by role the row is the role.
+        const nested = byZone && !!onSkip;
         return (
-          <li key={g.key}>
-            <button
-              type="button"
-              aria-expanded={isOpen}
-              onClick={() => setOpen(isOpen ? null : g.key)}
-              className="flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-[#FAF9FF]"
-            >
+          <li key={g.key} className="p-3">
+            <label className={cn("flex items-center gap-3", onSkip && "cursor-pointer")}>
+              {onSkip && (
+                <SelectAllCheckbox
+                  label={`${n > 0 ? "Skip" : "Include"} ${g.name}`}
+                  selected={onKeys.length}
+                  total={keys.length}
+                  onChange={() => toggle(keys, onKeys.length < keys.length)}
+                />
+              )}
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium text-[#121212]">
+                <span
+                  className={cn(
+                    "block text-sm font-medium text-[#121212]",
+                    n === 0 && "text-neutral-muted",
+                  )}
+                >
                   {byZone ? g.name : <RoleName role={g.name} />}
                 </span>
-                <span className="block truncate text-xs text-neutral-muted">
-                  {summaryLine(g, byZone)}
-                </span>
-              </span>
-              <span className="text-sm font-semibold tabular-nums text-[#121212]">{g.n}</span>
-              <ChevronDown
-                className={cn(
-                  "h-4 w-4 shrink-0 text-neutral-muted transition-transform duration-200",
-                  isOpen && "rotate-180",
+                {!nested && (
+                  <span className="block truncate text-xs text-neutral-muted">
+                    {summaryLine(g, byZone)}
+                  </span>
                 )}
-              />
-            </button>
-            {isOpen && (
-              <ul className="flex flex-col gap-2 bg-[#FAF9FF] px-3 pb-3 pt-1">
-                {g.lines.map((l) => (
-                  <li
-                    key={`${l.role}|${l.shift}`}
-                    className="flex items-center gap-3 pr-7 text-sm text-[#344054]"
-                  >
-                    <span className="flex-1">
-                      <RoleName role={l.role} />
-                      <span className="text-neutral-muted"> · {l.shift}</span>
-                    </span>
-                    <span className="tabular-nums">{l.n}</span>
-                  </li>
-                ))}
+              </span>
+              <span
+                className={cn(
+                  "text-sm font-semibold tabular-nums text-[#121212]",
+                  n === 0 && "text-neutral-muted",
+                )}
+              >
+                {n}
+              </span>
+            </label>
+            {nested && (
+              <ul className="mt-2 flex flex-col gap-2 pl-7">
+                {g.lines.map((l) => {
+                  const on = !off.has(l.key);
+                  return (
+                    <li key={l.key}>
+                      <label className="flex cursor-pointer items-center gap-3 text-sm text-[#344054]">
+                        <input
+                          type="checkbox"
+                          aria-label={`${on ? "Skip" : "Include"} ${l.role} · ${l.shift} in ${g.name}`}
+                          checked={on}
+                          onChange={() => toggle([l.key], !on)}
+                          className="h-4 w-4 accent-primary"
+                        />
+                        <span className={cn("flex-1", !on && "text-neutral-muted")}>
+                          <RoleName role={l.role} />
+                          <span className="text-neutral-muted"> · {l.shift}</span>
+                        </span>
+                        <span className={cn("tabular-nums", !on && "text-neutral-muted")}>
+                          {on ? l.n : 0}
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </li>

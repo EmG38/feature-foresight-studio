@@ -154,7 +154,7 @@ export function RejectDialog({
               ? "Enter a whole number from 1 to 99."
               : ids.length === 0
                 ? `No one scores below ${cutoff}.`
-                : `${people(ids.length)} will be rejected.`}
+                : `${people(ids.length)} scored below ${cutoff}.`}
           </p>
         </div>
       )}

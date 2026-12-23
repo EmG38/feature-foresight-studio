@@ -14,7 +14,8 @@ import { RoleName } from "./RoleName";
 import { TableTools } from "@/components/admin/TableTools";
 import { HEAD_BG, TABLE_CARD, TABLE_HEAD, rowTone } from "@/lib/prototype/table-style";
 import { TagCell } from "./TagCell";
-import { ScoreBelowFilter } from "./RejectByScoreButton";
+import { RejectByScoreButton } from "./RejectByScoreButton";
+import { RejectDialog, type ByScore } from "./RejectDialog";
 import { Pagination } from "@/components/admin/Pagination";
 import { useTagPopup } from "./useTagPopup";
 
@@ -46,8 +47,8 @@ export function ManualPendingTable({ pending, actions }: Props) {
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [roleF, setRoleF] = useState("");
-  // Bulk rejection starts as a filter: show who scored under a limit, then select and reject them.
-  const [below, setBelow] = useState<number | null>(null);
+  // Reject by score: everyone in the list under the score picked in the pop-up.
+  const [byScore, setByScore] = useState<ByScore | null>(null);
   const [page, setPage] = useState(0);
   const [perPage, setPerPage] = useState(50);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -61,10 +62,9 @@ export function ManualPendingTable({ pending, actions }: Props) {
     return all.filter(
       ({ c, role }) =>
         (!roleF || role === roleF) &&
-        (below === null || (c.score != null && c.score < below)) &&
         (!needle || c.name.toLowerCase().includes(needle) || c.staffId.includes(needle)),
     );
-  }, [pending, q, roleF, below]);
+  }, [pending, q, roleF]);
   const pages = Math.max(1, Math.ceil(rows.length / perPage));
   const current = Math.min(page, pages - 1);
   const shown = rows.slice(current * perPage, (current + 1) * perPage);
@@ -99,13 +99,15 @@ export function ManualPendingTable({ pending, actions }: Props) {
         }}
         actions={
           <>
-            <ScoreBelowFilter
-              value={below}
-              off={anyone ? undefined : "No pending applicants"}
-              onChange={(v) => {
-                setBelow(v);
-                setPage(0);
-              }}
+            <RejectByScoreButton
+              off={
+                anyone
+                  ? rows.length
+                    ? undefined
+                    : "No applicants in this list"
+                  : "No pending applicants"
+              }
+              onPick={(start) => setByScore({ people: rows.map((r) => r.c), start })}
             />
             {actions}
           </>
@@ -122,31 +124,6 @@ export function ManualPendingTable({ pending, actions }: Props) {
           },
         ]}
       />
-      {below !== null && rows.length > 0 && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-neutral-muted">
-          <span>
-            <span className="font-semibold text-[#121212] tabular-nums">{rows.length}</span>{" "}
-            {rows.length === 1 ? "applicant" : "applicants"} scored below {below}.
-          </span>
-          {ids.length < rows.length ? (
-            <button
-              type="button"
-              onClick={() => setSelected(new Set(rows.map((r) => r.c.id)))}
-              className="font-medium text-primary hover:underline"
-            >
-              Select all {rows.length}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setSelected(new Set())}
-              className="font-medium text-primary hover:underline"
-            >
-              Clear selection
-            </button>
-          )}
-        </p>
-      )}
       <BulkToolbar
         kind="pending"
         ids={ids}
@@ -167,13 +144,7 @@ export function ManualPendingTable({ pending, actions }: Props) {
           body="New applicants will appear here."
         />
       ) : rows.length === 0 ? (
-        <NoMatches
-          query={q || (below !== null ? `score below ${below}` : "")}
-          onClear={() => {
-            setQ("");
-            setBelow(null);
-          }}
-        />
+        <NoMatches query={q} onClear={() => setQ("")} />
       ) : (
         <>
           <div className={TABLE_CARD}>
@@ -284,6 +255,15 @@ export function ManualPendingTable({ pending, actions }: Props) {
             { ...change, ...(zone ? { groupId: zone } : {}) },
           );
           setSelected(new Set());
+        }}
+      />
+      <RejectDialog
+        open={!!byScore}
+        byScore={byScore}
+        onClose={() => setByScore(null)}
+        onReject={(reason, ids) => {
+          rejectMany(ids, reason);
+          setSelected((sel) => new Set([...sel].filter((id) => !ids.includes(id))));
         }}
       />
     </div>

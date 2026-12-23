@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { summarize, summaryLine, type SummaryItem } from "./summary";
+import { summarize, summaryKey, summaryLine, type SummaryItem } from "./summary";
 import { scenarioData } from "./scenarios";
 import { pendingByZone, slotShift, suggestForZones } from "./data";
 
@@ -45,5 +45,18 @@ describe("Accept all summary", () => {
       })),
     )[0]!;
     expect(summaryLine(g, true)).toBe("Usher · Morning, Security · Morning, +2");
+  });
+});
+
+describe("skipping a line", () => {
+  it("each person's key is the key of the line they are counted in", () => {
+    const items = [
+      { zone: "Zone 1", role: "Usher" as const, shift: "Morning" },
+      { zone: "Zone 1", role: "Usher" as const, shift: "Evening" },
+      { zone: "Zone 2", role: "Usher" as const, shift: "Morning" },
+    ];
+    const keys = summarize(items).flatMap((g) => g.lines.map((l) => l.key));
+    expect(new Set(items.map((t) => summaryKey(t, true)))).toEqual(new Set(keys));
+    expect(keys).toHaveLength(3);
   });
 });
