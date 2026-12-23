@@ -73,6 +73,8 @@ export interface CrewMatchState {
   keepWithoutZone: (ids: string[]) => void;
   /** Rejected -> Joined without a zone (Accept), or Removed -> Joined without a zone (Reactivate). */
   bringBack: (kind: "rejected" | "removed", ids: string[]) => void;
+  /** Within the 3 hours before they're told: put rejected applicants back in Pending. */
+  undoReject: (ids: string[]) => void;
   /** Replace the rejection or removal reason of these people. */
   editReason: (kind: "rejected" | "removed", ids: string[], reason: string) => void;
   /** Everyone's tag, by person id. */

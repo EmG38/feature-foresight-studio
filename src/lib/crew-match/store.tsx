@@ -677,6 +677,31 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     );
   };
 
+  /** Undo a rejection before they're told: back to Pending, in the role they applied for. */
+  const undoReject = (ids: string[]) => {
+    const want = new Set(ids);
+    const back = rejected.filter((e) => want.has(e.candidate.id));
+    if (back.length === 0) return;
+    const prev = snapshot();
+    const roleOf = (e: MovedEntry): Role =>
+      e.appliedRole ??
+      ((ROLES as readonly string[]).includes(e.role) ? (e.role as Role) : ROLES[1]);
+    setPending((q) =>
+      q.map((pg) => {
+        const add = back.filter((e) => roleOf(e) === pg.role).map((e) => e.candidate);
+        return add.length ? { ...pg, candidates: [...pg.candidates, ...add] } : pg;
+      }),
+    );
+    setRejected((x) => x.filter((e) => !want.has(e.candidate.id)));
+    notify(
+      back.length === 1
+        ? `${back[0]!.candidate.name} is back in Pending`
+        : `${applicants(back.length)} back in Pending`,
+      prev,
+      "They were not notified",
+    );
+  };
+
   const editReason = (kind: "rejected" | "removed", ids: string[], reason: string) => {
     const want = new Set(ids);
     const prev = snapshot();
@@ -713,6 +738,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         editRole,
         keepWithoutZone,
         bringBack,
+        undoReject,
         editReason,
         tags,
         saveTag,

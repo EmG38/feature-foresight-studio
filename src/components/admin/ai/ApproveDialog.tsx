@@ -3,6 +3,7 @@ import { pickedCount, type Scopes } from "./scopes";
 import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { RoleName } from "./RoleName";
+import { ACCEPT_NOTICE } from "@/lib/crew-match/notify";
 import { ChevronRight } from "lucide-react";
 import { PopupModal, ProfileCard } from "@/components/ui/popup-modal";
 import { HeadsUpNote } from "@/components/admin/TierChip";
@@ -213,14 +214,14 @@ export function ApproveDialog({
   // Many people: a summary table and one plain line replace the description.
   const plainLine = place
     ? "They'll be notified after you assign. You can change zones later."
-    : "They'll be notified after you accept. You can change roles later.";
+    : `${ACCEPT_NOTICE} You can change roles later.`;
   const description = many
     ? undefined
     : place
       ? "They'll be notified. You can change the zone later in Joined."
       : n > 0 && shown.targets.every((t) => t.noRole)
-        ? `${n === 1 ? "This applicant doesn't" : "These applicants don't"} fit any open role. They'll move to Joined, where you can change their role.`
-        : "They'll move to Joined. You can change their role and zone there.";
+        ? `${n === 1 ? "This applicant doesn't" : "These applicants don't"} fit any open role. They'll move to Joined, where you can change their role. ${ACCEPT_NOTICE}`
+        : `They'll move to Joined. You can change their role and zone there. ${ACCEPT_NOTICE}`;
 
   return (
     <PopupModal

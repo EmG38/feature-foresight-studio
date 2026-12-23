@@ -2,7 +2,8 @@ import { TableTools } from "@/components/admin/TableTools";
 import { Pagination } from "@/components/admin/Pagination";
 import { pageOf } from "@/lib/prototype/paging";
 import { HEAD_BG, TABLE_CARD, TABLE_HEAD, rowTone } from "@/lib/prototype/table-style";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { notifyingIn } from "@/lib/crew-match/notify";
 import { Star, UserMinus, UserX } from "lucide-react";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { applicantMeta } from "@/lib/crew-match/score";
@@ -68,7 +69,13 @@ const COLUMNS: Record<Props["kind"], Column[]> = {
 
 /** The Rejected and Removed tabs. */
 export function MovedTable({ entries, kind, actions }: Props) {
-  const { bringBack, editReason } = useCrewMatch();
+  const { bringBack, editReason, undoReject } = useCrewMatch();
+  // A clock for "Notifying in 2h 40m": ticks every minute.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(t);
+  }, []);
   const [popup, setPopup] = useState<"back" | "reason" | null>(null);
   const [q, setQ] = useState("");
   const [roleF, setRoleF] = useState("");
@@ -216,7 +223,21 @@ export function MovedTable({ entries, kind, actions }: Props) {
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-primary-subtle text-xs font-semibold text-primary">
                         {initials(e.candidate.name)}
                       </div>
-                      <span className="whitespace-nowrap font-medium">{e.candidate.name}</span>
+                      <div>
+                        <span className="whitespace-nowrap font-medium">{e.candidate.name}</span>
+                        {kind === "rejected" && !e.zone && notifyingIn(e.date, now) && (
+                          <span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-neutral-muted">
+                            Notifying in {notifyingIn(e.date, now)} ·
+                            <button
+                              type="button"
+                              onClick={() => undoReject([e.candidate.id])}
+                              className="font-medium text-primary hover:underline"
+                            >
+                              Undo
+                            </button>
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </td>
                   {show("nationality") && (

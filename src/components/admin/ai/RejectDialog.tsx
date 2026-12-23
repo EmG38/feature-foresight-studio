@@ -4,6 +4,7 @@ import { LOW_SCORE, scoredBelow, type Candidate } from "@/lib/crew-match/data";
 import { applicants, crew } from "@/lib/crew-match/copy";
 import { cn } from "@/lib/utils";
 import { CUSTOM, CUTOFFS } from "./cutoffs";
+import { REJECT_NOTICE } from "@/lib/crew-match/notify";
 
 /** Reject by score: everyone in here under the picked score is rejected. */
 export interface ByScore {
@@ -80,7 +81,7 @@ export function RejectDialog({
       }
       description={
         shown.action === "reject"
-          ? "They'll move to Rejected."
+          ? `They'll move to Rejected. ${REJECT_NOTICE}`
           : "They'll move to Removed, and their place opens again."
       }
       confirmLabel={
