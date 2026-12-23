@@ -154,9 +154,12 @@ export function ZoneBody({
                     return {
                       value: `${c.name}${PAIR}${sh.id}`,
                       label: `${c.name} · ${shift} · ${Math.max(left, 0)} left`,
+                      // Never hidden: greyed out with a short reason on the right.
                       off: pairTaken(zone.roles, c.name, sh.id, i)
-                        ? `${c.name} · ${shift} is already in this zone`
-                        : undefined,
+                        ? "In this zone"
+                        : left <= 0
+                          ? "Full"
+                          : undefined,
                     };
                   }),
                 )}

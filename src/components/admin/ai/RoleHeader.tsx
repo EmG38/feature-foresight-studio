@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
-import { ChevronDown, CircleCheck, X } from "lucide-react";
+import { CircleCheck, X } from "lucide-react";
 import { Chip } from "@/components/admin/Chip";
 import { cn } from "@/lib/utils";
 import { RoleName } from "./RoleName";
+import { FoldButton } from "./Fold";
+import { foldOnClick } from "./fold-click";
 
 interface Props {
   role: string;
@@ -23,6 +25,8 @@ interface Props {
   panel?: { zone: string; onClose: () => void } | undefined;
   /** The checkbox that selects everyone in the role. */
   select?: ReactNode;
+  /** A role list with mixed shifts and no places (leftovers): "12 applicants". */
+  people?: number | undefined;
 }
 
 /** The plain role header of every AI view: "Usher · 3/5" or "Usher · 5/5 ✓ Filled", nothing else. */
@@ -37,6 +41,7 @@ export function RoleHeader({
   bare = false,
   panel,
   select,
+  people,
 }: Props) {
   const title = (
     <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
@@ -60,6 +65,11 @@ export function RoleHeader({
           +{suggested} suggested
         </span>
       )}
+      {people !== undefined && (
+        <span className="text-sm tabular-nums text-neutral-muted">
+          · {people} {people === 1 ? "applicant" : "applicants"}
+        </span>
+      )}
       {batch && (
         <span className="text-xs text-neutral-muted">
           · Batch {batch.n} of {batch.of}
@@ -74,26 +84,17 @@ export function RoleHeader({
   );
   return (
     <div
+      onClick={foldOnClick(onToggle)}
       className={cn(
         "flex min-h-14 flex-wrap items-center gap-3 bg-background px-4 py-2.5",
         !bare && "border-b border-[#E5E7EB]",
+        onToggle && "cursor-pointer select-none",
       )}
     >
       {select}
-      {onToggle ? (
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={open}
-          className="mr-auto flex min-h-9 items-center gap-2 text-left"
-        >
-          <ChevronDown
-            className={cn("h-4 w-4 text-neutral-muted transition-transform", !open && "-rotate-90")}
-          />
-          {title}
-        </button>
-      ) : (
-        <div className="mr-auto">{title}</div>
+      <div className="mr-auto flex min-h-9 items-center">{title}</div>
+      {onToggle && (
+        <FoldButton open={!!open} onToggle={onToggle} name={shift ? `${role} · ${shift}` : role} />
       )}
       {panel && (
         <button

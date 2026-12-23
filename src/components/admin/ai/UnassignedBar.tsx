@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { ChevronDown, MapPinOff, type LucideIcon } from "lucide-react";
+import { MapPinOff, type LucideIcon } from "lucide-react";
+import { FoldButton } from "./Fold";
+import { foldOnClick } from "./fold-click";
 import { cn } from "@/lib/utils";
 import type { Candidate, Role } from "@/lib/crew-match/data";
 import { ApplicantTable } from "./ApplicantTable";
@@ -47,6 +49,8 @@ export function UnassignedBar({
   onSelected,
 }: Props) {
   const [expanded, setExpanded] = useState(defaultOpen);
+  /** Role lists folded by hand (each opens and folds on its own). */
+  const [folded, setFolded] = useState<Set<string>>(new Set());
   const total = byRole.reduce((n, g) => n + g.candidates.length, 0);
   const shown = byRole;
   const open = total > 0 && (expanded || forceOpen);
@@ -56,25 +60,14 @@ export function UnassignedBar({
       className="overflow-hidden rounded-card border border-[#E9E3FF] bg-background"
     >
       <div
+        onClick={foldOnClick(() => setExpanded(!open), total === 0)}
         className={cn(
           "flex min-h-15 flex-wrap items-center gap-3 bg-[#F4F0FF] px-5 py-3",
           open && "border-b border-[#E9E3FF]",
+          total > 0 && "cursor-pointer select-none",
         )}
       >
-        <button
-          type="button"
-          aria-expanded={open}
-          disabled={total === 0}
-          title={total === 0 ? none : undefined}
-          onClick={() => setExpanded(!open)}
-          className="flex min-w-72 flex-1 items-start gap-2 text-left disabled:cursor-not-allowed"
-        >
-          <ChevronDown
-            className={cn(
-              "mt-1 h-4 w-4 shrink-0 text-neutral-muted transition-transform",
-              !open && "-rotate-90",
-            )}
-          />
+        <div className="flex min-w-72 flex-1 items-start gap-2 text-left">
           <Icon className="mt-1 h-4 w-4 shrink-0 text-neutral-muted" />
           <span>
             <span className="block text-base font-bold text-[#3B0764]">
@@ -82,8 +75,15 @@ export function UnassignedBar({
             </span>
             <span className="block text-sm text-neutral-muted">{subtitle}</span>
           </span>
-        </button>
+        </div>
         <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <FoldButton
+          open={open}
+          onToggle={() => setExpanded(!open)}
+          name={name}
+          disabled={total === 0}
+          reason={none}
+        />
       </div>
       {open && (
         <div className="flex flex-col gap-3 p-3">
@@ -94,6 +94,17 @@ export function UnassignedBar({
             >
               <RoleHeader
                 role={role}
+                people={candidates.length}
+                open={!folded.has(role)}
+                bare={folded.has(role)}
+                onToggle={() =>
+                  setFolded((f) => {
+                    const next = new Set(f);
+                    if (next.has(role)) next.delete(role);
+                    else next.add(role);
+                    return next;
+                  })
+                }
                 select={
                   <SelectRows
                     label={`Select all ${name.toLowerCase()} ${role}`}
@@ -103,15 +114,17 @@ export function UnassignedBar({
                   />
                 }
               />
-              <ApplicantTable
-                role={role}
-                people={candidates}
-                selected={selected}
-                onSelected={onSelected}
-                actions={rowActions}
-                shiftOf={shiftOf}
-                joinedOf={joinedOf}
-              />
+              {!folded.has(role) && (
+                <ApplicantTable
+                  role={role}
+                  people={candidates}
+                  selected={selected}
+                  onSelected={onSelected}
+                  actions={rowActions}
+                  shiftOf={shiftOf}
+                  joinedOf={joinedOf}
+                />
+              )}
             </section>
           ))}
         </div>

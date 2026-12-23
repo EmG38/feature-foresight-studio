@@ -51,12 +51,12 @@ export function eventFromGroups(
   const order = (x: string) => SHIFTS.indexOf(x as (typeof SHIFTS)[number]);
   const roles: DraftRole[] = names.map((name, i) => {
     const needs = zones.flatMap((z) => z.roles).filter((r) => r.role === name);
-    // The shifts the zones use for this role, and at least two, so another can be picked.
+    // The shifts the zones use for this role.
     const used = [...new Set(needs.map((r) => r.shiftId))].sort((x, y) => order(x) - order(y));
-    const slots =
-      used.length >= 2
-        ? used
-        : [...used, SHIFTS.find((x) => !used.includes(x)) ?? SHIFTS[0]];
+    // Every role works every shift, so a zone can pick any role + shift.
+    const slots = [...used, ...SHIFTS.filter((x) => !used.includes(x))].sort(
+      (x, y) => order(x) - order(y),
+    );
     // The role's maximum holds for each shift: the busiest shift sets it, plus a few spare.
     const most = (k: "male" | "female") =>
       Math.max(

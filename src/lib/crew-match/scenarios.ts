@@ -246,8 +246,8 @@ export function scenarioData(id: ScenarioDataId): ScenarioData {
 
   if (id === "normal" || id === "normalJoined")
     groups = mapFilled(groups, (g, r) => share(NORMAL_FILLED, g, r));
-  // The happy paths: every applicant applied, so every open place in every zone has someone to suggest.
-  if (id === "normal" || id === "normalJoined" || id === "oneZone")
+  // The happy paths (and Nobody in a zone yet): every applicant applied, so every open place in every zone has someone to suggest.
+  if (id === "normal" || id === "normalJoined" || id === "oneZone" || id === "empty")
     applicants = (pg) => pg.candidates;
   if (id === "oneZone") {
     // One zone holds the whole event: never ask for more of a role than there are fitting applicants.

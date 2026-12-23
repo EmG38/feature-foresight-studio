@@ -655,15 +655,15 @@ export const headsUpFor = (c: Pick<Candidate, "nationality" | "reason">, n: numb
  * Guard 50, Traffic 40, Photographer 10, and one supervisor per zone.
  */
 const QUOTA: Record<string, Partial<Record<Role, number>>> = {
-  // Two roles per zone (plus its supervisor), 140 places each (Zone 1's Ushers: 140 a shift), so
-  // every flow starts with a full batch of 50: by zone, by role (after the crew who joined
-  // without a zone) and in Joined's split.
-  "z1-main": { Usher: 280, Security: 140 },
+  // Two roles per zone (plus its supervisor), 150 places each (Zone 1's Ushers: 150 a shift), so
+  // every role and shift in every zone has 60+ open places in every flow: the AI suggests 50 and
+  // "Suggest next" has more to give, by zone, by role and in Joined's split.
+  "z1-main": { Usher: 300, Security: 150 },
   // Traffic: 150 places, 30 filled, so 120 open by zone: batches of 50, 50 and 20.
-  "z2-logistics": { Traffic: 150, Cleaner: 140 },
-  "z3-vip": { Guard: 140, Host: 140 },
-  "z4-media": { Photographer: 140, Security: 140 },
-  "z5-food": { Usher: 140, Cleaner: 140 },
+  "z2-logistics": { Traffic: 150, Cleaner: 150 },
+  "z3-vip": { Guard: 150, Host: 150 },
+  "z4-media": { Photographer: 150, Security: 150 },
+  "z5-food": { Usher: 150, Cleaner: 150 },
 };
 /** Roles a zone needs in two shifts: Zone 1 has Ushers in the morning and in the evening. */
 const SPLIT_SHIFTS: Record<string, Partial<Record<Role, [string, string]>>> = {

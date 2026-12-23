@@ -723,26 +723,35 @@ describe("expanded mock data", () => {
     const role = roleShiftPlaces(d.groups, d.joined).find((x) => x.key === "Traffic·Morning")!;
     expect(role.quota - role.filled).toBe(65);
   });
-  it("every proposal and flow starts each role and shift with a full batch of 50", () => {
-    for (const id of ["normal", "oneZone"] as const) {
+  it("every proposal and flow: 60+ open places and a full batch of 50 for each role and shift", () => {
+    // The scenarios made to show a shortage or a full event are left out on purpose.
+    for (const id of ["normal", "normalJoined", "oneZone", "empty"] as const) {
       const d = scenarioData(id);
       const first = (n: number) => Math.min(n, BATCH);
       // P1 by zone and P2 (by zone).
       const byZone = pendingByZone(d.groups, d.pending, suggestForZones(d.groups, d.pending));
       for (const z of byZone.zones)
-        for (const r of z.roles.filter((x) => x.role !== "Supervisor"))
-          expect(first(r.candidates.length), `${id} ${z.group.zone} ${r.role}`).toBe(BATCH);
-      // P1 by role.
-      if (id === "normal")
+        for (const r of z.roles.filter((x) => x.role !== "Supervisor")) {
+          const at = `${id} ${z.group.zone} ${r.role}`;
+          expect(r.quota - r.filled, at).toBeGreaterThanOrEqual(60);
+          expect(first(r.candidates.length), at).toBe(BATCH);
+        }
+      // P1 by role (the crew who joined without a zone count as filled there).
+      // (Not for normalJoined: its crew already cover every place, so Pending has nothing open.)
+      if (id === "normal" || id === "empty")
         for (const x of pendingByRoleShift(d.pending, d.groups, d.joined).roles.filter(
           (x) => x.role !== "Supervisor",
-        ))
+        )) {
+          expect(x.quota - x.filled, `${id} ${x.key}`).toBeGreaterThanOrEqual(60);
           expect(first(x.candidates.length), `${id} ${x.key}`).toBe(BATCH);
+        }
       // Joined: Split into zones, for each zone role with places left.
+      if (id === "empty") continue;
       const waiting = d.joined.filter((j) => !j.keptWithoutZone);
       const split = joinedByZone(d.groups, waiting, suggestForJoined(d.groups, waiting));
       for (const g of d.groups)
-        for (const r of g.roles.filter((x) => x.role !== "Supervisor" && openSlots(x) > 0)) {
+        for (const r of g.roles.filter((x) => x.role !== "Supervisor")) {
+          expect(openSlots(r), `${id} joined ${g.zone} ${r.role}`).toBeGreaterThanOrEqual(60);
           const n = split.placed.filter(
             (p) =>
               p.groupId === g.id &&

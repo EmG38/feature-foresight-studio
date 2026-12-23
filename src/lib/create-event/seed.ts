@@ -23,87 +23,44 @@ export const SEED_INFO: BasicInfo = {
   managers: [{ id: "pm-1", name: "Sami Al-Harbi", role: "Operations Lead" }],
   clientName: "",
 };
-export const SEED_ROLES: DraftRole[] = [
-  {
-    id: "role-1",
-    name: "Usher",
-    male: 100,
-    female: 20,
-    uniformCode: "",
-    shifts: [
-      {
-        id: "shift-1",
-        shiftRole: "Morning",
-        payrollAmountHourly: "0.00",
-        payrollPerDay: "",
-        startTime: "",
-        endTime: "",
-        checkInMargin: "30",
-        checkInAfter: "30",
-        checkOutMargin: "30",
-        checkOutAfter: "30",
-        paidTraining: false,
-      },
-      {
-        id: "shift-2",
-        shiftRole: "Night",
-        payrollAmountHourly: "",
-        payrollPerDay: "",
-        startTime: "",
-        endTime: "",
-        checkInMargin: "",
-        checkInAfter: "",
-        checkOutMargin: "",
-        checkOutAfter: "",
-        paidTraining: false,
-      },
-    ],
-  },
-  {
-    id: "role-5",
-    name: "",
-    male: 0,
-    female: 0,
-    uniformCode: "",
-    shifts: [
-      {
-        id: "shift-3",
-        shiftRole: "",
-        payrollAmountHourly: "",
-        payrollPerDay: "",
-        startTime: "",
-        endTime: "",
-        checkInMargin: "",
-        checkInAfter: "",
-        checkOutMargin: "",
-        checkOutAfter: "",
-        paidTraining: false,
-      },
-    ],
-  },
-  {
-    id: "role-6",
-    name: "",
-    male: 0,
-    female: 0,
-    uniformCode: "",
-    shifts: [
-      {
-        id: "shift-4",
-        shiftRole: "",
-        payrollAmountHourly: "",
-        payrollPerDay: "",
-        startTime: "",
-        endTime: "",
-        checkInMargin: "",
-        checkInAfter: "",
-        checkOutMargin: "",
-        checkOutAfter: "",
-        paidTraining: false,
-      },
-    ],
-  },
+const blankShift = (id: string, shiftRole: string) => ({
+  id,
+  shiftRole,
+  payrollAmountHourly: "",
+  payrollPerDay: "",
+  startTime: "",
+  endTime: "",
+  checkInMargin: "",
+  checkInAfter: "",
+  checkOutMargin: "",
+  checkOutAfter: "",
+  paidTraining: false,
+});
+/** Every role works every shift, so a zone can pick any role + shift ("Usher · Night"). */
+const SEED_SHIFTS = ["Morning", "Evening", "Night", "Full"];
+/** Roles & Shifts as Create event starts: the demo's roles, with 80 to 150 places a shift. */
+const SEED_ROLE_SIZES: [string, number, number][] = [
+  ["Usher", 100, 40],
+  ["Security", 110, 30],
+  ["Traffic", 100, 20],
+  ["Cleaner", 60, 40],
+  ["Host", 50, 50],
+  ["Guard", 90, 10],
+  ["Photographer", 60, 20],
 ];
+export const SEED_ROLES: DraftRole[] = SEED_ROLE_SIZES.map(([name, male, female], i) => ({
+  id: `role-${i + 1}`,
+  name,
+  male,
+  female,
+  uniformCode: "",
+  shifts: SEED_SHIFTS.map((sh, k) => ({
+    ...blankShift(`shift-${i + 1}-${k + 1}`, sh),
+    ...(i === 0 && k === 0
+      ? { payrollAmountHourly: "0.00", checkInMargin: "30", checkInAfter: "30", checkOutMargin: "30", checkOutAfter: "30" }
+      : {}),
+  })),
+}));
 export const SEED_ZONES: DraftZone[] = [
   {
     id: "zone-1",
@@ -111,7 +68,7 @@ export const SEED_ZONES: DraftZone[] = [
     zoneManager: "",
     managerEmail: "",
     managerPhone: "",
-    roles: [{ role: "Usher", shiftId: "shift-1", male: 4, female: 4 }],
+    roles: [{ role: "Usher", shiftId: "shift-1-1", male: 60, female: 20 }],
   },
   {
     id: "zone-2",
