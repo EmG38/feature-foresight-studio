@@ -11,7 +11,7 @@ import { crewOf, seedPlan } from "./crew";
  * remounting the page (that would close the AI view and go back to the Pending tab).
  */
 export function ZonePlanProvider({ children }: { children: ReactNode }) {
-  const { scenario, groups, placed, joined, assignZone, unassignZone, syncZones } = useCrewMatch();
+  const { dataRun, groups, placed, joined, assignZone, unassignZone, syncZones } = useCrewMatch();
   const start = () => {
     const seed = seedPlan(groups, placed);
     const zones = seed.zones.map((z, i): PlanZone => {
@@ -23,11 +23,11 @@ export function ZonePlanProvider({ children }: { children: ReactNode }) {
         type: meta?.type ?? z.name,
       };
     });
-    return { scenario, seed, roles: seed.roles, zones };
+    return { dataRun, seed, roles: seed.roles, zones };
   };
   const [state, setState] = useState(start);
   // The scenario changed: start the plan over from its data (React's reset-on-change pattern).
-  if (state.scenario !== scenario) setState(start());
+  if (state.dataRun !== dataRun) setState(start());
   const { seed, roles, zones } = state;
   const setRoles = (next: SetStateAction<DraftRole[]>) =>
     setState((s) => ({ ...s, roles: typeof next === "function" ? next(s.roles) : next }));

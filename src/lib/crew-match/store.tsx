@@ -1,5 +1,6 @@
 import { toast } from "sonner";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { clearSaved, loadSaved, save } from "./persist";
 import { applicants, crew } from "./copy";
 import { dsToast } from "@/components/ui/ds-toast";
 import { SUCCESS_MS } from "@/components/ui/popup-modal";
@@ -33,9 +34,12 @@ interface Snapshot {
   removed: MovedEntry[];
 }
 
-/** Single in-memory source of truth shared by Crew Match and Zones (resets on reload). */
+/** Single source of truth shared by Crew Match and Zones. Saved in the browser between visits. */
 export function CrewMatchProvider({ children }: { children: ReactNode }) {
   const [scenario, setScenarioId] = useState<ScenarioId>("normal");
+  const [data, setData] = useState<ScenarioDataId>("normal");
+  // Counts every load of whole data (a scenario, Reset, the saved visit), so views can start over.
+  const [dataRun, setDataRun] = useState(0);
   const [start] = useState(() => scenarioData("normal"));
   const [groups, setGroups] = useState<ZoneGroup[]>(start.groups);
   const [queue, setPending] = useState<PendingRoleGroup[]>(start.pending);
@@ -58,10 +62,43 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     // An Undo left over from the previous event would bring its data back.
     toast.dismiss();
     setScenarioId(id);
-    const data = scenarioData(dataOf);
-    restore(data);
-    setTags(data.tags);
+    setData(dataOf);
+    setDataRun((n) => n + 1);
+    const next = scenarioData(dataOf);
+    restore(next);
+    setTags(next.tags);
   };
+  const resetDemo = () => {
+    clearSaved();
+    setScenario("normal");
+  };
+
+  // The last visit's data comes back after the first render (the server can't read it).
+  const restored = useRef(false);
+  useEffect(() => {
+    const got = loadSaved<Snapshot & { tags: Tags }>();
+    restored.current = true;
+    if (!got) return;
+    setScenarioId(got.scenario);
+    setData(got.data);
+    setDataRun((n) => n + 1);
+    restore(got.state);
+    setTags(got.state.tags);
+    // Runs once, on the first visit to the page.
+  }, []);
+  useEffect(() => {
+    if (!restored.current) return;
+    const t = setTimeout(
+      () =>
+        save({
+          scenario,
+          data,
+          state: { groups, pending: queue, joined, placed, rejected, removed, tags },
+        }),
+      300,
+    );
+    return () => clearTimeout(t);
+  }, [scenario, data, groups, queue, joined, placed, rejected, removed, tags]);
 
   const snapshot = (): Snapshot => ({
     groups,
@@ -659,7 +696,10 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         saveTag,
         deleteTags,
         scenario,
+        data,
+        dataRun,
         setScenario,
+        resetDemo,
       }}
     >
       {children}

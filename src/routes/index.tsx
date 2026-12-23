@@ -33,6 +33,8 @@ import { AiPendingByRole } from "@/components/admin/ai/AiPendingByRole";
 import { AiZoneSuggestions } from "@/components/admin/ai/AiZoneSuggestions";
 import { ManualJoinedTable } from "@/components/admin/ai/ManualJoinedTable";
 import { SuggestSetupDialog, type SuggestMode } from "@/components/admin/ai/SuggestSetupDialog";
+import { AiIntro } from "@/components/admin/ai/AiIntro";
+import { introSeen, markIntroSeen, type IntroKind } from "@/lib/prototype/intro";
 import { OneZoneBanner } from "@/components/admin/ai/OneZoneBanner";
 import { OverCapacityBanner } from "@/components/admin/ai/OverCapacityBanner";
 import { useAiView } from "@/components/admin/ai/useAiView";
@@ -78,6 +80,12 @@ function CrewMatchPage() {
   const [tab, setTabRaw] = useState<Tab>(zone ? "Joined" : "Pending");
   const [rulesOpen, setRulesOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
+  // The 3-step intro: shown the first time each AI starts, and again from "How it works".
+  const [intro, setIntro] = useState<{ kind: IntroKind; go: () => void } | null>(null);
+  const withIntro = (kind: IntroKind, go: () => void) => {
+    if (introSeen(kind)) go();
+    else setIntro({ kind, go });
+  };
   const [ai, setAiRaw] = useState<AiState>(zone ? { tab: "Joined" } : null);
   const [aiRun, setAiRun] = useState(0);
   const setAi = (next: AiState) => {
@@ -94,6 +102,8 @@ function CrewMatchPage() {
     placeInZones,
     scenario,
     setScenario,
+    data,
+    resetDemo,
   } = useCrewMatch();
   const [view, setView] = useAiView();
   const suggestions = useRef<Reshuffler>(null);
@@ -108,7 +118,7 @@ function CrewMatchPage() {
   const initialQuery = scenario === "noResults" ? NO_RESULTS_QUERY : "";
   // Normal has two starts: Pending's keeps open places for applicants, Joined's has crew waiting
   // for them. The view switches between them while nothing was changed yet.
-  const [loaded, setLoaded] = useState<ScenarioDataId>("normal");
+  const loaded = data;
   const start = useMemo(() => scenarioData(loaded), [loaded]);
   const untouched =
     scenario === "normal" &&
@@ -121,7 +131,6 @@ function CrewMatchPage() {
     dataOf: ScenarioDataId = id === "normal" && ai?.tab === "Joined" ? "normalJoined" : id,
   ) => {
     setScenario(id, dataOf);
-    setLoaded(dataOf);
     setEventRun((n) => n + 1);
     setOnlyOver(false);
   };
@@ -210,6 +219,12 @@ function CrewMatchPage() {
           view={scenarioView}
           scenario={scenario}
           onScenario={pickScenario}
+          onReset={() => {
+            setAi(null);
+            resetDemo();
+            setEventRun((n) => n + 1);
+            dsToast("success", "Demo data reset", { description: "Back to the normal event" });
+          }}
         />
         <div className="flex flex-wrap items-center gap-3">
           <div role="tablist" aria-label="Applicant lists" className="flex flex-wrap gap-1.5">
@@ -252,7 +267,11 @@ function CrewMatchPage() {
             {tab === "Pending" && (
               <AiTriggerButton
                 onClick={() =>
-                  proposal === 2 ? enterAi({ tab: "Pending", mode: "zones" }) : setSetupOpen(true)
+                  withIntro("pending", () =>
+                    proposal === 2
+                      ? enterAi({ tab: "Pending", mode: "zones" })
+                      : setSetupOpen(true),
+                  )
                 }
                 off={
                   aiOn
@@ -267,7 +286,7 @@ function CrewMatchPage() {
             )}
             {tab === "Joined" && (
               <AiTriggerButton
-                onClick={() => enterAi({ tab: "Joined" })}
+                onClick={() => withIntro("joined", () => enterAi({ tab: "Joined" }))}
                 off={
                   aiOn ? "AI mode is already on" : counts.Joined === 0 ? "No crew yet" : undefined
                 }
@@ -306,6 +325,7 @@ function CrewMatchPage() {
               note="Nothing is sent until you accept"
               progress={ai.mode === "zones" ? inZones : inRoles}
               onRules={() => setRulesOpen(true)}
+              onIntro={() => setIntro({ kind: "pending", go: () => {} })}
               onReshuffle={reshuffle}
               reshuffleOff={
                 pendingCount === 0
@@ -353,6 +373,7 @@ function CrewMatchPage() {
               note="Nothing changes until you assign"
               progress={inZones}
               onRules={() => setRulesOpen(true)}
+              onIntro={() => setIntro({ kind: "joined", go: () => {} })}
               onReshuffle={reshuffle}
               reshuffleOff={
                 unzoned === 0
@@ -417,6 +438,18 @@ function CrewMatchPage() {
           )}
         </div>
       </section>
+      {intro && (
+        <AiIntro
+          kind={intro.kind}
+          open
+          onClose={() => setIntro(null)}
+          onStart={() => {
+            markIntroSeen(intro.kind);
+            setIntro(null);
+            intro.go();
+          }}
+        />
+      )}
       <SuggestSetupDialog
         open={setupOpen}
         onOpenChange={setSetupOpen}

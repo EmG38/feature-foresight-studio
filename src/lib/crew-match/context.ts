@@ -83,6 +83,12 @@ export interface CrewMatchState {
   scenario: ScenarioId;
   /** Load a scenario; `dataOf` picks other data behind the same name (Joined's normal start). */
   setScenario: (id: ScenarioId, dataOf?: ScenarioDataId) => void;
+  /** Which data is behind the scenario's name (Normal has a Pending start and a Joined start). */
+  data: ScenarioDataId;
+  /** Goes up every time whole data is loaded, so views holding their own copy start over. */
+  dataRun: number;
+  /** Forget the saved visit and load the normal event again. */
+  resetDemo: () => void;
 }
 
 // Keep context identity outside the refreshable provider component module.
