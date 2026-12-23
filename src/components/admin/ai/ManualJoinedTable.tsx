@@ -12,6 +12,8 @@ import { RoleName } from "./RoleName";
 import { TableTools } from "@/components/admin/TableTools";
 import { HEAD_BG, TABLE_CARD, TABLE_HEAD, isCheckedIn, rowTone } from "@/lib/prototype/table-style";
 import { TagCell } from "./TagCell";
+import { Pagination } from "@/components/admin/Pagination";
+import { pageOf } from "@/lib/prototype/paging";
 import { useTagPopup } from "./useTagPopup";
 import { initials, type JoinedEntry, type MovedEntry, type Role } from "@/lib/crew-match/data";
 import { dayLabel } from "@/lib/crew-match/copy";
@@ -48,6 +50,8 @@ export function ManualJoinedTable({ joined, placed, only, actions }: Props) {
   const [q, setQ] = useState("");
   const [role, setRole] = useState("");
   const [zoneF, setZoneF] = useState("");
+  const [page, setPage] = useState(0);
+  const [perPage, setPerPage] = useState(50);
   const { hidden, show, toggle: toggleColumn } = useColumns("joined", COLUMNS);
   const all = [
     ...joined.map((j) => ({
@@ -77,6 +81,8 @@ export function ManualJoinedTable({ joined, placed, only, actions }: Props) {
   const rows = needle
     ? listed.filter(({ c }) => c.name.toLowerCase().includes(needle) || c.staffId.includes(needle))
     : listed;
+  const shown = pageOf(rows, page, perPage);
+  const onPage = shown.filter((r) => selected.has(r.c.id)).length;
   const picked = rows.filter((r) => selected.has(r.c.id));
   const ids = picked.map((r) => r.c.id);
   const done = () => setSelected(new Set());
@@ -144,12 +150,16 @@ export function ManualJoinedTable({ joined, placed, only, actions }: Props) {
                 <th className="w-12 px-4 py-3">
                   <SelectAllCheckbox
                     label="Select all"
-                    selected={ids.length}
-                    total={rows.length}
+                    selected={onPage}
+                    total={shown.length}
                     onChange={() =>
-                      setSelected(
-                        ids.length === rows.length ? new Set() : new Set(rows.map((r) => r.c.id)),
-                      )
+                      setSelected((s) => {
+                        const n = new Set(s);
+                        for (const r of shown)
+                          if (onPage === shown.length) n.delete(r.c.id);
+                          else n.add(r.c.id);
+                        return n;
+                      })
                     }
                   />
                 </th>
@@ -173,7 +183,7 @@ export function ManualJoinedTable({ joined, placed, only, actions }: Props) {
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ c, role, zone, kept, shift, date, accepted }) => (
+              {shown.map(({ c, role, zone, kept, shift, date, accepted }) => (
                 <tr key={c.id} className={rowTone(selected.has(c.id))}>
                   <td className="px-4 py-3">
                     <input
@@ -258,6 +268,16 @@ export function ManualJoinedTable({ joined, placed, only, actions }: Props) {
               ))}
             </tbody>
           </table>
+          <div className="px-4">
+            <Pagination
+              total={rows.length}
+              page={page}
+              perPage={perPage}
+              onPage={setPage}
+              onPerPage={setPerPage}
+              noun="crew"
+            />
+          </div>
         </div>
       )}
       {tagging.popup}

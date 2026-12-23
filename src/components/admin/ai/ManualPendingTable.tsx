@@ -6,7 +6,6 @@ import { useCrewMatch } from "@/lib/crew-match/context";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
 import { ManageColumns, ManageColumnsSpacer } from "@/components/admin/ManageColumns";
 import { useColumns, type ColumnDef } from "@/lib/prototype/columns";
-import { cn } from "@/lib/utils";
 import { initials, type Candidate, type PendingRoleGroup, type Role } from "@/lib/crew-match/data";
 import { applicantMeta } from "@/lib/crew-match/score";
 import { ApproveDialog, type ApproveTarget } from "./ApproveDialog";
@@ -15,6 +14,7 @@ import { RoleName } from "./RoleName";
 import { TableTools } from "@/components/admin/TableTools";
 import { HEAD_BG, TABLE_CARD, TABLE_HEAD, rowTone } from "@/lib/prototype/table-style";
 import { TagCell } from "./TagCell";
+import { Pagination } from "@/components/admin/Pagination";
 import { useTagPopup } from "./useTagPopup";
 
 interface Props {
@@ -22,8 +22,6 @@ interface Props {
   /** Buttons for the right of the search row, before Filter. */
   actions?: ReactNode;
 }
-
-const PAGE = 10;
 
 const COLUMNS: ColumnDef[] = [
   { key: "name", label: "Staff / Applicant", locked: true },
@@ -48,6 +46,7 @@ export function ManualPendingTable({ pending, actions }: Props) {
   const [q, setQ] = useState("");
   const [roleF, setRoleF] = useState("");
   const [page, setPage] = useState(0);
+  const [perPage, setPerPage] = useState(50);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const { hidden, show, toggle: toggleColumn } = useColumns("pending", COLUMNS);
 
@@ -62,9 +61,9 @@ export function ManualPendingTable({ pending, actions }: Props) {
         (!needle || c.name.toLowerCase().includes(needle) || c.staffId.includes(needle)),
     );
   }, [pending, q, roleF]);
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  const pages = Math.max(1, Math.ceil(rows.length / perPage));
   const current = Math.min(page, pages - 1);
-  const shown = rows.slice(current * PAGE, current * PAGE + PAGE);
+  const shown = rows.slice(current * perPage, (current + 1) * perPage);
   const on = shown.filter((r) => selected.has(r.c.id)).length;
   const toggle = (id: string) =>
     setSelected((s) => {
@@ -217,30 +216,14 @@ export function ManualPendingTable({ pending, actions }: Props) {
                 })}
               </tbody>
             </table>
-          </div>
-          <div className="flex items-center justify-between text-sm text-neutral-muted">
-            <span>
-              Showing {current * PAGE + 1}–{Math.min(rows.length, (current + 1) * PAGE)} of{" "}
-              {rows.length} applicants
-            </span>
-            <div className="flex items-center gap-1">
-              {Array.from({ length: pages }, (_, i) => i)
-                .slice(Math.max(0, current - 2), Math.max(0, current - 2) + 5)
-                .map((i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => setPage(i)}
-                    className={cn(
-                      "h-8 min-w-8 rounded-lg border px-2",
-                      i === current
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-background hover:border-primary-soft",
-                    )}
-                  >
-                    {i + 1}
-                  </button>
-                ))}
+            <div className="px-4">
+              <Pagination
+                total={rows.length}
+                page={current}
+                perPage={perPage}
+                onPage={setPage}
+                onPerPage={setPerPage}
+              />
             </div>
           </div>
         </>

@@ -1,4 +1,6 @@
 import { TableTools } from "@/components/admin/TableTools";
+import { Pagination } from "@/components/admin/Pagination";
+import { pageOf } from "@/lib/prototype/paging";
 import { HEAD_BG, TABLE_CARD, TABLE_HEAD, rowTone } from "@/lib/prototype/table-style";
 import { useState, type ReactNode } from "react";
 import { Star, UserMinus, UserX } from "lucide-react";
@@ -70,6 +72,8 @@ export function MovedTable({ entries, kind, actions }: Props) {
   const [popup, setPopup] = useState<"back" | "reason" | null>(null);
   const [q, setQ] = useState("");
   const [roleF, setRoleF] = useState("");
+  const [page, setPage] = useState(0);
+  const [perPage, setPerPage] = useState(50);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const needle = q.trim().toLowerCase();
   const rows = entries.filter(
@@ -80,7 +84,8 @@ export function MovedTable({ entries, kind, actions }: Props) {
           v.toLowerCase().includes(needle),
         )),
   );
-  const picked = rows.filter((e) => selected.has(e.candidate.id)).length;
+  const shown = pageOf(rows, page, perPage);
+  const picked = shown.filter((e) => selected.has(e.candidate.id)).length;
   const ids = rows.filter((e) => selected.has(e.candidate.id)).map((e) => e.candidate.id);
   const off = ids.length === 0 ? "Select applicants first" : undefined;
   const back = kind === "rejected" ? "Accept" : "Reactivate";
@@ -155,13 +160,15 @@ export function MovedTable({ entries, kind, actions }: Props) {
                   <SelectAllCheckbox
                     label="Select all"
                     selected={picked}
-                    total={rows.length}
+                    total={shown.length}
                     onChange={() =>
-                      setSelected(
-                        picked === rows.length
-                          ? new Set()
-                          : new Set(rows.map((e) => e.candidate.id)),
-                      )
+                      setSelected((s) => {
+                        const n = new Set(s);
+                        for (const e of shown)
+                          if (picked === shown.length) n.delete(e.candidate.id);
+                          else n.add(e.candidate.id);
+                        return n;
+                      })
                     }
                   />
                 </th>
@@ -184,7 +191,7 @@ export function MovedTable({ entries, kind, actions }: Props) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((e) => (
+              {shown.map((e) => (
                 <tr key={e.candidate.id} className={rowTone(selected.has(e.candidate.id))}>
                   <td className="px-4 py-3">
                     <input
@@ -213,9 +220,7 @@ export function MovedTable({ entries, kind, actions }: Props) {
                     </div>
                   </td>
                   {show("nationality") && (
-                    <td className="whitespace-nowrap px-4 py-3">
-                      {e.candidate.nationality}
-                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">{e.candidate.nationality}</td>
                   )}
                   {columns.map((c) => (
                     <td
@@ -234,6 +239,15 @@ export function MovedTable({ entries, kind, actions }: Props) {
               ))}
             </tbody>
           </table>
+          <div className="px-4">
+            <Pagination
+              total={rows.length}
+              page={page}
+              perPage={perPage}
+              onPage={setPage}
+              onPerPage={setPerPage}
+            />
+          </div>
         </div>
       )}
       <PopupModal

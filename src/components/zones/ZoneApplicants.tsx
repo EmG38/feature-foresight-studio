@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Pagination } from "@/components/admin/Pagination";
 import { ArrowLeftRight, Plus, SlidersHorizontal, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -38,7 +39,7 @@ export function ZoneApplicants({ zone }: { zone: PlanZone }) {
   const [roleFilter, setRoleFilter] = useState("all");
   const [genderFilter, setGenderFilter] = useState("all");
   const [page, setPage] = useState(0);
-  const [perPage, setPerPage] = useState(5);
+  const [perPage, setPerPage] = useState(10);
   const [assigning, setAssigning] = useState(false);
   const [pickingSupervisor, setPickingSupervisor] = useState(false);
   const [leaving, setLeaving] = useState<CrewMember | null>(null);
@@ -213,51 +214,13 @@ export function ZoneApplicants({ zone }: { zone: PlanZone }) {
           </tbody>
         </table>
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-neutral-muted">
-        <span>
-          Showing {rows.length === 0 ? 0 : current * perPage + 1}-
-          {Math.min(rows.length, (current + 1) * perPage)} of {rows.length} applicants
-        </span>
-        <div className="flex items-center gap-4">
-          <label className="flex items-center gap-2">
-            Number Of Rows
-            <select
-              value={perPage}
-              onChange={(e) => {
-                setPerPage(Number(e.target.value));
-                setPage(0);
-              }}
-              className="h-8 rounded-lg border border-border bg-background px-2 text-foreground outline-none focus:border-primary"
-            >
-              {[5, 10, 20].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="flex items-center gap-1">
-            {Array.from({ length: pages }, (_, i) => i)
-              .slice(Math.max(0, current - 2), Math.max(0, current - 2) + 5)
-              .map((i) => (
-                <button
-                  key={i}
-                  type="button"
-                  aria-current={i === current ? "page" : undefined}
-                  onClick={() => setPage(i)}
-                  className={cn(
-                    "h-8 min-w-8 rounded-lg border px-2",
-                    i === current
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-background hover:border-primary-soft",
-                  )}
-                >
-                  {i + 1}
-                </button>
-              ))}
-          </div>
-        </div>
-      </div>
+      <Pagination
+        total={rows.length}
+        page={current}
+        perPage={perPage}
+        onPage={setPage}
+        onPerPage={setPerPage}
+      />
 
       <AssignApplicants
         open={assigning}
