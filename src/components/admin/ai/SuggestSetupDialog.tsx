@@ -13,7 +13,6 @@ interface Props {
 
 const RULES = [
   "Only people who applied to this event, in the role and shift they chose.",
-  "5% of the headcount is kept for new applicants.",
   "Male and female limits always apply.",
   "Gender, age, nationality, marital status and photo are never used to rank.",
   "Crew who already joined stay as they are.",
