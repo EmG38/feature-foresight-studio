@@ -432,8 +432,10 @@ describe("low scores", () => {
 describe("reshuffle", () => {
   it("gives people other zones, and keeps who is suggested and every zone's number", () => {
     const d = scenarioData("normal");
-    const roleOf = (id: string) =>
-      d.pending.find((p) => p.candidates.some((c) => c.id === id))?.role;
+    const roleOf = (id: string) => {
+      const c = d.pending.flatMap((p) => p.candidates).find((x) => x.id === id);
+      return c && `${d.pending.find((p) => p.candidates.includes(c))!.role}·${c.shift}`;
+    };
     const plan = suggestForZones(d.groups, d.pending);
     const next = shuffleZones(plan, roleOf, 1);
     expect(samePlan(plan, next)).toBe(false);
@@ -452,7 +454,10 @@ describe("reshuffle", () => {
         plan,
         shuffleZones(
           plan,
-          (id) => d.pending.find((pg) => pg.candidates.some((c) => c.id === id))?.role,
+          (id) => {
+            const pg = d.pending.find((p) => p.candidates.some((c) => c.id === id));
+            return pg && `${pg.role}·${pg.candidates.find((c) => c.id === id)!.shift}`;
+          },
           1,
         ),
       ),

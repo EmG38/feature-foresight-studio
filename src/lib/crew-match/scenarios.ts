@@ -7,6 +7,8 @@ import {
   headsUpFor,
   joinedCrew,
   openSlots,
+  placesByShift,
+  spreadShifts,
   splitIntoZones,
   zoneOpenForRole,
   slotShift,
@@ -94,7 +96,7 @@ export const BLANK_SCENARIOS: ScenarioId[] = ["noResults", "noPending", "noJoine
 /** What "Search with no results" types into the search box. */
 export const NO_RESULTS_QUERY = "Layan Qureshi";
 
-type Counts = [Role, number][];
+type Counts = [Role, number, string?][];
 type Shares = Record<string, Partial<Record<Role, number>>>;
 /** Crew who already joined but have no zone yet (on top of the crew in zones). */
 const STARTING_CREW: Counts = [
@@ -205,7 +207,17 @@ function crewFor(waiting: Counts, groups: ZoneGroup[]) {
       })),
     ),
   );
-  const all = joinedCrew([...waiting, ...seats.map((s): [Role, number] => [s.role, 1])]);
+  // Crew without a zone joined for the shifts that still have open places, so a split can seat them.
+  const shifted: Counts = waiting.flatMap(([r, n, sh]): Counts => {
+    if (sh) return [[r, n, sh]];
+    const open = placesByShift(groups, r, true);
+    const slots = open.some((x) => x.places > 0) ? open : placesByShift(groups, r);
+    return spreadShifts(n, slots).map((x): [Role, number, string] => [r, 1, x]);
+  });
+  const all = joinedCrew([
+    ...shifted,
+    ...seats.map((s): [Role, number, string?] => [s.role, 1, s.shift]),
+  ]);
   const joined = all.slice(0, all.length - seats.length);
   const placed: MovedEntry[] = all
     .slice(joined.length)
@@ -237,12 +249,16 @@ export function scenarioData(id: ScenarioDataId): ScenarioData {
     applicants = (pg) => pg.candidates;
   if (id === "oneZone") {
     // One zone holds the whole event: never ask for more of a role than there are fitting applicants.
-    const fit = (r: string) =>
-      MOCK_PENDING.find((pg) => pg.role === r)?.candidates.filter((c) => (c.score ?? 0) >= 40)
-        .length ?? 0;
+    const fit = (r: string, shift: string | undefined) =>
+      MOCK_PENDING.find((pg) => pg.role === r)?.candidates.filter(
+        (c) => (c.score ?? 0) >= 40 && c.shift === shift,
+      ).length ?? 0;
     groups = groups.map((g) => ({
       ...g,
-      roles: g.roles.map((r) => ({ ...r, quota: Math.min(r.quota, r.filled + fit(r.role)) })),
+      roles: g.roles.map((r) => ({
+        ...r,
+        quota: Math.min(r.quota, r.filled + fit(r.role, r.shift ?? g.shift)),
+      })),
     }));
   }
   // Joined's happy path: crew without a zone for every open place, in every role and zone.

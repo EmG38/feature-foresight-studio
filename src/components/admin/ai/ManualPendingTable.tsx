@@ -239,7 +239,7 @@ export function ManualPendingTable({ pending, actions }: Props) {
                         </td>
                       )}
                       {show("date") && <td className="px-3 py-3">{m.requestDate}</td>}
-                      {show("shift") && <td className="px-3 py-3">{m.shift}</td>}
+                      {show("shift") && <td className="px-3 py-3">{c.shift ?? m.shift}</td>}
                       {show("hours") && <td className="px-3 py-3">{m.hours} hr</td>}
                       {show("rating") && (
                         <td className="px-3 py-3">

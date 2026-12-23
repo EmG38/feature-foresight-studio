@@ -41,6 +41,7 @@ import {
   joinedByZone,
   samePlan,
   shuffleZones,
+  shiftOfEntry,
   suggestForJoined,
   zoneFilled,
   zoneQuota,
@@ -154,7 +155,11 @@ function Suggestions({
   useImperativeHandle(handle, () => ({
     // Only who still waits for a zone takes part, so accepted people never move.
     reshuffle: () => {
-      const roleOf = (id: string) => waiting.find((j) => j.candidate.id === id)?.role;
+      // People only trade places with others of the same role and shift.
+      const roleOf = (id: string) => {
+        const j = waiting.find((x) => x.candidate.id === id);
+        return j && `${j.role}·${shiftOfEntry(j) ?? ""}`;
+      };
       rounds.current += 1;
       const next = shuffleZones(suggestForJoined(groups, waiting), roleOf, rounds.current);
       const waitingPlan = new Map([...plan].filter(([id]) => roleOf(id)));
@@ -184,16 +189,27 @@ function Suggestions({
   const batches = useRef(new Map<string, { ids: Set<string>; n: number }>());
   const [, setBatchRun] = useState(0);
   /**
-   * Who is suggested for one zone role. A role in two shifts shares the zone's suggestions out:
-   * the first shift takes as many as it has open places, the next one the rest.
+   * Who is suggested for one zone role. A role in two shifts takes the people who joined for its
+   * shift; anyone whose shift isn't known is shared out, the first shift taking what it has room for.
    */
   const suggestedAll = (g: ZoneGroup, r: RoleGroup) => {
-    const list = (byZone.get(g.id) ?? []).filter((s) => s.role === r.role);
     const slots = g.roles.filter((x) => x.role === r.role);
-    if (slots.length < 2) return list;
+    const shiftOfC = (c: Candidate) => {
+      const e = waiting.find((j) => j.candidate.id === c.id);
+      return e && shiftOfEntry(e);
+    };
+    const all = (byZone.get(g.id) ?? []).filter((s) => s.role === r.role);
+    if (slots.length < 2) return all;
+    const mine = all.filter((s) => shiftOfC(s.c) === slotShift(r, g));
+    const list = all.filter((s) => !slots.some((x) => slotShift(x, g) === shiftOfC(s.c)));
+    if (list.length === 0) return mine;
     const at = slots.indexOf(r);
     const from = slots.slice(0, at).reduce((n, x) => n + openSlots(x), 0);
-    return at === slots.length - 1 ? list.slice(from) : list.slice(from, from + openSlots(r));
+    const room = Math.max(openSlots(r) - mine.length, 0);
+    return [
+      ...mine,
+      ...(at === slots.length - 1 ? list.slice(from) : list.slice(from, from + room)),
+    ];
   };
   const batchOf = (g: ZoneGroup, r: RoleGroup) => {
     const key = `${g.id}:${r.id}`;

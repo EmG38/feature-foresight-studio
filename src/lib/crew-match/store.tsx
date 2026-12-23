@@ -319,7 +319,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
           candidate: c,
           role: opts.role ?? pg.role,
           date: now,
-          shift: opts.shift ?? opts.shiftOf?.[c.id],
+          shift: opts.shift ?? opts.shiftOf?.[c.id] ?? (opts.role ? undefined : c.shift),
           accepted: {
             by: CURRENT_USER,
             via: opts.suggested?.includes(c.id) ? "ai" : "manual",

@@ -344,7 +344,7 @@ function Summary({ targets }: { targets: ApproveTarget[] }) {
   const rows = new Map<string, { zone: string; role: Role; shift: string; n: number }>();
   for (const t of targets) {
     const zone = zoned ? (t.zone ?? "No zone") : "";
-    const shift = t.shift ?? applicantMeta(t.c.id, t.c.score).shift;
+    const shift = t.shift ?? t.c.shift ?? applicantMeta(t.c.id, t.c.score).shift;
     const key = `${zone}|${t.role}|${shift}`;
     const row = rows.get(key) ?? { zone, role: t.role, shift, n: 0 };
     row.n += 1;
@@ -550,7 +550,7 @@ export function EditPlacementDialog({
     if (!target) return;
     setZone(target.groupId ?? "");
     setRole(target.role);
-    setShift(target.shift ?? applicantMeta(target.c.id, target.c.score).shift);
+    setShift(target.shift ?? target.c.shift ?? applicantMeta(target.c.id, target.c.score).shift);
     setDone(false);
     // Only when it opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps

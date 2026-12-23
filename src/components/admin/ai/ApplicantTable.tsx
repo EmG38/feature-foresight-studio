@@ -83,7 +83,7 @@ export function ApplicantTable({
                   role={role}
                   selected={selected.has(c.id)}
                   onToggle={() => toggle(c.id)}
-                  shift={shiftOf?.(c) ?? meta.shift}
+                  shift={shiftOf?.(c) ?? c.shift ?? meta.shift}
                   date={joinedOf ? (joined ? dayLabel(joined) : "–") : meta.requestDate}
                   actions={actions(c)}
                   zone={zone}

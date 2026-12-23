@@ -6,12 +6,13 @@ import { Chip } from "@/components/admin/Chip";
 import { cn } from "@/lib/utils";
 import {
   isZoneFull,
-  pendingByRole,
+  pendingByRoleShift,
   pendingByZone,
   pendingOpen,
+  roleShift,
   samePlan,
   shuffleZones,
-  suggestForRoles,
+  suggestForRoleShifts,
   suggestForZones,
   type Candidate,
   type Role,
@@ -104,7 +105,9 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
   const [rejecting, setRejecting] = useState<string[]>([]);
 
   const suggest = () =>
-    mode === "zones" ? suggestForZones(groups, pending) : suggestForRoles(pending);
+    mode === "zones"
+      ? suggestForZones(groups, pending)
+      : suggestForRoleShifts(pending, groups, joined);
   const [plan, setPlan] = useState(suggest);
   const rounds = useRef(0);
   // The AI suggests at most 50 people per role at a time. Each role's batch is fixed once shown;
@@ -114,8 +117,14 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
   useImperativeHandle(handle, () => ({
     // Only who is still in Pending takes part, so accepted and rejected people never move.
     reshuffle: () => {
-      const roleOf = (id: string) =>
-        pending.find((pg) => pg.candidates.some((c) => c.id === id))?.role;
+      // People only trade places with others of the same role and shift.
+      const roleOf = (id: string) => {
+        for (const pg of pending) {
+          const c = pg.candidates.find((x) => x.id === id);
+          if (c) return `${pg.role}·${c.shift ?? ""}`;
+        }
+        return undefined;
+      };
       rounds.current += 1;
       const next = mode === "zones" ? shuffleZones(suggest(), roleOf, rounds.current) : suggest();
       const waitingPlan = new Map([...plan].filter(([id]) => roleOf(id)));
@@ -128,8 +137,8 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
     () =>
       mode === "zones"
         ? { ...pendingByZone(groups, pending, plan), roles: [] }
-        : { ...pendingByRole(pending, plan), zones: [] },
-    [mode, groups, pending, plan],
+        : { ...pendingByRoleShift(pending, groups, joined, plan), zones: [] },
+    [mode, groups, pending, joined, plan],
   );
   const spareIn = (role: Role) => unassigned.find((u) => u.role === role)?.candidates.length ?? 0;
   const noPlace: Block[] = unassigned.map((u) => ({
@@ -149,9 +158,9 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
           const ar = a.candidates.length > 0,
             br = b.candidates.length > 0;
           if (ar !== br) return ar ? -1 : 1;
-          return pendingOpen(b) - pendingOpen(a);
+          return b.quota - b.filled - (a.quota - a.filled);
         })
-        .map((pg) => ({ key: pg.role, ...pg })),
+        .map((x) => ({ ...x })),
     [roles],
   );
   const zoneBlocks = (z: (typeof zones)[number]): Block[] =>
@@ -304,7 +313,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
           }
           select={
             <SelectRows
-              label={`Select all ${b.role}`}
+              label={`Select all ${roleShift(b.role, b.shift)}`}
               people={rows}
               selected={selected}
               onSelected={setSelected}
@@ -502,7 +511,9 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
           scope("none", "No zone", "No zone", leftoverIds, true),
         ]
       : [
-          ...roleBlocks.map((b) => scope(b.key, b.role, b.role, idsIn([b]))),
+          ...roleBlocks.map((b) =>
+            scope(b.key, roleShift(b.role, b.shift), roleShift(b.role, b.shift), idsIn([b])),
+          ),
           scope("none", rest.name, rest.name, leftoverIds, true),
         ]),
   ];

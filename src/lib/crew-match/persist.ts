@@ -1,7 +1,7 @@
 import type { ScenarioDataId, ScenarioId } from "./scenarios";
 
 /** What the prototype keeps between visits, so a reload doesn't undo accepted or placed people. */
-export const SAVE_KEY = "proline-demo-data:v1";
+export const SAVE_KEY = "proline-demo-data:v2";
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 

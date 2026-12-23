@@ -75,8 +75,11 @@ describe("Proposal 2 one-zone event", () => {
   it("has one zone holding every role, with the same needs as the 5-zone event, and one supervisor", () => {
     expect(ONE_ZONE_GROUPS).toHaveLength(1);
     for (const pg of MOCK_PENDING) {
-      const r = ONE_ZONE_GROUPS[0]!.roles.find((x) => x.role === pg.role);
-      expect(r?.quota).toBe(pg.role === "Supervisor" ? 1 : pg.quota);
+      // One place per role and shift; together they hold the role's whole need.
+      const quota = ONE_ZONE_GROUPS[0]!.roles
+        .filter((x) => x.role === pg.role)
+        .reduce((n, x) => n + x.quota, 0);
+      expect(quota).toBe(pg.role === "Supervisor" ? 1 : pg.quota);
     }
   });
   it("switching the scenario resets to that layout", () => {

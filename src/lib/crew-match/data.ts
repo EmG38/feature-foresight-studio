@@ -28,6 +28,8 @@ export interface Candidate {
   scoredMinutesAgo: number;
   /** Something to check before accepting (an expired permit, for example). Never blocks or hides them. */
   headsUp?: string;
+  /** The shift they applied for. The AI only suggests them for a place in this shift. */
+  shift?: string;
 }
 
 /** Who accepted someone, how and when. Kept with them wherever they move. */
@@ -72,6 +74,9 @@ export interface RoleGroup {
   quota: number;
   filled: number;
 }
+
+/** The 4 shift types everywhere. Full is the full day. */
+export const SHIFTS = ["Morning", "Evening", "Night", "Full"] as const;
 
 /** A zone role's shift: its own, or the zone's when it has none. */
 export const slotShift = (r: Pick<RoleGroup, "shift">, g: Pick<ZoneGroup, "shift">) =>
@@ -122,6 +127,13 @@ export interface JoinedEntry extends Carried {
   /** The admin chose to keep them in Joined without a zone: no more suggestions or warnings. */
   keptWithoutZone?: boolean | undefined;
 }
+
+/** The shift someone joined for: the one picked when accepting them, else the one they applied for. */
+export const shiftOfEntry = (j: Pick<JoinedEntry, "shift" | "candidate">) =>
+  j.shift ?? j.candidate.shift;
+/** Whether a place in this shift suits them: their own shift, or any when it isn't known. */
+export const fitsShift = (want: string | undefined, shift: string | undefined) =>
+  !want || !shift || want === shift;
 
 const role = (
   zoneId: string,
@@ -736,6 +748,43 @@ export const MOCK_GROUPS: ZoneGroup[] = EXPANDED.map((z) => ({
   }),
 }));
 
+/** A role's places in each shift across the event, in shift order. */
+export function placesByShift(groups: ZoneGroup[], role: string, open = false) {
+  const by = new Map<string, number>();
+  for (const g of groups)
+    for (const r of g.roles)
+      if (r.role === role) {
+        const sh = slotShift(r, g);
+        by.set(sh, (by.get(sh) ?? 0) + (open ? openSlots(r) : r.quota));
+      }
+  return [...by]
+    .sort((a, b) => shiftOrder(a[0]) - shiftOrder(b[0]))
+    .map(([shift, places]) => ({ shift, places }));
+}
+const shiftOrder = (s: string) => {
+  const i = (SHIFTS as readonly string[]).indexOf(s);
+  return i < 0 ? 99 : i;
+};
+
+/**
+ * Hands out n people over shifts in proportion to their places, mixed evenly (the best scores go
+ * to every shift). With no places at all, everyone takes the first shift type.
+ */
+export function spreadShifts(n: number, slots: { shift: string; places: number }[]): string[] {
+  const live = slots.filter((x) => x.places > 0);
+  if (live.length === 0) return Array.from({ length: n }, () => slots[0]?.shift ?? SHIFTS[0]);
+  const given = live.map(() => 0);
+  const out: string[] = [];
+  for (let i = 0; i < n; i++) {
+    let k = 0;
+    for (let j = 1; j < live.length; j++)
+      if (given[j]! / live[j]!.places < given[k]! / live[k]!.places) k = j;
+    given[k]! += 1;
+    out.push(live[k]!.shift);
+  }
+  return out;
+}
+
 /**
  * Event-wide Pending pool, one group per role: every applicant who applied for that role,
  * across every zone, merged together — applicants apply to the event for a role, never to a
@@ -743,7 +792,7 @@ export const MOCK_GROUPS: ZoneGroup[] = EXPANDED.map((z) => ({
  * of it is already spoken for (people already zone-placed before this session, from MOCK_GROUPS).
  */
 export const MOCK_PENDING: PendingRoleGroup[] = ROLES.map((r) => {
-  const candidates = EXPANDED.flatMap((z) =>
+  const ranked = EXPANDED.flatMap((z) =>
     z.roles.filter((x) => x.role === r).flatMap((x) => x.candidates),
   )
     .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
@@ -757,6 +806,9 @@ export const MOCK_PENDING: PendingRoleGroup[] = ROLES.map((r) => {
           }
         : c,
     );
+  // Everyone applied for one shift of the role, as many per shift as it has places.
+  const shifts = spreadShifts(ranked.length, placesByShift(MOCK_GROUPS, r));
+  const candidates = ranked.map((c, i) => ({ ...c, shift: shifts[i]! }));
   const quota = EXPANDED.reduce(
     (n, z) => n + z.roles.filter((x) => x.role === r).reduce((m, x) => m + x.quota, 0),
     0,
@@ -922,6 +974,92 @@ export function pendingByRole(pending: PendingRoleGroup[], plan: Plan) {
   return { roles, unassigned };
 }
 
+/** One role in one shift across the whole event: what the by-role view lists. */
+export interface RoleShiftGroup {
+  /** "Usher·Morning": the plan's name for it. */
+  key: string;
+  role: Role;
+  shift: string;
+  quota: number;
+  /** Places taken in the zones, plus crew who joined for it and wait for a zone. */
+  filled: number;
+  candidates: Candidate[];
+}
+export const roleShiftKey = (role: string, shift: string) => `${role}·${shift}`;
+
+/** Every role in every shift the zones use, with its places across the event. */
+export function roleShiftPlaces(groups: ZoneGroup[], joined: JoinedEntry[]): RoleShiftGroup[] {
+  return ROLES.flatMap((r) => {
+    const shifts = placesByShift(groups, r);
+    return shifts.map(({ shift, places }, i) => {
+      const inZones = groups.reduce(
+        (n, g) =>
+          n +
+          g.roles
+            .filter((x) => x.role === r && slotShift(x, g) === shift)
+            .reduce((m, x) => m + x.filled, 0),
+        0,
+      );
+      const waiting = joined.filter((j) => {
+        if (j.keptWithoutZone || j.role !== r) return false;
+        const sh = shiftOfEntry(j);
+        // Not known, or a shift the zones don't use: they count in the role's first shift.
+        return sh === shift || (i === 0 && !shifts.some((x) => x.shift === sh));
+      }).length;
+      return {
+        key: roleShiftKey(r, shift),
+        role: r,
+        shift,
+        quota: places,
+        filled: inZones + waiting,
+        candidates: [],
+      };
+    });
+  });
+}
+
+/**
+ * The by-role view, one group per role and shift: each gets at most the places it still has, best
+ * score first, and only people who applied for that shift. Everyone else has no matching role.
+ * With a plan, people stay where it put them, and a place someone left stays open.
+ */
+export function pendingByRoleShift(
+  pending: PendingRoleGroup[],
+  groups: ZoneGroup[],
+  joined: JoinedEntry[],
+  plan?: Plan,
+) {
+  const roles = roleShiftPlaces(groups, joined);
+  const unassigned: PendingPlan["unassigned"] = [];
+  const open = (x: RoleShiftGroup) => x.quota - x.filled - x.candidates.length;
+  for (const pg of pending) {
+    const mine = roles.filter((x) => x.role === pg.role);
+    const rest: Candidate[] = [];
+    for (const c of [...pg.candidates].sort(byScore)) {
+      const to = mine
+        .filter(
+          (x) => open(x) > 0 && fitsShift(c.shift, x.shift) && (!plan || plan.get(c.id) === x.key),
+        )
+        .sort((a, b) => open(b) - open(a))[0];
+      if (to) to.candidates.push(c);
+      else rest.push(c);
+    }
+    if (rest.length > 0) unassigned.push({ role: pg.role, candidates: rest });
+  }
+  return { roles, unassigned };
+}
+
+export const suggestForRoleShifts = (
+  pending: PendingRoleGroup[],
+  groups: ZoneGroup[],
+  joined: JoinedEntry[],
+): Plan =>
+  new Map(
+    pendingByRoleShift(pending, groups, joined).roles.flatMap((x) =>
+      x.candidates.map((c) => [c.id, x.key] as const),
+    ),
+  );
+
 /**
  * Suggest by role (R.S#4): accept candidates into a role — they join with no zone yet.
  * Capped at the role's remaining open capacity; anyone beyond it stays in Pending.
@@ -1002,10 +1140,11 @@ export function splitIntoZones(
         b.candidate.scoredMinutesAgo - a.candidate.scoredMinutesAgo,
     );
     for (const entry of pool) {
-      // Every place for the role, in every zone and shift: the one with the most room wins.
+      // Every place for the role in their shift, in every zone: the one with the most room wins.
+      const want = shiftOfEntry(entry);
       const target = nextGroups
         .flatMap((g) => g.roles.filter((x) => x.role === r).map((role) => ({ g, role })))
-        .filter((x) => openSlots(x.role) > 0)
+        .filter((x) => openSlots(x.role) > 0 && fitsShift(want, slotShift(x.role, x.g)))
         .sort((a, b) => openSlots(b.role) - openSlots(a.role))[0];
       if (!target) {
         remaining.push(entry);
@@ -1073,10 +1212,6 @@ export function formatScoredAgo(minutes: number): string {
   return `Scored ${days} ${days === 1 ? "day" : "days"} ago`;
 }
 
-/** Shifts offered when the admin changes an applicant's role before approving. */
-/** The 4 shift types everywhere. Full is the full day. */
-export const SHIFTS = ["Morning", "Evening", "Night", "Full"] as const;
-
 export interface ZonePendingRole {
   /** The zone role's id: a role in two shifts is two of these. */
   id: string;
@@ -1134,7 +1269,12 @@ export function pendingByZone(
       const target =
         room > 0 &&
         slots
-          .filter((s) => open(s.r) > 0 && (!plan || plan.get(c.id) === s.r.id))
+          .filter(
+            (s) =>
+              open(s.r) > 0 &&
+              fitsShift(c.shift, s.r.shift) &&
+              (!plan || plan.get(c.id) === s.r.id),
+          )
           .sort((a, b) => open(b.r) - open(a.r))[0];
       if (target) {
         target.r.candidates.push(c);
@@ -1168,10 +1308,14 @@ export function joinedByZone(groups: ZoneGroup[], joined: JoinedEntry[], plan: P
   const left: JoinedEntry[] = [];
   for (const entry of [...joined].sort((a, b) => byScore(a.candidate, b.candidate))) {
     const groupId = plan.get(entry.candidate.id);
-    const room = (groups.find((g) => g.id === groupId)?.roles ?? [])
-      .filter((x) => x.role === entry.role)
+    const g = groups.find((x) => x.id === groupId);
+    const want = shiftOfEntry(entry);
+    const room = (g?.roles ?? [])
+      .filter((x) => x.role === entry.role && fitsShift(want, slotShift(x, g!)))
       .reduce((n, x) => n + openSlots(x), 0);
-    const taken = placed.filter((p) => p.groupId === groupId && p.entry.role === entry.role).length;
+    const taken = placed.filter(
+      (p) => p.groupId === groupId && p.entry.role === entry.role && shiftOfEntry(p.entry) === want,
+    ).length;
     if (groupId && room > taken) placed.push({ entry, groupId });
     else left.push(entry);
   }
@@ -1188,25 +1332,24 @@ export const ONE_ZONE_GROUPS: ZoneGroup[] = [
     zone: "Zone 1",
     area: "Main Venue",
     shift: "Morning",
-    roles: ROLES.map((r) => ({
-      id: `z-one:${r}`,
-      role: r,
-      // One supervisor per zone, so this zone needs just one.
-      quota:
-        r === "Supervisor"
-          ? 1
-          : MOCK_GROUPS.reduce(
-              (n, g) => n + g.roles.filter((x) => x.role === r).reduce((m, x) => m + x.quota, 0),
-              0,
-            ),
-      filled: Math.min(
-        r === "Supervisor" ? 1 : Infinity,
-        MOCK_GROUPS.reduce(
-          (n, g) => n + g.roles.filter((x) => x.role === r).reduce((m, x) => m + x.filled, 0),
-          0,
-        ),
-      ),
-    })).filter((r) => r.quota > 0),
+    roles: ROLES.flatMap((r): RoleGroup[] => {
+      const all = MOCK_GROUPS.flatMap((g) =>
+        g.roles.filter((x) => x.role === r).map((x) => ({ shift: slotShift(x, g), x })),
+      );
+      // One supervisor per zone, so this zone needs just one, in the first shift.
+      const shifts = placesByShift(MOCK_GROUPS, r).map((p) => p.shift);
+      return (r === "Supervisor" ? shifts.slice(0, 1) : shifts).map((shift, i) => {
+        const here = all.filter((a) => a.shift === shift);
+        const sum = (k: "quota" | "filled") => here.reduce((n, a) => n + a.x[k], 0);
+        return {
+          id: i === 0 ? `z-one:${r}` : `z-one:${r}:${shift}`,
+          role: r,
+          shift,
+          quota: r === "Supervisor" ? 1 : sum("quota"),
+          filled: Math.min(r === "Supervisor" ? 1 : Infinity, sum("filled")),
+        };
+      });
+    }).filter((r) => r.quota > 0),
   },
 ];
 
@@ -1248,10 +1391,10 @@ export function overCapacity(
 }
 
 /** Mock people who already joined, so many per role. */
-export const joinedCrew = (counts: [Role, number][]): JoinedEntry[] =>
+export const joinedCrew = (counts: [Role, number, string?][]): JoinedEntry[] =>
   counts
-    .flatMap(([r, n]) => Array.from({ length: n }, () => r))
-    .map((r, i) => ({
+    .flatMap(([r, n, sh]) => Array.from({ length: n }, () => [r, sh] as const))
+    .map(([r, sh], i) => ({
       role: r,
       date: new Date(Date.UTC(2026, 10, 10 + (i % 6), 9)),
       accepted: {
@@ -1269,6 +1412,7 @@ export const joinedCrew = (counts: [Role, number][]): JoinedEntry[] =>
         score: i % 8 === 7 ? 31 + (i % 7) : i % 4 === 3 ? 58 + (i % 16) : 97 - (i % 16),
         reason: REASONS[i % 4 === 3 ? "review" : "ready"][i % 3]!,
         scoredMinutesAgo: 1440 + i * 35,
+        ...(sh ? { shift: sh } : {}),
       },
     }));
 

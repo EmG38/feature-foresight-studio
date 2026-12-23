@@ -227,7 +227,9 @@ export function ManualJoinedTable({ joined, placed, only, actions }: Props) {
                       </td>
                     )}
                     {show("shift") && (
-                      <td className="px-3 py-3">{shift ?? applicantMeta(c.id, c.score).shift}</td>
+                      <td className="px-3 py-3">
+                        {shift ?? c.shift ?? applicantMeta(c.id, c.score).shift}
+                      </td>
                     )}
                     {show("checkin") && (
                       <td className="whitespace-nowrap px-3 py-3">

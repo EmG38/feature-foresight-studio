@@ -129,7 +129,7 @@ export function whyPerson(c: Candidate, role: Role): string {
 export function whyZone(c: Candidate, zone: ZoneGroup): string {
   const h = hash(`${c.id}:${zone.id}`);
   const n = Math.min(1 + (h % 3), c.score != null ? scoreFactors(c.id, c.score).pastRole : 0);
-  const { shift } = applicantMeta(c.id, c.score);
+  const shift = c.shift ?? applicantMeta(c.id, c.score).shift;
   return n === 0
     ? `${zone.area} has an open place for this role · chose ${shift}`
     : `Worked ${zone.area} at ${times(n)} · chose ${shift}`;
