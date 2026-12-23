@@ -647,7 +647,7 @@ describe("expanded mock data", () => {
   it("has 120+ applicants across the event, merged by role", () => {
     expect(MOCK_PENDING.reduce((n, pg) => n + pg.candidates.length, 0)).toBeGreaterThanOrEqual(120);
   });
-  it("has 5 zones, each with one supervisor first and 3-4 roles of 5-8 slots", () => {
+  it("has 5 zones at a real event's size, each with one supervisor first", () => {
     expect(MOCK_GROUPS).toHaveLength(5);
     for (const g of MOCK_GROUPS) {
       const [first, ...rest] = g.roles;
@@ -656,10 +656,13 @@ describe("expanded mock data", () => {
       expect(rest.length).toBeLessThanOrEqual(4);
       for (const r of rest) {
         expect(r.role).not.toBe("Supervisor");
-        expect(r.quota).toBeGreaterThanOrEqual(5);
-        expect(r.quota).toBeLessThanOrEqual(8);
+        expect(r.quota).toBeGreaterThanOrEqual(10);
+        expect(r.quota).toBeLessThanOrEqual(40);
       }
     }
+    const applied = MOCK_PENDING.reduce((n, pg) => n + pg.candidates.length, 0);
+    expect(applied).toBeGreaterThanOrEqual(600);
+    expect(applied).toBeLessThanOrEqual(1000);
     expect(ONE_ZONE_GROUPS[0]!.roles[0]).toMatchObject({ role: "Supervisor", quota: 1 });
   });
 });

@@ -3,9 +3,10 @@ import { useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { roleTotal, type DraftRole, type Shift } from "@/lib/create-event/types";
+import { SHIFTS } from "@/lib/crew-match/data";
 import { DashedAdd, Field, Select, StepFooter, StepHeading, Toggle, TextInput, TrashButton } from "./ui";
 
-const SHIFT_SLOTS = ["Morning", "Afternoon", "Night"] as const;
+const SHIFT_SLOTS = SHIFTS;
 
 let seq = 100;
 const newShift = (): Shift => ({ id: `shift-${seq++}`, shiftRole: "", payrollAmountHourly: "", payrollPerDay: "", startTime: "", endTime: "", checkInMargin: "", checkInAfter: "", checkOutMargin: "", checkOutAfter: "", paidTraining: false });

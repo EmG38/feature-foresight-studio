@@ -151,7 +151,7 @@ export const BASE_GROUPS: GenZone[] = [
     id: "z1-main",
     zone: "Zone 1",
     area: "Main Entrance",
-    shift: "Afternoon",
+    shift: "Evening",
     roles: [
       // Usher's quota (3) is already fully met by people placed into this zone before this session —
       // the 4 Ready/Review people below are still waiting in the event-wide Usher pool for a zone to open up.
@@ -479,7 +479,7 @@ export const BASE_GROUPS: GenZone[] = [
     id: "z5-food",
     zone: "Zone 5",
     area: "Food Court",
-    shift: "Afternoon",
+    shift: "Evening",
     roles: [
       role(
         "z5-food",
@@ -586,11 +586,11 @@ const EXTRA_ROLES: Record<string, Role[]> = {
   "z5-food": ["Security"],
 };
 const FIRST =
-  "Abdullah Sara Mohammed Maha Ali Dana Hamad Nouf Sultan Rawan Ibrahim Ghada Mansour Lina Waleed Asma Ziyad Hind Majid Reema Khalid Amal Saad Layla Fahad Mona Bandar Salma Yazeed Huda Nasser Areej".split(
+  "Abdullah Sara Mohammed Maha Ali Dana Hamad Nouf Sultan Rawan Ibrahim Ghada Mansour Lina Waleed Asma Ziyad Hind Majid Reema Khalid Amal Saad Layla Fahad Mona Bandar Salma Yazeed Huda Nasser Areej Turki Jawaher Faris Shahad Hussam Latifa Rayan Abeer Omar Najla Talal Wafa Yousef Bayan Adel Joud".split(
     " ",
   );
 const LAST =
-  "Al-Harbi Al-Otaibi Al-Qahtani Al-Shehri Al-Malki Al-Zahrani Al-Juhani Al-Enezi Al-Balawi Al-Shammari Al-Dosari Al-Mutairi Al-Ghamdi Al-Rashidi Al-Subaie Al-Anazi Al-Tamimi Al-Amri Al-Khaldi Al-Yami".split(
+  "Al-Harbi Al-Otaibi Al-Qahtani Al-Shehri Al-Malki Al-Zahrani Al-Juhani Al-Enezi Al-Balawi Al-Shammari Al-Dosari Al-Mutairi Al-Ghamdi Al-Rashidi Al-Subaie Al-Anazi Al-Tamimi Al-Amri Al-Khaldi Al-Yami Al-Sharif Al-Hazmi Al-Saleh Al-Faifi Al-Omari Al-Qarni Al-Sulami Al-Bishi Al-Asmari Al-Jaber".split(
     " ",
   );
 /** Every first and last name pair once, without the hand-written people's names. */
@@ -607,7 +607,7 @@ const NAMES: string[] = (() => {
   ).filter((n) => !taken.has(n));
 })();
 /** Where each mock list starts taking names, so no two people ever share one. */
-const JOINED_NAMES = 220;
+const JOINED_NAMES = 900;
 const NAT = ["Saudi Arabia", "Saudi Arabia", "Saudi Arabia", "Yemen", "Egypt", "Jordan"];
 const REASONS: Record<Candidate["tier"], string[]> = {
   ready: [
@@ -631,7 +631,19 @@ export const headsUpFor = (c: Pick<Candidate, "nationality" | "reason">, n: numb
     : c.nationality === "Saudi Arabia"
       ? "National ID expired before the event dates"
       : "Residency permit (Iqama) expired before the event dates";
-const TOTAL_QUEUE = 120;
+/**
+ * Places per role and zone, at a real event's size: Usher 100, Security 80, Host 60, Cleaner 50,
+ * Guard 50, Traffic 40, Photographer 10, and one supervisor per zone.
+ */
+const QUOTA: Record<string, Partial<Record<Role, number>>> = {
+  "z1-main": { Usher: 40, Security: 20, Cleaner: 20 },
+  "z2-logistics": { Traffic: 40, Security: 16, Cleaner: 15, Guard: 25 },
+  "z3-vip": { Usher: 30, Security: 12, Host: 20, Guard: 25 },
+  "z4-media": { Security: 16, Host: 20, Photographer: 10 },
+  "z5-food": { Usher: 30, Security: 16, Host: 20, Cleaner: 15 },
+};
+/** About two applicants for every place, so each role has plenty of good ones to choose from. */
+const APPLIED_PER_PLACE = 2;
 
 function expand(base: GenZone[]): GenZone[] {
   const groups = base.map((g) => ({
@@ -641,74 +653,45 @@ function expand(base: GenZone[]): GenZone[] {
       ...(EXTRA_ROLES[g.id] ?? []).map((r) => role(g.id, r, 0)),
     ],
   }));
-  const all = groups.flatMap((g) => g.roles);
-  // Quotas 5–8 for every role; keep a few pre-filled for variety.
-  all.forEach((r, i) => {
-    r.quota = 5 + (i % 4);
-    // One supervisor per zone.
-    if (r.role === "Supervisor") r.quota = 1;
-    r.filled = Math.min(r.filled, r.quota);
-  });
-  let n = all.reduce((k, r) => k + r.candidates.length, 0);
-  let i = 0;
-  while (n < TOTAL_QUEUE) {
-    const r = all[i % all.length]!;
-    const flagged = i % 7 === 6;
-    const t = flagged || i % 3 === 2 ? "review" : "ready";
-    const nationality = NAT[i % NAT.length]!;
-    const reason = REASONS[t][i % 3]!;
-    const score =
-      t === "ready" ? 80 + ((i * 7) % 18) : flagged ? 40 + ((i * 3) % 40) : 55 + ((i * 5) % 20);
-    r.candidates = [
-      ...r.candidates,
-      {
-        id: `g${i}`,
-        staffId: `#${115000 + i * 7}`,
-        nationality,
-        name: NAMES[i]!,
-        tier: t,
-        score,
-        reason,
-        ...(flagged ? { headsUp: headsUpFor({ nationality, reason }, i) } : {}),
-        scoredMinutesAgo: 1 + ((i * 11) % 240),
-      },
-    ];
-    n++;
-    i++;
-  }
-  // Top up Ready applicants so "Accept All Ready" nearly fills each role's remaining event-wide capacity: only 2 slots per zone stay open.
-  groups.forEach((g) => {
-    let shortLeft = 2;
-    g.roles.forEach((r) => {
-      const open = Math.max(r.quota - r.filled, 0);
-      let ready = r.candidates.filter((c) => c.tier === "ready").length;
-      const leaveShort = shortLeft > 0 && ready < open;
-      if (leaveShort) shortLeft--;
-      const target = leaveShort ? open - 1 : open;
-      while (ready < target) {
-        r.candidates = [
-          ...r.candidates,
-          {
-            id: `g${i}`,
-            staffId: `#${115000 + i * 7}`,
-            nationality: NAT[i % NAT.length]!,
-            name: NAMES[i]!,
-            tier: "ready",
-            score: 80 + ((i * 7) % 18),
-            reason: REASONS.ready[i % 3]!,
-            scoredMinutesAgo: 1 + ((i * 11) % 240),
-          },
-        ];
-        ready++;
-        i++;
-      }
-    });
-  });
-  all.forEach((r) => r.candidates.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)));
+  for (const g of groups)
+    for (const r of g.roles) {
+      r.quota = r.role === "Supervisor" ? 1 : (QUOTA[g.id]?.[r.role] ?? 10);
+      r.filled = Math.min(r.filled, r.quota);
+    }
   // Every zone has one supervisor place, listed before the other roles.
   for (const g of groups) {
     if (!g.roles.some((r) => r.role === "Supervisor")) g.roles.push(role(g.id, "Supervisor", 1));
     g.roles.sort((a, b) => ROLES.indexOf(a.role) - ROLES.indexOf(b.role));
+  }
+  // Supervisors apply for the whole event: about four for each zone.
+  const all = groups.flatMap((g) => g.roles);
+  let i = 0;
+  for (const r of all) {
+    const want = r.role === "Supervisor" ? 4 : r.quota * APPLIED_PER_PLACE;
+    while (r.candidates.length < want) {
+      const flagged = i % 7 === 6;
+      const t = flagged || i % 3 === 2 ? "review" : "ready";
+      const nationality = NAT[i % NAT.length]!;
+      const reason = REASONS[t][i % 3]!;
+      const score =
+        t === "ready" ? 80 + ((i * 7) % 18) : flagged ? 40 + ((i * 3) % 40) : 55 + ((i * 5) % 20);
+      r.candidates = [
+        ...r.candidates,
+        {
+          id: `g${i}`,
+          staffId: `#${115000 + i * 7}`,
+          nationality,
+          name: NAMES[i % NAMES.length]!,
+          tier: t,
+          score,
+          reason,
+          ...(flagged ? { headsUp: headsUpFor({ nationality, reason }, i) } : {}),
+          scoredMinutesAgo: 1 + ((i * 11) % 240),
+        },
+      ];
+      i++;
+    }
+    r.candidates.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
   }
   return groups;
 }
@@ -1059,8 +1042,8 @@ export function formatScoredAgo(minutes: number): string {
 }
 
 /** Shifts offered when the admin changes an applicant's role before approving. */
-/** The only shifts: no times, no "Day" or "Evening". */
-export const SHIFTS = ["Morning", "Afternoon", "Night"] as const;
+/** The 4 shift types everywhere. Full is the full day. */
+export const SHIFTS = ["Morning", "Evening", "Night", "Full"] as const;
 
 export interface ZonePendingRole {
   role: Role;
@@ -1233,9 +1216,9 @@ export const joinedCrew = (counts: [Role, number][]): JoinedEntry[] =>
       },
       candidate: {
         id: `j${i}`,
-        staffId: `#${110800 + i * 13}`,
+        staffId: `#${140000 + i * 13}`,
         nationality: NAT[(i * 2) % NAT.length]!,
-        name: NAMES[JOINED_NAMES + i]!,
+        name: NAMES[(JOINED_NAMES + i) % NAMES.length]!,
         tier: i % 4 === 3 ? "review" : "ready",
         // Every eighth person joined with a score under 40, for example through a manual approve.
         score: i % 8 === 7 ? 31 + (i % 7) : i % 4 === 3 ? 58 + (i % 16) : 97 - (i % 16),

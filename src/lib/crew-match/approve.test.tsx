@@ -18,9 +18,9 @@ describe("Approve Request (manual accept)", () => {
   it("changes role and shift before approving, counted against the new role", () => {
     const { result } = setup();
     const usherFilled = result.current.pending.find((p) => p.role === "Usher")!.filled;
-    act(() => result.current.approve(["c1"], { role: "Usher", shift: "Afternoon" }));
+    act(() => result.current.approve(["c1"], { role: "Usher", shift: "Evening" }));
     const j = result.current.joined.find((x) => x.candidate.id === "c1");
-    expect(j).toMatchObject({ role: "Usher", shift: "Afternoon" });
+    expect(j).toMatchObject({ role: "Usher", shift: "Evening" });
     expect(result.current.pending.find((p) => p.role === "Usher")!.filled).toBe(usherFilled + 1);
   });
 

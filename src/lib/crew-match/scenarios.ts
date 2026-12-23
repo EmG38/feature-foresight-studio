@@ -94,12 +94,13 @@ export const BLANK_SCENARIOS: ScenarioId[] = ["noResults", "noPending", "noJoine
 export const NO_RESULTS_QUERY = "Layan Qureshi";
 
 type Counts = [Role, number][];
+type Shares = Record<string, Partial<Record<Role, number>>>;
 /** Crew who already joined but have no zone yet (on top of the crew in zones). */
 const STARTING_CREW: Counts = [
-  ["Usher", 5],
-  ["Security", 5],
-  ["Cleaner", 3],
-  ["Host", 3],
+  ["Usher", 20],
+  ["Security", 20],
+  ["Cleaner", 12],
+  ["Host", 12],
 ];
 export const MOCK_JOINED = joinedCrew(STARTING_CREW);
 
@@ -139,24 +140,27 @@ const STARTING_APPLIED: Partial<Record<Role, number>> = {
  * "Some roles filled" shows every case of the board at once: filled, filled by suggestions, short
  * with people in place, and needed with nobody at all. Made up for the design, not realistic.
  */
-const SHOWCASE_FILLED: Record<string, Partial<Record<Role, number>>> = {
-  "z1-main": { Usher: 5, Cleaner: 6, Supervisor: 5 },
-  "z2-logistics": { Cleaner: 4 },
-  "z3-vip": { Usher: 4, Guard: 5 },
-  "z4-media": { Photographer: 3, Supervisor: 6 },
-  "z5-food": { Cleaner: 5, Usher: 3 },
+const SHOWCASE_FILLED: Shares = {
+  "z1-main": { Usher: 1, Cleaner: 1, Supervisor: 1 },
+  "z2-logistics": { Cleaner: 0.2 },
+  "z3-vip": { Usher: 0.6, Guard: 0.7 },
+  "z4-media": { Photographer: 0.6, Supervisor: 1 },
+  "z5-food": { Cleaner: 1, Usher: 0.4 },
 };
 /**
  * The normal event: crew already in some zones, some zones partly filled, a supervisor in three of
  * the five zones, nothing over capacity. The crew without a zone come on top (STARTING_CREW).
  */
-const NORMAL_FILLED: Record<string, Partial<Record<Role, number>>> = {
-  "z1-main": { Supervisor: 1, Usher: 2, Security: 4, Cleaner: 2 },
-  "z2-logistics": { Security: 3, Cleaner: 3, Guard: 2 },
-  "z3-vip": { Supervisor: 1, Usher: 3, Host: 2 },
-  "z4-media": { Supervisor: 1, Host: 3, Photographer: 2 },
-  "z5-food": { Security: 2 },
+const NORMAL_FILLED: Shares = {
+  "z1-main": { Supervisor: 1, Usher: 0.4, Security: 0.5, Cleaner: 0.3 },
+  "z2-logistics": { Security: 0.4, Cleaner: 0.4, Guard: 0.3 },
+  "z3-vip": { Supervisor: 1, Usher: 0.4, Host: 0.3 },
+  "z4-media": { Supervisor: 1, Host: 0.4, Photographer: 0.4 },
+  "z5-food": { Security: 0.25 },
 };
+/** How much of a role's places are filled in a zone, from 0 to 1 (1: full). */
+const share = (s: Shares, g: ZoneGroup, r: ZoneGroup["roles"][number]) =>
+  Math.round(r.quota * (s[g.id]?.[r.role as Role] ?? 0));
 
 /** How many people applied, for the roles that run short. */
 const SHOWCASE_APPLIED: Partial<Record<Role, number>> = {
@@ -222,7 +226,7 @@ export function scenarioData(id: ScenarioDataId): ScenarioData {
     full ? pg.candidates : pg.candidates.slice(0, STARTING_APPLIED[pg.role]);
 
   if (id === "normal" || id === "normalJoined")
-    groups = mapFilled(groups, (g, r) => NORMAL_FILLED[g.id]?.[r.role as Role] ?? 0);
+    groups = mapFilled(groups, (g, r) => share(NORMAL_FILLED, g, r));
   // The happy paths: every applicant applied, so every open place in every zone has someone to suggest.
   if (id === "normal" || id === "normalJoined" || id === "oneZone")
     applicants = (pg) => pg.candidates;
@@ -241,7 +245,11 @@ export function scenarioData(id: ScenarioDataId): ScenarioData {
   if (id === "normalJoined" || id === "oneZone")
     waiting = MOCK_PENDING.map((pg) => [pg.role, zoneOpenForRole(groups, pg.role)]);
   if (id === "someFilled") {
-    groups = mapFilled(MOCK_GROUPS, (g, r) => SHOWCASE_FILLED[g.id]?.[r.role as Role] ?? r.filled);
+    groups = mapFilled(MOCK_GROUPS, (g, r) =>
+      SHOWCASE_FILLED[g.id]?.[r.role as Role] !== undefined
+        ? share(SHOWCASE_FILLED, g, r)
+        : r.filled,
+    );
     applicants = (pg) => pg.candidates.slice(0, SHOWCASE_APPLIED[pg.role]);
   }
   if (id === "fullZone") groups = mapFilled(groups, (g, r) => (g === groups[0] ? r.quota : 0));
