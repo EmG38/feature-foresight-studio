@@ -448,7 +448,10 @@ function CrewMatchPage() {
         <AiIntro
           kind={intro.kind}
           open
-          onClose={() => setIntro(null)}
+          onClose={() => {
+            markIntroSeen(intro.kind);
+            setIntro(null);
+          }}
           onStart={() => {
             markIntroSeen(intro.kind);
             setIntro(null);
