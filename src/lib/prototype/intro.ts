@@ -1,13 +1,23 @@
 /** Which AI intro this is: picking applicants (Pending) or splitting crew into zones (Joined). */
 export type IntroKind = "pending" | "joined";
 
-const key = (k: IntroKind) => `proline-ai-intro-seen:${k}`;
+// v2: the step-by-step walkthrough opens once more for people who saw the first intro.
+const key = (k: IntroKind) => `proline-ai-intro-v2-seen:${k}`;
 
 export const introSeen = (k: IntroKind) => {
   try {
     return localStorage.getItem(key(k)) === "1";
   } catch {
     return true;
+  }
+};
+
+/** Reset demo data: the walkthrough opens again the next time the AI starts. */
+export const forgetIntros = () => {
+  try {
+    for (const k of ["pending", "joined"] as const) localStorage.removeItem(key(k));
+  } catch {
+    // Nothing saved, nothing to clear.
   }
 };
 

@@ -34,7 +34,7 @@ import { AiZoneSuggestions } from "@/components/admin/ai/AiZoneSuggestions";
 import { ManualJoinedTable } from "@/components/admin/ai/ManualJoinedTable";
 import { SuggestSetupDialog, type SuggestMode } from "@/components/admin/ai/SuggestSetupDialog";
 import { AiIntro } from "@/components/admin/ai/AiIntro";
-import { introSeen, markIntroSeen, type IntroKind } from "@/lib/prototype/intro";
+import { forgetIntros, introSeen, markIntroSeen, type IntroKind } from "@/lib/prototype/intro";
 import { OneZoneBanner } from "@/components/admin/ai/OneZoneBanner";
 import { OverCapacityBanner } from "@/components/admin/ai/OverCapacityBanner";
 import { useAiView } from "@/components/admin/ai/useAiView";
@@ -222,6 +222,7 @@ function CrewMatchPage() {
           onReset={() => {
             setAi(null);
             resetDemo();
+            forgetIntros();
             setEventRun((n) => n + 1);
             dsToast("success", "Demo data reset", { description: "Back to the normal event" });
           }}
