@@ -329,13 +329,11 @@ function CrewMatchPage() {
           {tab === "Pending" && ai?.tab === "Pending" && (
             <AiModeFrame
               title={ai.mode === "zones" ? "AI suggestions · by zone" : "AI suggestions · by role"}
-              note="Nothing is sent until you accept"
               progress={
                 ai.mode === "zones"
                   ? { ...inZones, noZone: unzoned, inZones: true }
                   : { ...inRoles, noZone: unzoned, inZones: false }
               }
-              onJoined={() => setTab("Joined")}
               onRules={() => setRulesOpen(true)}
               onIntro={() => setIntro({ kind: "pending", go: () => {} })}
               onReshuffle={reshuffle}
@@ -382,7 +380,6 @@ function CrewMatchPage() {
           {tab === "Joined" && ai?.tab === "Joined" && (
             <AiModeFrame
               title="AI zone split"
-              note="Nothing changes until you assign"
               progress={{ ...inZones, noZone: unzoned, inZones: true }}
               onRules={() => setRulesOpen(true)}
               onIntro={() => setIntro({ kind: "joined", go: () => {} })}

@@ -62,7 +62,7 @@ export function UnassignedBar({
       <div
         onClick={foldOnClick(() => setExpanded(!open), total === 0)}
         className={cn(
-          "flex min-h-15 flex-wrap items-center gap-3 bg-[#F4F0FF] px-5 py-3",
+          "flex min-h-15 flex-wrap items-center gap-3 bg-brand-50 px-5 py-3",
           open && "border-b border-[#E9E3FF]",
           total > 0 && "cursor-pointer select-none",
         )}

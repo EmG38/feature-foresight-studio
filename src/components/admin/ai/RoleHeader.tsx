@@ -61,7 +61,7 @@ export function RoleHeader({
         </span>
       )}
       {!!suggested && (!count || count.filled < count.quota) && (
-        <span className="rounded-pill bg-muted px-2 py-0.5 text-xs text-neutral-muted">
+        <span className="rounded-pill bg-white px-2 py-0.5 text-xs text-neutral-muted">
           +{suggested} suggested
         </span>
       )}
@@ -86,8 +86,9 @@ export function RoleHeader({
     <div
       onClick={foldOnClick(onToggle)}
       className={cn(
-        "flex min-h-14 flex-wrap items-center gap-3 bg-background px-4 py-2.5",
-        !bare && "border-b border-[#E5E7EB]",
+        // Figma color/primary/0: one step lighter than the zone header (primary/50) above it.
+        "flex min-h-14 flex-wrap items-center gap-3 bg-brand-0 px-4 py-2.5",
+        !bare && "border-b border-[#E2E8F0]",
         onToggle && "cursor-pointer select-none",
       )}
     >

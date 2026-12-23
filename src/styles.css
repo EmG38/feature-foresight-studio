@@ -596,16 +596,12 @@
 }
 @keyframes ai-edge-in { from { opacity: 0; } to { opacity: 1; } }
 
-/* The working surface inside AI mode: same layout, with a faint futuristic grid and violet tint. */
+/* The working surface inside AI mode: the page's own plain white, as in Figma; only the edge glows. */
 .ai-mode-surface {
   position: relative;
   border-radius: 1.25rem;
   padding: 1.25rem;
-  background:
-    radial-gradient(1200px 300px at 10% -10%, rgba(168, 85, 247, 0.12), transparent 60%),
-    radial-gradient(900px 300px at 110% 0%, rgba(34, 211, 238, 0.08), transparent 60%),
-    linear-gradient(rgba(139, 92, 246, 0.05) 1px, transparent 1px) 0 0 / 24px 24px,
-    linear-gradient(90deg, rgba(139, 92, 246, 0.05) 1px, transparent 1px) 0 0 / 24px 24px;
+  background: var(--background);
   border: 1px solid rgba(168, 85, 247, 0.45);
   animation: ai-edge-in 0.5s ease-out, ai-section-glow 3.2s ease-in-out infinite;
 }

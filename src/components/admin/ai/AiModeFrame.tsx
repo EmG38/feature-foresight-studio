@@ -7,15 +7,11 @@ import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 
 interface Props {
   title: string;
-  /** When something really happens, like "Nothing is sent until you accept". */
-  note: string;
   /**
    * Places filled in the whole event. By role, crew who joined without a zone count as filled; in
-   * zones they don't, and the bar says how many are waiting for one.
+   * zones they don't (they're in the Joined tab).
    */
   progress: { filled: number; quota: number; noZone: number; inZones: boolean };
-  /** Opens the Joined tab, where the crew without a zone are. None: already there. */
-  onJoined?: (() => void) | undefined;
   onRules: () => void;
   /** Opens the 3-step intro again. */
   onIntro: () => void;
@@ -35,9 +31,7 @@ const GLASS =
  */
 export function AiModeFrame({
   title,
-  note,
   progress: { filled, quota, noZone, inZones },
-  onJoined,
   onRules,
   onIntro,
   onReshuffle,
@@ -56,20 +50,19 @@ export function AiModeFrame({
           </span>
           <div className="min-w-0 flex-1 basis-64">
             <p className="truncate text-base font-semibold leading-6">{title}</p>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[13px] leading-5 text-white/80">
+            {/* One line under the title: the bar and how many places are filled. */}
+            <p className="mt-1 flex items-center gap-3 text-[13px] leading-5 text-white/80">
               <span
                 aria-hidden="true"
-                className="h-1 w-[90px] overflow-hidden rounded-pill bg-white/25"
+                className="block h-1 w-[90px] shrink-0 overflow-hidden rounded-pill bg-white/25"
               >
                 <span
                   className="block h-full rounded-pill bg-white transition-[width] duration-500"
                   style={{ width: `${quota ? Math.min(filled / quota, 1) * 100 : 100}%` }}
                 />
               </span>
-              <span className="inline-flex flex-wrap items-center gap-x-1.5 tabular-nums">
-                {inZones
-                  ? `${filled} of ${quota} places filled in zones`
-                  : `${filled} of ${quota} places filled`}
+              <span className="inline-flex min-w-0 items-center gap-x-1.5 truncate tabular-nums">
+                {`${filled.toLocaleString("en-US")} of ${quota.toLocaleString("en-US")} places filled`}
                 {!inZones && noZone > 0 && (
                   <TooltipProvider delayDuration={150}>
                     <Tooltip>
@@ -88,24 +81,6 @@ export function AiModeFrame({
                     </Tooltip>
                   </TooltipProvider>
                 )}
-                {inZones && noZone > 0 && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    {onJoined ? (
-                      <button
-                        type="button"
-                        onClick={onJoined}
-                        className="underline decoration-white/50 underline-offset-2 hover:text-white"
-                      >
-                        {noZone} joined without a zone
-                      </button>
-                    ) : (
-                      <span>{noZone} joined without a zone</span>
-                    )}
-                  </>
-                )}
-                <span aria-hidden="true">·</span>
-                {note}
               </span>
             </p>
           </div>
