@@ -18,6 +18,8 @@ interface Props {
   tone?: "neutral" | "danger" | "ai";
   /** 720px instead of 480px, for pop-ups with side-by-side choices. */
   wide?: boolean;
+  /** 560px: room for a summary table. */
+  medium?: boolean;
   title: string;
   /** Under the title, above the divider: a ProfileCard or a "You are about to…" line. */
   lead?: ReactNode;
@@ -42,6 +44,7 @@ export function PopupModal({
   onClose,
   tone = "neutral",
   wide = false,
+  medium = false,
   title,
   lead,
   divider = true,
@@ -61,7 +64,11 @@ export function PopupModal({
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
             "fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl outline-none duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
-            wide && !success ? "max-w-[720px]" : "max-w-[480px]",
+            wide && !success
+              ? "max-w-[720px]"
+              : medium && !success
+                ? "max-w-[560px]"
+                : "max-w-[480px]",
             (tone === "ai" || success) && "ai-modal",
           )}
         >

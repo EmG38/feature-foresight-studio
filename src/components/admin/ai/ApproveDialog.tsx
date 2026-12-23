@@ -1,6 +1,8 @@
 import { ScopeField } from "./ScopeButton";
 import { pickedCount, type Scopes } from "./scopes";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import { RoleName } from "./RoleName";
 import { ChevronRight } from "lucide-react";
 import { PopupModal, ProfileCard } from "@/components/ui/popup-modal";
 import { HeadsUpNote } from "@/components/admin/TierChip";
@@ -199,15 +201,24 @@ export function ApproveDialog({
       : place
         ? single
           ? `Assign to ${zoneNames[0] ?? "zone"}?`
-          : `Assign ${who} to ${zoneNames.length === 1 ? zoneNames[0] : "their zones"}?`
+          : pickFrom
+            ? `Assign ${crew(n)}?`
+            : `Assign ${who} to ${zoneNames.length === 1 ? zoneNames[0] : "their zones"}?`
         : single
           ? "Accept applicant?"
           : `Accept ${who}?`;
-  const description = place
-    ? "They'll be notified. You can change the zone later in Joined."
-    : n > 0 && shown.targets.every((t) => t.noRole)
-      ? `${n === 1 ? "This applicant doesn't" : "These applicants don't"} fit any open role. They'll move to Joined, where you can change their role.`
-      : "They'll move to Joined. You can change their role and zone there.";
+  const many = !single && n > 0;
+  // Many people: a summary table and one plain line replace the description.
+  const plainLine = place
+    ? "They'll be notified after you assign. You can change zones later."
+    : "They'll be notified after you accept. You can change roles later.";
+  const description = many
+    ? undefined
+    : place
+      ? "They'll be notified. You can change the zone later in Joined."
+      : n > 0 && shown.targets.every((t) => t.noRole)
+        ? `${n === 1 ? "This applicant doesn't" : "These applicants don't"} fit any open role. They'll move to Joined, where you can change their role.`
+        : "They'll move to Joined. You can change their role and zone there.";
 
   return (
     <PopupModal
@@ -224,10 +235,9 @@ export function ApproveDialog({
             />
             {single.c.headsUp && <HeadsUpNote>{single.c.headsUp}</HeadsUpNote>}
           </div>
-        ) : (
-          breakdown(going)
-        )
+        ) : undefined
       }
+      medium={many || !!pickFrom}
       description={description}
       confirmLabel={`${place ? "Assign" : "Accept"}${pickFrom ? ` ${n}` : ""}`}
       confirmOff={
@@ -261,7 +271,7 @@ export function ApproveDialog({
               }
       }
     >
-      {(pickFrom || shown.allowChange || choices || (!single && flagged + low > 0)) && (
+      {(pickFrom || many || shown.allowChange || choices) && (
         <div className="flex flex-col gap-4">
           {pickFrom && (
             <div>
@@ -270,20 +280,9 @@ export function ApproveDialog({
                 scopes={pickFrom}
                 empty={place ? "Nothing to assign here" : "Nothing to accept here"}
               />
-              <p role="status" className="mt-2 text-sm text-neutral-muted">
-                {pickedCount(pickFrom) === 0
-                  ? `Choose who to ${place ? "assign" : "accept"}.`
-                  : `${(place ? crew : applicants)(n)}${
-                      pickFrom.picked.includes("all")
-                        ? ""
-                        : ` from ${pickFrom.list
-                            .filter((x) => pickFrom.picked.includes(x.key))
-                            .map((x) => x.short)
-                            .join(", ")}`
-                    } will be ${place ? "assigned" : "accepted"}.`}
-              </p>
             </div>
           )}
+          {many && <Summary targets={going} />}
           {!single && flagged + low > 0 && (
             <HeadsUpNote plain>
               {low > 0 && `${low} of them ${low === 1 ? "scores" : "score"} below ${READY_SCORE}. `}
@@ -325,43 +324,94 @@ export function ApproveDialog({
               zone={zoneOk ? zoneName : undefined}
             />
           )}
-          {mode === "same" && zoneField}
+          {mode === "same" && !pickFrom && zoneField}
+          {many && <p className="text-sm text-neutral-muted">{plainLine}</p>}
         </div>
       )}
     </PopupModal>
   );
 }
 
-const MAX_CHIPS = 6;
-
-/** How several people split over roles and zones, as read-only chips. Nothing for a single group. */
-function breakdown(targets: ApproveTarget[]) {
-  const zones = new Set(targets.map((t) => t.zone));
-  const tally = (label: (t: ApproveTarget) => string) => {
-    const counts = new Map<string, number>();
-    for (const t of targets) counts.set(label(t), (counts.get(label(t)) ?? 0) + 1);
-    return [...counts];
-  };
-  // Too many zone and role pairs: one chip per zone.
-  let chips = tally((t) => (zones.size > 1 ? `${t.zone ?? "No zone"} · ${t.role}` : t.role));
-  if (zones.size > 1 && chips.length > MAX_CHIPS) chips = tally((t) => t.zone ?? "No zone");
-  if (chips.length < 2) return null;
+/**
+ * Who will be accepted or assigned, as a table: Zone | Role | Shift | Count, grouped under each
+ * zone with its subtotal, and the total at the bottom. Without zones: Role | Shift | Count.
+ */
+function Summary({ targets }: { targets: ApproveTarget[] }) {
+  const zoned = targets.some((t) => t.zone);
+  const rows = new Map<string, { zone: string; role: Role; shift: string; n: number }>();
+  for (const t of targets) {
+    const zone = zoned ? (t.zone ?? "No zone") : "";
+    const shift = applicantMeta(t.c.id, t.c.score).shift;
+    const key = `${zone}|${t.role}|${shift}`;
+    const row = rows.get(key) ?? { zone, role: t.role, shift, n: 0 };
+    row.n += 1;
+    rows.set(key, row);
+  }
+  const order = (r: { role: Role; shift: string }) =>
+    ROLES.indexOf(r.role) * 10 + SHIFTS.indexOf(r.shift as (typeof SHIFTS)[number]);
+  const list = [...rows.values()].sort(
+    (a, b) =>
+      (a.zone === "No zone" ? 1 : 0) - (b.zone === "No zone" ? 1 : 0) ||
+      a.zone.localeCompare(b.zone, undefined, { numeric: true }) ||
+      order(a) - order(b),
+  );
+  const zones = [...new Set(list.map((r) => r.zone))];
+  const th = "bg-[#F5F3FF] px-3 py-2 text-left text-xs font-medium text-[#667085]";
   return (
-    <ul className="flex flex-wrap justify-center gap-1.5">
-      {chips.slice(0, MAX_CHIPS).map(([label, count]) => (
-        <li
-          key={label}
-          className="rounded-pill bg-[#F4F0FF] px-2.5 py-1 text-xs font-medium text-primary-hover"
-        >
-          {label} · {count}
-        </li>
-      ))}
-      {chips.length > MAX_CHIPS && (
-        <li className="px-1 py-1 text-xs font-medium text-neutral-muted">
-          +{chips.length - MAX_CHIPS} more
-        </li>
-      )}
-    </ul>
+    <div className="max-h-[280px] overflow-y-auto rounded-xl border border-[#EAECF0]">
+      <table className="w-full text-sm">
+        <thead className="sticky top-0 z-10">
+          <tr>
+            {zoned && <th className={th}>Zone</th>}
+            <th className={th}>Role</th>
+            <th className={th}>Shift</th>
+            <th className={cn(th, "text-right")}>Count</th>
+          </tr>
+        </thead>
+        <tbody>
+          {zones.map((z) => {
+            const inZone = list.filter((r) => r.zone === z);
+            return (
+              <Fragment key={z || "all"}>
+                {zoned && (
+                  <tr className="border-t border-[#EAECF0] bg-[#FAF9FF]">
+                    <td colSpan={3} className="px-3 py-2 font-semibold text-[#121212]">
+                      {z}
+                    </td>
+                    <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                      {inZone.reduce((n, r) => n + r.n, 0)}
+                    </td>
+                  </tr>
+                )}
+                {inZone.map((r) => (
+                  <tr key={`${r.role}|${r.shift}`} className="border-t border-[#EAECF0]">
+                    {zoned && <td className="px-3 py-2" />}
+                    <td className="px-3 py-2">
+                      <RoleName role={r.role} />
+                    </td>
+                    <td className="px-3 py-2 text-neutral-muted">{r.shift}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{r.n}</td>
+                  </tr>
+                ))}
+              </Fragment>
+            );
+          })}
+        </tbody>
+        <tfoot className="sticky bottom-0">
+          <tr>
+            <td
+              colSpan={zoned ? 3 : 2}
+              className="border-t border-[#EAECF0] bg-white px-3 py-2 font-semibold"
+            >
+              Total
+            </td>
+            <td className="border-t border-[#EAECF0] bg-white px-3 py-2 text-right font-semibold tabular-nums">
+              {targets.length}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
   );
 }
 
