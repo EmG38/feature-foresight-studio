@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Shuffle, X } from "lucide-react";
+import { Info, Shuffle, X } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { ActionButton } from "@/components/ui/why-off";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
@@ -8,8 +9,13 @@ interface Props {
   title: string;
   /** When something really happens, like "Nothing is sent until you accept". */
   note: string;
-  /** Places filled in the whole event. */
-  progress: { filled: number; quota: number };
+  /**
+   * Places filled in the whole event. By role, crew who joined without a zone count as filled; in
+   * zones they don't, and the bar says how many are waiting for one.
+   */
+  progress: { filled: number; quota: number; noZone: number; inZones: boolean };
+  /** Opens the Joined tab, where the crew without a zone are. None: already there. */
+  onJoined?: (() => void) | undefined;
   onRules: () => void;
   /** Opens the 3-step intro again. */
   onIntro: () => void;
@@ -30,7 +36,8 @@ const GLASS =
 export function AiModeFrame({
   title,
   note,
-  progress: { filled, quota },
+  progress: { filled, quota, noZone, inZones },
+  onJoined,
   onRules,
   onIntro,
   onReshuffle,
@@ -56,8 +63,46 @@ export function AiModeFrame({
                 style={{ width: `${quota ? Math.min(filled / quota, 1) * 100 : 100}%` }}
               />
             </span>
-            <span className="tabular-nums">
-              {filled} of {quota} places filled · {note}
+            <span className="inline-flex flex-wrap items-center gap-x-1.5 tabular-nums">
+              {inZones
+                ? `${filled} of ${quota} places filled in zones`
+                : `${filled} of ${quota} places filled`}
+              {!inZones && noZone > 0 && (
+                <TooltipProvider delayDuration={150}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label="What counts as filled"
+                        className="inline-flex text-white/80 hover:text-white"
+                      >
+                        <Info className="h-3.5 w-3.5" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      Includes {noZone} joined crew who still need a zone
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
+              {inZones && noZone > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  {onJoined ? (
+                    <button
+                      type="button"
+                      onClick={onJoined}
+                      className="underline decoration-white/50 underline-offset-2 hover:text-white"
+                    >
+                      {noZone} joined without a zone
+                    </button>
+                  ) : (
+                    <span>{noZone} joined without a zone</span>
+                  )}
+                </>
+              )}
+              <span aria-hidden="true">·</span>
+              {note}
             </span>
           </p>
         </div>
