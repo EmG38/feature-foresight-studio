@@ -14,8 +14,6 @@ import { RoleName } from "./RoleName";
 import { TableTools } from "@/components/admin/TableTools";
 import { HEAD_BG, TABLE_CARD, TABLE_HEAD, rowTone } from "@/lib/prototype/table-style";
 import { TagCell } from "./TagCell";
-import { RejectByScoreButton } from "./RejectByScoreButton";
-import { RejectDialog, type ByScore } from "./RejectDialog";
 import { Pagination } from "@/components/admin/Pagination";
 import { useTagPopup } from "./useTagPopup";
 
@@ -47,8 +45,6 @@ export function ManualPendingTable({ pending, actions }: Props) {
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [roleF, setRoleF] = useState("");
-  // Reject by score: everyone in the list under the score picked in the pop-up.
-  const [byScore, setByScore] = useState<ByScore | null>(null);
   const [page, setPage] = useState(0);
   const [perPage, setPerPage] = useState(50);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -97,21 +93,7 @@ export function ManualPendingTable({ pending, actions }: Props) {
           setQ(v);
           setPage(0);
         }}
-        actions={
-          <>
-            <RejectByScoreButton
-              off={
-                anyone
-                  ? rows.length
-                    ? undefined
-                    : "No applicants in this list"
-                  : "No pending applicants"
-              }
-              onPick={(start) => setByScore({ people: rows.map((r) => r.c), start })}
-            />
-            {actions}
-          </>
-        }
+        actions={<>{actions}</>}
         filters={[
           {
             label: "Role",
@@ -255,15 +237,6 @@ export function ManualPendingTable({ pending, actions }: Props) {
             { ...change, ...(zone ? { groupId: zone } : {}) },
           );
           setSelected(new Set());
-        }}
-      />
-      <RejectDialog
-        open={!!byScore}
-        byScore={byScore}
-        onClose={() => setByScore(null)}
-        onReject={(reason, ids) => {
-          rejectMany(ids, reason);
-          setSelected((sel) => new Set([...sel].filter((id) => !ids.includes(id))));
         }}
       />
     </div>

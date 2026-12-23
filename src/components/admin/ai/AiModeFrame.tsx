@@ -47,101 +47,105 @@ export function AiModeFrame({
 }: Props) {
   return (
     <div className="ai-mode-surface">
-      <div className="ai-mode-banner relative mb-3.5 flex flex-wrap items-center gap-x-4 gap-y-3 overflow-hidden rounded-card px-5 py-4">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-white/15">
-          <ScoringSpark className="h-5 w-5 text-white" />
-        </span>
-        <div className="mr-auto">
-          <p className="whitespace-nowrap text-base font-semibold leading-6">{title}</p>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[13px] leading-5 text-white/80">
-            <span
-              aria-hidden="true"
-              className="h-1 w-[90px] overflow-hidden rounded-pill bg-white/25"
-            >
+      {/* One row: title and progress on the left, the actions on the right. Only a narrow bar puts
+          the actions on a second row, still on the right. */}
+      <div className="@container mb-3.5">
+        <div className="ai-mode-banner relative flex flex-wrap items-center gap-x-4 gap-y-3 overflow-hidden rounded-card px-5 py-4 @min-[1040px]:flex-nowrap">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-white/15">
+            <ScoringSpark className="h-5 w-5 text-white" />
+          </span>
+          <div className="min-w-0 flex-1 basis-64">
+            <p className="truncate text-base font-semibold leading-6">{title}</p>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[13px] leading-5 text-white/80">
               <span
-                className="block h-full rounded-pill bg-white transition-[width] duration-500"
-                style={{ width: `${quota ? Math.min(filled / quota, 1) * 100 : 100}%` }}
-              />
-            </span>
-            <span className="inline-flex flex-wrap items-center gap-x-1.5 tabular-nums">
-              {inZones
-                ? `${filled} of ${quota} places filled in zones`
-                : `${filled} of ${quota} places filled`}
-              {!inZones && noZone > 0 && (
-                <TooltipProvider delayDuration={150}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
+                aria-hidden="true"
+                className="h-1 w-[90px] overflow-hidden rounded-pill bg-white/25"
+              >
+                <span
+                  className="block h-full rounded-pill bg-white transition-[width] duration-500"
+                  style={{ width: `${quota ? Math.min(filled / quota, 1) * 100 : 100}%` }}
+                />
+              </span>
+              <span className="inline-flex flex-wrap items-center gap-x-1.5 tabular-nums">
+                {inZones
+                  ? `${filled} of ${quota} places filled in zones`
+                  : `${filled} of ${quota} places filled`}
+                {!inZones && noZone > 0 && (
+                  <TooltipProvider delayDuration={150}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          aria-label="What counts as filled"
+                          className="inline-flex text-white/80 hover:text-white"
+                        >
+                          <Info className="h-3.5 w-3.5" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        Includes {noZone} joined crew who still need a zone
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                )}
+                {inZones && noZone > 0 && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    {onJoined ? (
                       <button
                         type="button"
-                        aria-label="What counts as filled"
-                        className="inline-flex text-white/80 hover:text-white"
+                        onClick={onJoined}
+                        className="underline decoration-white/50 underline-offset-2 hover:text-white"
                       >
-                        <Info className="h-3.5 w-3.5" />
+                        {noZone} joined without a zone
                       </button>
-                    </TooltipTrigger>
-                    <TooltipContent>
-                      Includes {noZone} joined crew who still need a zone
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              )}
-              {inZones && noZone > 0 && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  {onJoined ? (
-                    <button
-                      type="button"
-                      onClick={onJoined}
-                      className="underline decoration-white/50 underline-offset-2 hover:text-white"
-                    >
-                      {noZone} joined without a zone
-                    </button>
-                  ) : (
-                    <span>{noZone} joined without a zone</span>
-                  )}
-                </>
-              )}
-              <span aria-hidden="true">·</span>
-              {note}
-            </span>
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="brand-text"
-            size="ds-36"
-            type="button"
-            onClick={onIntro}
-            className="text-white hover:text-white/80"
-          >
-            How it works
-          </Button>
-          <Button
-            variant="brand-text"
-            size="ds-36"
-            type="button"
-            onClick={onRules}
-            className="text-white hover:text-white/80"
-          >
-            How scoring works
-          </Button>
-          <ActionButton
-            variant="brand-outline"
-            off={reshuffleOff}
-            onClick={onReshuffle}
-            className={GLASS}
-          >
-            <Shuffle className="h-3.5 w-3.5" /> Reshuffle
-          </ActionButton>
-          <Button
-            variant="brand-outline"
-            size="ds-36"
-            type="button"
-            onClick={onExit}
-            className={GLASS}
-          >
-            <X className="h-3.5 w-3.5" /> Exit AI mode
-          </Button>
+                    ) : (
+                      <span>{noZone} joined without a zone</span>
+                    )}
+                  </>
+                )}
+                <span aria-hidden="true">·</span>
+                {note}
+              </span>
+            </p>
+          </div>
+          <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
+            <Button
+              variant="brand-text"
+              size="ds-36"
+              type="button"
+              onClick={onIntro}
+              className="text-white hover:text-white/80"
+            >
+              How it works
+            </Button>
+            <Button
+              variant="brand-text"
+              size="ds-36"
+              type="button"
+              onClick={onRules}
+              className="text-white hover:text-white/80"
+            >
+              How scoring works
+            </Button>
+            <ActionButton
+              variant="brand-outline"
+              off={reshuffleOff}
+              onClick={onReshuffle}
+              className={GLASS}
+            >
+              <Shuffle className="h-3.5 w-3.5" /> Reshuffle
+            </ActionButton>
+            <Button
+              variant="brand-outline"
+              size="ds-36"
+              type="button"
+              onClick={onExit}
+              className={GLASS}
+            >
+              <X className="h-3.5 w-3.5" /> Exit AI mode
+            </Button>
+          </div>
         </div>
       </div>
       {children}

@@ -24,7 +24,8 @@ import { BATCH } from "@/lib/crew-match/batch";
 import { toastReshuffled, type Reshuffler } from "./reshuffle";
 import { AiToolbar } from "./AiToolbar";
 import { BulkToolbar, SelectRows } from "./BulkToolbar";
-import { RejectDialog } from "./RejectDialog";
+import { RejectDialog, type ByScore } from "./RejectDialog";
+import { RejectByScoreButton } from "./RejectByScoreButton";
 import { RoleHeader } from "./RoleHeader";
 import { RoleName } from "./RoleName";
 import { MenuItem, RowMenu } from "./RowMenu";
@@ -103,6 +104,8 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
     picked?: string[];
   }>({ targets: [], from: "row" });
   const [rejecting, setRejecting] = useState<string[]>([]);
+  // Reject by score: everyone in this AI view under the score picked in the pop-up.
+  const [byScore, setByScore] = useState<ByScore | null>(null);
 
   const suggest = () =>
     mode === "zones"
@@ -545,6 +548,10 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         query={q}
         onQuery={setQ}
       >
+        <RejectByScoreButton
+          onPick={(start) => setByScore({ people: inView, start })}
+          off={inView.length > 0 ? undefined : nobody}
+        />
         <ScopeButton
           label="Accept all"
           scopes={scopes}
@@ -588,6 +595,15 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         count={rejecting.length}
         onClose={() => setRejecting([])}
         onReject={(reason) => rejectMany(rejecting, reason)}
+      />
+      <RejectDialog
+        open={byScore !== null}
+        byScore={byScore}
+        onClose={() => setByScore(null)}
+        onReject={(reason, ids) => {
+          rejectMany(ids, reason);
+          setSelected((s) => new Set([...s].filter((id) => !ids.includes(id))));
+        }}
       />
       <ApproveDialog
         targets={approving.targets}
