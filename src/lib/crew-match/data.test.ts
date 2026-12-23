@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BATCH } from "./batch";
 import {
   BASE_GROUPS,
   MOCK_GROUPS,
@@ -13,6 +14,7 @@ import {
   overCapacity,
   pendingOpen,
   joinedByZone,
+  pendingByRoleShift,
   pendingByRole,
   pendingByZone,
   suggestForJoined,
@@ -199,7 +201,8 @@ describe("scenarios", () => {
     expect(roles.some((r) => r.filled > 0)).toBe(true);
     expect(roles.some((r) => r.filled === 0)).toBe(true);
     expect(roles.every((r) => r.filled < r.quota || r.role === "Supervisor")).toBe(true);
-    expect(d.joined).toHaveLength(MOCK_JOINED.length);
+    // 55 crew without a zone for each zone place of their role (11 places).
+    expect(d.joined).toHaveLength(55 * 11);
     for (const g of d.groups)
       expect(g.roles.find((r) => r.role === "Supervisor")!.filled).toBeLessThanOrEqual(1);
   });
@@ -305,7 +308,11 @@ describe("zones get exactly what they need", () => {
           expect(r.candidates.length).toBeLessThanOrEqual(Math.max(r.quota - r.filled, 0));
         const suggested = inZones.reduce((n, r) => n + r.candidates.length, 0);
         const open = inZones.reduce((n, r) => n + Math.max(r.quota - r.filled, 0), 0);
-        expect(suggested).toBe(Math.min(open, pg.candidates.length));
+        // Never more than the open places, or than the people who applied (some only for a
+        // shift with no place left).
+        expect(suggested, `${id} ${pg.role}`).toBeLessThanOrEqual(
+          Math.min(open, pg.candidates.length),
+        );
         const rest = unassigned.find((u) => u.role === pg.role)?.candidates.length ?? 0;
         expect(suggested + rest).toBe(pg.candidates.length);
       }
@@ -712,7 +719,38 @@ describe("expanded mock data", () => {
       .find((z) => z.group.id === z2.id)!
       .roles.find((r) => r.role === "Traffic")!;
     expect(row.candidates).toHaveLength(120);
+    // By role, the 55 Traffic crew who joined without a zone count as filled: 65 open, 50 + 15.
     const role = roleShiftPlaces(d.groups, d.joined).find((x) => x.key === "Traffic·Morning")!;
-    expect(role.quota - role.filled).toBe(120);
+    expect(role.quota - role.filled).toBe(65);
+  });
+  it("every proposal and flow starts each role and shift with a full batch of 50", () => {
+    for (const id of ["normal", "oneZone"] as const) {
+      const d = scenarioData(id);
+      const first = (n: number) => Math.min(n, BATCH);
+      // P1 by zone and P2 (by zone).
+      const byZone = pendingByZone(d.groups, d.pending, suggestForZones(d.groups, d.pending));
+      for (const z of byZone.zones)
+        for (const r of z.roles.filter((x) => x.role !== "Supervisor"))
+          expect(first(r.candidates.length), `${id} ${z.group.zone} ${r.role}`).toBe(BATCH);
+      // P1 by role.
+      if (id === "normal")
+        for (const x of pendingByRoleShift(d.pending, d.groups, d.joined).roles.filter(
+          (x) => x.role !== "Supervisor",
+        ))
+          expect(first(x.candidates.length), `${id} ${x.key}`).toBe(BATCH);
+      // Joined: Split into zones, for each zone role with places left.
+      const waiting = d.joined.filter((j) => !j.keptWithoutZone);
+      const split = joinedByZone(d.groups, waiting, suggestForJoined(d.groups, waiting));
+      for (const g of d.groups)
+        for (const r of g.roles.filter((x) => x.role !== "Supervisor" && openSlots(x) > 0)) {
+          const n = split.placed.filter(
+            (p) =>
+              p.groupId === g.id &&
+              p.entry.role === r.role &&
+              (p.entry.shift ?? p.entry.candidate.shift) === slotShift(r, g),
+          ).length;
+          expect(first(n), `${id} joined ${g.zone} ${r.role}`).toBe(BATCH);
+        }
+    }
   });
 });

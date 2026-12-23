@@ -106,6 +106,8 @@ const STARTING_CREW: Counts = [
   ["Host", 12],
 ];
 export const MOCK_JOINED = joinedCrew(STARTING_CREW);
+/** Normal: crew who joined without a zone, for each zone place of their role. */
+const NORMAL_CREW_PER_PLACE = 55;
 
 /** Over-capacity event: 14 Security for 8 places left and 7 Ushers for 5. */
 const TOO_MANY_CREW: Counts = [
@@ -155,11 +157,11 @@ const SHOWCASE_FILLED: Shares = {
  * the five zones, nothing over capacity. The crew without a zone come on top (STARTING_CREW).
  */
 const NORMAL_FILLED: Shares = {
-  "z1-main": { Supervisor: 1, Usher: 0.3, Security: 0.35 },
-  "z2-logistics": { Traffic: 0.2, Cleaner: 0.3 },
-  "z3-vip": { Supervisor: 1, Guard: 0.3, Host: 0.3 },
-  "z4-media": { Supervisor: 1, Photographer: 0.3, Security: 0.3 },
-  "z5-food": { Usher: 0.25, Cleaner: 0.25 },
+  "z1-main": { Supervisor: 1, Usher: 0.2, Security: 0.2 },
+  "z2-logistics": { Traffic: 0.2, Cleaner: 0.2 },
+  "z3-vip": { Supervisor: 1, Guard: 0.2, Host: 0.2 },
+  "z4-media": { Supervisor: 1, Photographer: 0.2, Security: 0.2 },
+  "z5-food": { Usher: 0.2, Cleaner: 0.2 },
 };
 /** How much of a role's places are filled in a zone, from 0 to 1 (1: full). */
 const share = (s: Shares, g: ZoneGroup, r: ZoneGroup["roles"][number]) =>
@@ -265,6 +267,14 @@ export function scenarioData(id: ScenarioDataId): ScenarioData {
   // Event with 1 zone opens only by zone or in Joined, so it has both at once.
   if (id === "normalJoined" || id === "oneZone")
     waiting = MOCK_PENDING.map((pg) => [pg.role, zoneOpenForRole(groups, pg.role)]);
+  // Normal: 55 crew without a zone for each zone place, so Joined's split starts with a full batch
+  // of 50 everywhere, and by role every role and shift still has more than 50 places open.
+  if (id === "normal")
+    waiting = MOCK_PENDING.filter((pg) => pg.role !== "Supervisor").map((pg) => [
+      pg.role,
+      NORMAL_CREW_PER_PLACE *
+        groups.reduce((n, g) => n + g.roles.filter((r) => r.role === pg.role).length, 0),
+    ]);
   if (id === "someFilled") {
     groups = mapFilled(MOCK_GROUPS, (g, r) =>
       SHOWCASE_FILLED[g.id]?.[r.role as Role] !== undefined

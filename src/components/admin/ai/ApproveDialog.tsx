@@ -1,4 +1,3 @@
-import { ScopeField } from "./ScopeButton";
 import { pickedCount, type Scopes } from "./scopes";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -183,7 +182,8 @@ export function ApproveDialog({
   // Frozen once approved: the groups have moved on by then.
   const zoneName = choices ? zones?.find((g) => g.id === pick)?.zone : undefined;
   const ready = (mode === "same" || change !== null) && zoneOk;
-  const flagged = shown.targets.filter((t) => t.c.headsUp).length;
+  const about = checking ? last2.targets : shown.targets;
+  const flagged = about.filter((t) => t.c.headsUp).length;
   const ai = shown.variant !== "approve";
   const place = shown.variant === "place";
   // What will happen, with the zone chosen here.
@@ -192,7 +192,7 @@ export function ApproveDialog({
       ? shown.targets.map((t) => ({ ...t, zone: zoneName, noZone: pick === NO_ZONE }))
       : shown.targets;
   const noZone = n > 0 && going.every((t) => t.noZone);
-  const low = place ? 0 : shown.targets.filter((t) => (t.c.score ?? 0) < READY_SCORE).length;
+  const low = place ? 0 : about.filter((t) => (t.c.score ?? 0) < READY_SCORE).length;
   const zoneField = choices && (
     <Select
       label="Zone"
@@ -264,7 +264,7 @@ export function ApproveDialog({
       confirmOff={
         n === 0
           ? pickFrom && last2.targets.length > 0
-            ? "Select at least one role"
+            ? `Select at least one ${byZone ? "zone" : "role"}`
             : `Choose who to ${place ? "assign" : "accept"}`
           : ready
             ? undefined
@@ -299,9 +299,10 @@ export function ApproveDialog({
         <div className="flex flex-col gap-4">
           {pickFrom && (
             <div className="flex flex-col gap-4">
-              <p className="text-center text-[21px] font-semibold leading-7 text-[#121212]">
+              {/* Fixed height and even-width digits: ticking a box never moves anything. */}
+              <p className="h-7 text-center text-[21px] font-semibold leading-7 tabular-nums text-[#121212]">
                 {n === 0 && last2.targets.length > 0
-                  ? "Select at least one role"
+                  ? `Select at least one ${byZone ? "zone" : "role"}`
                   : n === 0
                     ? place
                       ? "Choose who to assign"
@@ -310,18 +311,14 @@ export function ApproveDialog({
                       ? `${crew(n)} will be assigned`
                       : `${applicants(n)} will be accepted`}
               </p>
-              <ScopeField
-                label={place ? "Crew" : "Applicants"}
-                scopes={pickFrom}
-                empty={place ? "Nothing to assign here" : "Nothing to accept here"}
-              />
             </div>
           )}
           {checking ? (
-            <Summary targets={last2.targets} skip={skip} onSkip={setSkip} />
+            <Summary targets={last2.targets} place={place} skip={skip} onSkip={setSkip} />
           ) : (
             many && <Summary targets={going} place={place} />
           )}
+          {/* Accept all: about everyone listed, so it doesn't come and go while ticking. */}
           {!single && flagged + low > 0 && (
             <HeadsUpNote plain>
               {low > 0 && `${low} of them ${low === 1 ? "scores" : "score"} below ${READY_SCORE}. `}
@@ -364,7 +361,7 @@ export function ApproveDialog({
             />
           )}
           {mode === "same" && !pickFrom && zoneField}
-          {(many || checking) && <p className="text-sm text-neutral-muted">{plainLine}</p>}
+          {many && <p className="text-sm text-neutral-muted">{plainLine}</p>}
         </div>
       )}
     </PopupModal>
@@ -420,47 +417,77 @@ function Summary({
     }
     onSkip(next);
   };
+  // By zone, one row per zone; by role, one row per role and shift.
+  const rows = byZone
+    ? groups.map((g) => ({ ...g, title: g.name, sub: summaryLine(g, true, g.lines.length) }))
+    : groups.flatMap((g) =>
+        g.lines.map((l) => ({ key: l.key, n: l.n, lines: [l], title: g.name, sub: l.shift })),
+      );
+  const all = rows.flatMap((g) => g.lines.map((l) => l.key));
+  const onCount = all.filter((k) => !off.has(k)).length;
+  const total = groups.reduce((n, g) => n + g.n, 0);
+  const who = place ? "crew" : "suggested";
+  const row = "flex h-12 cursor-pointer items-center gap-3 px-3";
   return (
-    <ul className="divide-y divide-[#EAECF0] overflow-hidden rounded-xl border border-[#EAECF0] text-left">
-      {groups.map((g) => {
-        const keys = g.lines.map((l) => l.key);
-        const on = keys.every((k) => !off.has(k));
-        return (
-          <li key={g.key}>
-            <label className="flex cursor-pointer items-center gap-3 p-3">
-              <input
-                type="checkbox"
-                aria-label={`${on ? "Skip" : "Include"} ${g.name}`}
-                checked={on}
-                onChange={() => toggle(keys, !on)}
-                className="h-4 w-4 shrink-0 accent-primary"
-              />
-              <span className="min-w-0 flex-1">
+    <div className="overflow-hidden rounded-xl border border-[#EAECF0] text-left">
+      <label className={cn(row, "border-b border-[#EAECF0] bg-[#F9FAFB]")}>
+        <input
+          type="checkbox"
+          aria-label="Select all"
+          ref={(el) => {
+            if (el) el.indeterminate = onCount > 0 && onCount < all.length;
+          }}
+          checked={onCount === all.length}
+          onChange={() => toggle(all, onCount < all.length)}
+          className="h-4 w-4 shrink-0 accent-primary"
+        />
+        <span className="flex-1 text-sm font-medium text-[#121212]">All {who}</span>
+        <span className="w-12 text-right text-sm font-semibold tabular-nums text-[#121212]">
+          {total}
+        </span>
+      </label>
+      {/* About six rows tall; a longer list scrolls inside, so the pop-up never changes size. */}
+      <ul className="max-h-[288px] divide-y divide-[#EAECF0] overflow-y-auto">
+        {rows.map((g) => {
+          const keys = g.lines.map((l) => l.key);
+          const on = keys.every((k) => !off.has(k));
+          return (
+            <li key={g.key}>
+              <label className={row}>
+                <input
+                  type="checkbox"
+                  aria-label={`${on ? "Skip" : "Include"} ${g.title}${byZone ? "" : ` · ${g.sub}`}`}
+                  checked={on}
+                  onChange={() => toggle(keys, !on)}
+                  className="h-4 w-4 shrink-0 accent-primary"
+                />
+                <span className="min-w-0 flex-1">
+                  <span
+                    className={cn(
+                      "block truncate text-sm font-medium leading-5 text-[#121212]",
+                      !on && "text-neutral-muted",
+                    )}
+                  >
+                    {byZone ? g.title : <RoleName role={g.title as Role} />}
+                  </span>
+                  <span className="block truncate text-xs leading-4 text-neutral-muted">
+                    {g.sub}
+                  </span>
+                </span>
                 <span
                   className={cn(
-                    "block text-sm font-medium text-[#121212]",
+                    "w-12 text-right text-sm font-semibold tabular-nums text-[#121212]",
                     !on && "text-neutral-muted",
                   )}
                 >
-                  {byZone ? g.name : <RoleName role={g.name} />}
+                  {g.n}
                 </span>
-                <span className="block text-xs text-neutral-muted">
-                  {summaryLine(g, byZone, g.lines.length)}
-                </span>
-              </span>
-              <span
-                className={cn(
-                  "text-sm font-semibold tabular-nums text-[#121212]",
-                  !on && "text-neutral-muted",
-                )}
-              >
-                {on ? g.n : 0}
-              </span>
-            </label>
-          </li>
-        );
-      })}
-    </ul>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

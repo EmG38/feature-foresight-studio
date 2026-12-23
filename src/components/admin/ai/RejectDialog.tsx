@@ -4,6 +4,7 @@ import { LOW_SCORE, scoredBelow, type Candidate } from "@/lib/crew-match/data";
 import { applicants, crew } from "@/lib/crew-match/copy";
 import { cn } from "@/lib/utils";
 import { CUSTOM, CUTOFFS } from "./cutoffs";
+import { ComboBox } from "@/components/ui/combo-box";
 import { REJECT_NOTICE } from "@/lib/crew-match/notify";
 
 /** Reject by score: everyone in here under the picked score is rejected. */
@@ -74,18 +75,14 @@ export function RejectDialog({
       open={open}
       onClose={onClose}
       tone="danger"
-      title={
-        scope && ids.length === 0
-          ? "Reject by score"
-          : `${verb} ${people(scope ? ids.length : shown.count)}?`
-      }
+      title={scope ? "Reject by score" : `${verb} ${people(shown.count)}?`}
       description={
         shown.action === "reject"
           ? `They'll move to Rejected. ${REJECT_NOTICE}`
           : "They'll move to Removed, and their place opens again."
       }
       confirmLabel={
-        scope && ids.length > 0
+        scope
           ? `${verb} ${ids.length}`
           : !scope && shown.count > 1
             ? `${verb} ${shown.count}`
@@ -98,58 +95,37 @@ export function RejectDialog({
       }}
     >
       {scope && (
-        <div className="mb-4">
-          <div className="flex items-end gap-3">
-            <div className="flex-1">
-              <span id="score-below" className="mb-1.5 block font-medium text-neutral-muted">
-                Score below
-              </span>
-              <div
-                role="radiogroup"
-                aria-labelledby="score-below"
-                className="grid h-10 grid-cols-4 rounded-lg border border-border bg-background p-0.5"
-              >
-                {[...CUTOFFS.map(String), CUSTOM].map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    role="radio"
-                    aria-checked={pick === v}
-                    onClick={() => setPick(v)}
-                    className={cn(
-                      "rounded-md text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                      pick === v
-                        ? "bg-primary-subtle font-medium text-primary"
-                        : "cursor-pointer text-neutral-muted hover:bg-muted",
-                    )}
-                  >
-                    {v === CUSTOM ? "Custom" : v}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {pick === CUSTOM && (
-              <label className="relative w-28">
-                <span className="sr-only">Custom score, 1 to 99</span>
-                <input
-                  type="number"
-                  min={1}
-                  max={99}
-                  step={1}
-                  ref={customField}
-                  onFocus={(e) => e.target.select()}
-                  value={custom}
-                  onChange={(e) => setCustom(e.target.value)}
-                  placeholder="1 to 99"
-                  className="h-10 w-full rounded-lg border border-border bg-background px-4 text-sm outline-none [appearance:textfield] placeholder:text-neutral-subtle focus:border-primary [&::-webkit-inner-spin-button]:appearance-none"
-                />
-              </label>
-            )}
+        <div className="mb-4 flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <span id="score-below" className="text-sm text-neutral-muted">
+              Score below
+            </span>
+            <ComboBox
+              id="score-below-field"
+              label="Score below"
+              value={pick}
+              onChange={setPick}
+              options={[...CUTOFFS.map(String), { value: CUSTOM, label: "Custom" }]}
+            />
           </div>
-          <p
-            role="status"
-            className={cn("mt-2", ids.length > 0 ? "font-medium" : "text-neutral-muted")}
-          >
+          {pick === CUSTOM && (
+            <label className="flex flex-col gap-1">
+              <span className="text-sm text-neutral-muted">Custom score</span>
+              <input
+                type="number"
+                min={1}
+                max={99}
+                step={1}
+                ref={customField}
+                onFocus={(e) => e.target.select()}
+                value={custom}
+                onChange={(e) => setCustom(e.target.value)}
+                placeholder="1 to 99"
+                className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-background px-3 py-2 text-sm outline-none [appearance:textfield] placeholder:text-neutral-subtle focus:border-primary [&::-webkit-inner-spin-button]:appearance-none"
+              />
+            </label>
+          )}
+          <p role="status" className="h-5 text-sm tabular-nums text-[#121212]">
             {cutoff === null
               ? "Enter a whole number from 1 to 99."
               : ids.length === 0
@@ -158,14 +134,14 @@ export function RejectDialog({
           </p>
         </div>
       )}
-      <label className="block">
-        <span className="font-medium text-neutral-muted">Reason</span>
+      <label className="flex flex-col gap-1">
+        <span className="text-sm text-neutral-muted">Rejection Reason</span>
         <textarea
           value={reason}
           onChange={(e) => setTyped(e.target.value)}
           placeholder="Add a reason"
           rows={4}
-          className="mt-1.5 block h-[100px] w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none placeholder:text-neutral-subtle focus:border-primary"
+          className="block h-[100px] w-full resize-none rounded-lg border border-[#E2E8F0] bg-background px-3 py-2 text-sm outline-none placeholder:text-neutral-subtle focus:border-primary"
         />
       </label>
     </PopupModal>

@@ -5,9 +5,6 @@ import type { Candidate, Role } from "@/lib/crew-match/data";
 import { ApplicantTable } from "./ApplicantTable";
 import { SelectRows } from "./BulkToolbar";
 import { RoleHeader } from "./RoleHeader";
-import { RejectByScoreButton } from "./RejectByScoreButton";
-import { RejectDialog, type ByScore } from "./RejectDialog";
-import { useCrewMatch } from "@/lib/crew-match/context";
 
 interface Props {
   byRole: { role: Role; candidates: Candidate[] }[];
@@ -28,8 +25,6 @@ interface Props {
   joinedOf?: ((c: Candidate) => Date | undefined) | undefined;
   selected: Set<string>;
   onSelected: (next: Set<string>) => void;
-  /** Pending: a "Reject by score" button for everyone in here. */
-  scoreFilter?: boolean;
 }
 
 /**
@@ -50,11 +45,8 @@ export function UnassignedBar({
   joinedOf,
   selected,
   onSelected,
-  scoreFilter = false,
 }: Props) {
   const [expanded, setExpanded] = useState(defaultOpen);
-  const [byScore, setByScore] = useState<ByScore | null>(null);
-  const { rejectMany } = useCrewMatch();
   const total = byRole.reduce((n, g) => n + g.candidates.length, 0);
   const shown = byRole;
   const open = total > 0 && (expanded || forceOpen);
@@ -91,15 +83,7 @@ export function UnassignedBar({
             <span className="block text-sm text-neutral-muted">{subtitle}</span>
           </span>
         </button>
-        <div className="flex flex-wrap items-center gap-2">
-          {scoreFilter && (
-            <RejectByScoreButton
-              off={total === 0 ? none : undefined}
-              onPick={(start) => setByScore({ people: byRole.flatMap((g) => g.candidates), start })}
-            />
-          )}
-          {actions}
-        </div>
+        <div className="flex flex-wrap items-center gap-2">{actions}</div>
       </div>
       {open && (
         <div className="flex flex-col gap-3 p-3">
@@ -132,15 +116,6 @@ export function UnassignedBar({
           ))}
         </div>
       )}
-      <RejectDialog
-        open={!!byScore}
-        byScore={byScore}
-        onClose={() => setByScore(null)}
-        onReject={(reason, ids) => {
-          rejectMany(ids, reason);
-          onSelected(new Set([...selected].filter((id) => !ids.includes(id))));
-        }}
-      />
     </section>
   );
 }

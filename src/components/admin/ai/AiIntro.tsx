@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { PopupModal } from "@/components/ui/popup-modal";
 import { cn } from "@/lib/utils";
 import { INTRO_STEPS, introHidden, setIntroHidden, type IntroKind } from "@/lib/prototype/intro";
@@ -58,38 +57,11 @@ export function AiIntro({
       medium
       title={kind === "pending" ? "How Suggest with AI works" : "How Split into zones works"}
       divider={false}
-      footer={
-        <div className="flex items-center gap-3">
-          <div className="mr-auto flex items-center gap-5">
-            <Button variant="brand-text" type="button" onClick={onStart} className="px-0">
-              Skip
-            </Button>
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-neutral-muted">
-              <input
-                type="checkbox"
-                checked={hide}
-                onChange={(e) => {
-                  setHide(e.target.checked);
-                  setIntroHidden(kind, e.target.checked);
-                }}
-                className="h-4 w-4 accent-primary"
-              />
-              Don&apos;t show again
-            </label>
-          </div>
-          <Button
-            variant="brand-outline"
-            type="button"
-            disabled={at.i === 0}
-            onClick={() => go(-1)}
-          >
-            Back
-          </Button>
-          <Button variant="brand" type="button" onClick={next} className="min-w-24">
-            {last ? "Start" : "Next"}
-          </Button>
-        </div>
-      }
+      // The design system's pop-up footer: two equal buttons. Skip on the first step, then Back.
+      cancelLabel={at.i === 0 ? "Skip" : "Back"}
+      onCancel={at.i === 0 ? onStart : () => go(-1)}
+      confirmLabel={last ? "Start" : "Next"}
+      onConfirm={next}
     >
       <div className="flex flex-col items-center text-center">
         <div
@@ -119,6 +91,20 @@ export function AiIntro({
             />
           ))}
         </div>
+        {/* A quiet opt-out on its own line, apart from the main buttons. "How it works" still
+            opens it. Saved at once, so it holds however the walkthrough is closed. */}
+        <label className="mt-5 flex cursor-pointer items-center gap-2 self-start text-sm text-neutral-muted">
+          <input
+            type="checkbox"
+            checked={hide}
+            onChange={(e) => {
+              setHide(e.target.checked);
+              setIntroHidden(kind, e.target.checked);
+            }}
+            className="h-4 w-4 accent-primary"
+          />
+          Don&apos;t show again
+        </label>
       </div>
     </PopupModal>
   );

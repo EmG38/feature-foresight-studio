@@ -606,7 +606,7 @@ const EXTRA_ROLES: Record<string, Role[]> = {
   "z5-food": ["Security"],
 };
 const FIRST =
-  "Abdullah Sara Mohammed Maha Ali Dana Hamad Nouf Sultan Rawan Ibrahim Ghada Mansour Lina Waleed Asma Ziyad Hind Majid Reema Khalid Amal Saad Layla Fahad Mona Bandar Salma Yazeed Huda Nasser Areej Turki Jawaher Faris Shahad Hussam Latifa Rayan Abeer Omar Najla Talal Wafa Yousef Bayan Adel Joud Hatem Ruba Anas Lujain Marwan Danah Basil Raghad Nawaf Ohoud".split(
+  "Abdullah Sara Mohammed Maha Ali Dana Hamad Nouf Sultan Rawan Ibrahim Ghada Mansour Lina Waleed Asma Ziyad Hind Majid Reema Khalid Amal Saad Layla Fahad Mona Bandar Salma Yazeed Huda Nasser Areej Turki Jawaher Faris Shahad Hussam Latifa Rayan Abeer Omar Najla Talal Wafa Yousef Bayan Adel Joud Hatem Ruba Anas Lujain Marwan Danah Basil Raghad Nawaf Ohoud Ammar Deema Fawaz Hessa Jamal Kholoud Luay Maram Nabil Rahaf Sami Tahani Waad Zaid Haya Muath Sarah Ali-Reza Badr Nada Qusai Yara Hadi Lama".split(
     " ",
   );
 const LAST =
@@ -655,21 +655,22 @@ export const headsUpFor = (c: Pick<Candidate, "nationality" | "reason">, n: numb
  * Guard 50, Traffic 40, Photographer 10, and one supervisor per zone.
  */
 const QUOTA: Record<string, Partial<Record<Role, number>>> = {
-  // Two roles per zone (plus its supervisor), each with well over 50 places still open, so the
-  // AI always shows a full batch of 50 and a next one.
-  "z1-main": { Usher: 180, Security: 100 },
-  // Traffic: 150 places, 30 filled, so 120 open: batches of 50, 50 and 20.
-  "z2-logistics": { Traffic: 150, Cleaner: 90 },
-  "z3-vip": { Guard: 90, Host: 100 },
-  "z4-media": { Photographer: 80, Security: 100 },
-  "z5-food": { Usher: 90, Cleaner: 90 },
+  // Two roles per zone (plus its supervisor), 140 places each (Zone 1's Ushers: 140 a shift), so
+  // every flow starts with a full batch of 50: by zone, by role (after the crew who joined
+  // without a zone) and in Joined's split.
+  "z1-main": { Usher: 280, Security: 140 },
+  // Traffic: 150 places, 30 filled, so 120 open by zone: batches of 50, 50 and 20.
+  "z2-logistics": { Traffic: 150, Cleaner: 140 },
+  "z3-vip": { Guard: 140, Host: 140 },
+  "z4-media": { Photographer: 140, Security: 140 },
+  "z5-food": { Usher: 140, Cleaner: 140 },
 };
 /** Roles a zone needs in two shifts: Zone 1 has Ushers in the morning and in the evening. */
 const SPLIT_SHIFTS: Record<string, Partial<Record<Role, [string, string]>>> = {
   "z1-main": { Usher: ["Morning", "Evening"] },
 };
-/** About 1.3 applicants for every place: every place has someone, and some are left over. */
-const APPLIED_PER_PLACE = 1.3;
+/** Applicants for 85% of the places: enough for every open one, with a few to spare. */
+const APPLIED_PER_PLACE = 0.85;
 
 function expand(base: GenZone[]): GenZone[] {
   const groups = base.map((g) => ({
