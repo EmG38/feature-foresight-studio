@@ -34,7 +34,7 @@ import { AiZoneSuggestions } from "@/components/admin/ai/AiZoneSuggestions";
 import { ManualJoinedTable } from "@/components/admin/ai/ManualJoinedTable";
 import { SuggestSetupDialog, type SuggestMode } from "@/components/admin/ai/SuggestSetupDialog";
 import { AiIntro } from "@/components/admin/ai/AiIntro";
-import { forgetIntros, introHidden, type IntroKind } from "@/lib/prototype/intro";
+import { forgetIntros, introHidden, setIntroHidden, type IntroKind } from "@/lib/prototype/intro";
 import { OneZoneBanner } from "@/components/admin/ai/OneZoneBanner";
 import { OverCapacityBanner } from "@/components/admin/ai/OverCapacityBanner";
 import { useAiView } from "@/components/admin/ai/useAiView";
@@ -225,6 +225,12 @@ function CrewMatchPage() {
             forgetIntros();
             setEventRun((n) => n + 1);
             dsToast("success", "Demo data reset", { description: "Back to the normal event" });
+          }}
+          onWalkthrough={() => {
+            // The one for the tab you're on; it shows again from now on.
+            const kind: IntroKind = tab === "Joined" ? "joined" : "pending";
+            setIntroHidden(kind, false);
+            setIntro({ kind, go: () => {} });
           }}
         />
         <div className="flex flex-wrap items-center gap-3">

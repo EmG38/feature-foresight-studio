@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, ChevronUp, Compass, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Compass, RotateCcw, CirclePlay } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,6 +36,8 @@ interface Props {
   onScenario: (s: ScenarioId) => void;
   /** Forget what was accepted or changed and load the normal event again. */
   onReset: () => void;
+  /** Opens the walkthrough at step 1, and forgets "Don't show again". */
+  onWalkthrough: () => void;
 }
 
 /**
@@ -43,7 +45,15 @@ interface Props {
  * above the page on purpose and looks nothing like it, so nobody takes it for part of the design.
  * styles.css hides it while a pop-up is open.
  */
-export function PrototypeBar({ proposal, onProposal, view, scenario, onScenario, onReset }: Props) {
+export function PrototypeBar({
+  proposal,
+  onProposal,
+  view,
+  scenario,
+  onScenario,
+  onReset,
+  onWalkthrough,
+}: Props) {
   // Rendered only in the browser: it's portaled to <body> and remembers if it was collapsed.
   const role = usePrototypeRole();
   const [collapsed, setCollapsed] = useState<boolean | null>(null);
@@ -134,6 +144,14 @@ export function PrototypeBar({ proposal, onProposal, view, scenario, onScenario,
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
+            <button
+              type="button"
+              onClick={onWalkthrough}
+              title="Open the AI walkthrough from step 1"
+              className="flex h-7 items-center gap-1.5 rounded-full bg-white/10 px-3 text-white/85 hover:bg-white/20 hover:text-white"
+            >
+              <CirclePlay className="h-3.5 w-3.5" /> Show walkthrough
+            </button>
             <button
               type="button"
               onClick={onReset}
