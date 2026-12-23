@@ -11,6 +11,8 @@ interface Props {
   /** Places filled in the whole event. */
   progress: { filled: number; quota: number };
   onRules: () => void;
+  /** Opens the 3-step intro again. */
+  onIntro: () => void;
   onReshuffle: () => void;
   /** Why there is nothing to reshuffle now. */
   reshuffleOff?: string | undefined;
@@ -30,6 +32,7 @@ export function AiModeFrame({
   note,
   progress: { filled, quota },
   onRules,
+  onIntro,
   onReshuffle,
   reshuffleOff,
   onExit,
@@ -59,6 +62,15 @@ export function AiModeFrame({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="brand-text"
+            size="ds-36"
+            type="button"
+            onClick={onIntro}
+            className="text-white hover:text-white/80"
+          >
+            How it works
+          </Button>
           <Button
             variant="brand-text"
             size="ds-36"

@@ -692,3 +692,26 @@
 
 /* The prototype navigator steps aside while any pop-up is open. */
 body:has([role="dialog"][data-state="open"]) .prototype-bar { display: none; }
+
+/* AI intro: three tiny looping previews, CSS only. */
+@keyframes intro-pick {
+  0%, 20% { opacity: 0; transform: scale(0.6); }
+  35%, 85% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@keyframes intro-scroll {
+  0%, 15% { transform: translateY(0); }
+  55%, 70% { transform: translateY(-34px); }
+  100% { transform: translateY(0); }
+}
+@keyframes intro-tick {
+  0%, 15% { opacity: 0; transform: scale(0.7); }
+  35%, 85% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.95); }
+}
+.intro-pick { animation: intro-pick 2.8s cubic-bezier(0.23, 1, 0.32, 1) infinite; }
+.intro-scroll { animation: intro-scroll 3.2s cubic-bezier(0.77, 0, 0.175, 1) infinite; }
+.intro-tick { animation: intro-tick 2.8s cubic-bezier(0.23, 1, 0.32, 1) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .intro-pick, .intro-scroll, .intro-tick { animation: none; opacity: 1; transform: none; }
+}

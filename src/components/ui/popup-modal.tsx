@@ -29,6 +29,10 @@ interface Props {
   description?: ReactNode;
   children?: ReactNode;
   cancelLabel?: string;
+  /** What the cancel button does when it is more than closing (Skip in the AI intro). */
+  onCancel?: () => void;
+  /** Draw the cancel button as a plain text link. */
+  cancelText?: boolean;
   /** Leave out onConfirm for an information-only pop-up with one close button. */
   confirmLabel?: string;
   /** Why the main button is off: shown as its tooltip. */
@@ -51,6 +55,8 @@ export function PopupModal({
   description,
   children,
   cancelLabel,
+  onCancel,
+  cancelText = false,
   confirmLabel = "Confirm",
   confirmOff,
   onConfirm,
@@ -115,7 +121,11 @@ export function PopupModal({
                 </div>
                 {/* Outside the scroll area, so the buttons are always on screen. */}
                 <div className={cn("grid shrink-0 gap-3 px-8 pb-8", onConfirm && "grid-cols-2")}>
-                  <Button variant="neutral" type="button" onClick={onClose}>
+                  <Button
+                    variant={cancelText ? "brand-text" : "neutral"}
+                    type="button"
+                    onClick={onCancel ?? onClose}
+                  >
                     {cancelLabel ?? (onConfirm ? "Cancel" : "Close")}
                   </Button>
                   {onConfirm && (
