@@ -47,6 +47,7 @@ export interface CrewMatchState {
       groupId?: string;
       /** Zone per person. null: they join without a zone on purpose. */
       zoneOf?: Record<string, string | null>;
+      shiftOf?: Record<string, string>;
       /** Ids the AI suggested: recorded as "via AI suggestion", everyone else as manual. */
       suggested?: string[];
     },

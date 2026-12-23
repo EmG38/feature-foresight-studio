@@ -27,7 +27,7 @@ describe("zone roles", () => {
   });
   it("the same role can be added again with another shift, but a role + shift pair only once", () => {
     expect(zoneProblem({ name: "A", roles: [usher("s1", 1, 0), usher("s2", 1, 0)] })).toBeUndefined();
-    expect(zoneProblem({ name: "A", roles: [usher("s1", 1, 0), usher("s1", 1, 0)] })).toBe("Role 2: Already in this zone");
+    expect(zoneProblem({ name: "A", roles: [usher("s1", 1, 0), usher("s1", 1, 0)] })).toBe("Role 2: Usher is already in this zone");
   });
   it("names are unique", () => {
     expect(zoneProblem({ name: "gate ", roles: [usher("s1", 1, 0)] }, { otherNames: ["Gate"] })).toBe("A zone with this name already exists");
@@ -56,7 +56,7 @@ describe("zone roles", () => {
     const shift = (id: string, shiftRole: string) => ({ id, shiftRole, payrollAmountHourly: "", payrollPerDay: "", startTime: "", endTime: "", checkInMargin: "", checkInAfter: "", checkOutMargin: "", checkOutAfter: "", paidTraining: false });
     const cap = capacityOf([{ id: "r", name: "Usher", male: 1, female: 1, uniformCode: "", shifts: [shift("s1", "Morning"), shift("s2", "Night")] }]);
     expect(cap[0]?.shifts.map((s) => s.label)).toEqual(["Shift 1", "Shift 2"]);
-    expect(needLabel(usher("s2", 0, 0), cap)).toBe("Usher · Shift 2");
+    expect(needLabel(usher("s2", 0, 0), cap)).toBe("Usher · Night");
     expect(needLabel(usher("", 0, 0), cap)).toBe("Usher");
     expect(needLabel(newZoneRole(), cap)).toBe("New role");
   });

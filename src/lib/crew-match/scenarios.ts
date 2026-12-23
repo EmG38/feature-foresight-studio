@@ -9,6 +9,7 @@ import {
   openSlots,
   splitIntoZones,
   zoneOpenForRole,
+  slotShift,
   type Candidate,
   type JoinedEntry,
   type MovedEntry,
@@ -197,14 +198,18 @@ const mapFilled = (
 function crewFor(waiting: Counts, groups: ZoneGroup[]) {
   const seats = groups.flatMap((g) =>
     g.roles.flatMap((r) =>
-      Array.from({ length: r.filled }, () => ({ role: r.role as Role, zone: g.zone })),
+      Array.from({ length: r.filled }, () => ({
+        role: r.role as Role,
+        zone: g.zone,
+        shift: slotShift(r, g),
+      })),
     ),
   );
   const all = joinedCrew([...waiting, ...seats.map((s): [Role, number] => [s.role, 1])]);
   const joined = all.slice(0, all.length - seats.length);
   const placed: MovedEntry[] = all
     .slice(joined.length)
-    .map((j, i) => ({ ...j, zone: seats[i]!.zone }));
+    .map((j, i) => ({ ...j, zone: seats[i]!.zone, shift: seats[i]!.shift }));
   return { joined, placed };
 }
 

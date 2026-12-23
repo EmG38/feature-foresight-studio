@@ -10,6 +10,8 @@ interface Props {
   count?: { filled: number; quota: number } | undefined;
   /** How many the AI suggests for the open places, shown apart so "2/5" is never read as suggestions. */
   suggested?: number | undefined;
+  /** The zone role's shift: "Usher · Morning". */
+  shift?: string | undefined;
   /** Which batch of suggestions this is, when the role needs more than one. */
   batch?: { n: number; of: number } | undefined;
   /** Leave out when the section doesn't fold. */
@@ -28,6 +30,7 @@ export function RoleHeader({
   role,
   count,
   suggested,
+  shift,
   batch,
   open,
   onToggle,
@@ -40,6 +43,7 @@ export function RoleHeader({
       <span className="text-[15px] font-semibold text-[#111827]">
         {panel && `${panel.zone} · `}
         <RoleName role={role} />
+        {shift && <span className="font-normal text-neutral-muted">· {shift}</span>}
       </span>
       {count && count.quota > 0 && (
         <span

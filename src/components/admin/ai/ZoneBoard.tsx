@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode 
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RoleName } from "./RoleName";
-import { ROLES, type Role, type ZoneGroup } from "@/lib/crew-match/data";
+import { ROLES, SHIFTS, type Role, type ZoneGroup } from "@/lib/crew-match/data";
 
 export type CellStatus = "full" | "partial" | "short";
 
@@ -10,6 +10,8 @@ export interface BoardCell {
   key: string;
   group: ZoneGroup;
   role: Role;
+  /** The shift of this zone role: a role in two shifts is two columns. */
+  shift: string;
   quota: number;
   /** In place already. */
   filled: number;
@@ -52,7 +54,13 @@ const EXPAND_MS = 220;
  */
 export function ZoneBoard({ groups, cells, open, onOpen, panel }: Props) {
   const byKey = new Map(cells.map((c) => [c.key, c]));
-  const roles = ROLES.filter((r) => cells.some((c) => c.role === r));
+  // One column per role and shift, in the usual role order, then shift order.
+  const colOf = (c: Pick<BoardCell, "role" | "shift">) => `${c.role}|${c.shift}`;
+  const order = (c: Pick<BoardCell, "role" | "shift">) =>
+    ROLES.indexOf(c.role) * 10 + SHIFTS.indexOf(c.shift as (typeof SHIFTS)[number]);
+  const roles = [...new Map(cells.map((c) => [colOf(c), c])).values()]
+    .sort((a, b) => order(a) - order(b))
+    .map((c) => ({ key: colOf(c), role: c.role, shift: c.shift }));
   const current = open ? byKey.get(open) : undefined;
 
   useEffect(() => {
@@ -88,15 +96,18 @@ export function ZoneBoard({ groups, cells, open, onOpen, panel }: Props) {
               </th>
               {roles.map((r) => (
                 <th
-                  key={r}
+                  key={r.key}
                   scope="col"
                   className={cn(
                     "truncate py-1 text-[11px] font-medium tracking-tight",
-                    current?.role === r && "text-primary",
+                    current && colOf(current) === r.key && "text-primary",
                   )}
-                  title={r}
+                  title={`${r.role} · ${r.shift}`}
                 >
-                  <RoleName role={r} />
+                  <RoleName role={r.role} />
+                  <span className="block text-[10px] font-normal text-neutral-subtle">
+                    {r.shift}
+                  </span>
                 </th>
               ))}
               <th scope="col" style={{ width: LAST }} className="px-0 py-1 font-medium">
@@ -117,10 +128,10 @@ export function ZoneBoard({ groups, cells, open, onOpen, panel }: Props) {
                       </span>
                     </th>
                     {roles.map((r) => {
-                      const cell = cells.find((c) => c.group.id === g.id && c.role === r);
+                      const cell = cells.find((c) => c.group.id === g.id && colOf(c) === r.key);
                       return cell ? (
                         <Cell
-                          key={r}
+                          key={r.key}
                           cell={cell}
                           active={open === cell.key}
                           meaning={LEGEND[cell.status]}
@@ -128,9 +139,9 @@ export function ZoneBoard({ groups, cells, open, onOpen, panel }: Props) {
                         />
                       ) : (
                         <td
-                          key={r}
+                          key={r.key}
                           className="rounded-lg bg-muted text-center text-neutral-subtle"
-                          aria-label={`${g.zone} doesn't need ${r}`}
+                          aria-label={`${g.zone} doesn't need ${r.role} · ${r.shift}`}
                         >
                           -
                         </td>
@@ -140,7 +151,7 @@ export function ZoneBoard({ groups, cells, open, onOpen, panel }: Props) {
                   </tr>
                   <ExpandRow
                     cellKey={here?.key}
-                    column={here ? roles.indexOf(here.role) : 0}
+                    column={here ? roles.findIndex((r) => r.key === colOf(here)) : 0}
                     columns={roles.length}
                   >
                     {here && panel(here)}
@@ -155,7 +166,7 @@ export function ZoneBoard({ groups, cells, open, onOpen, panel }: Props) {
                 Total
               </th>
               {roles.map((r) => (
-                <Total key={r} cells={cells.filter((c) => c.role === r)} />
+                <Total key={r.key} cells={cells.filter((c) => colOf(c) === r.key)} />
               ))}
               <Total cells={cells} strong />
             </tr>

@@ -26,6 +26,8 @@ export interface ApproveTarget {
   zone?: string | undefined;
   /** Id of that zone: what the zone picker starts on. */
   groupId?: string | undefined;
+  /** The shift of the zone role they go to. */
+  shift?: string | undefined;
   /** No zone has a place for them: they join without one. */
   noZone?: boolean | undefined;
   /** By role: they don't fit any open role. */
@@ -341,7 +343,7 @@ function Summary({ targets }: { targets: ApproveTarget[] }) {
   const rows = new Map<string, { zone: string; role: Role; shift: string; n: number }>();
   for (const t of targets) {
     const zone = zoned ? (t.zone ?? "No zone") : "";
-    const shift = applicantMeta(t.c.id, t.c.score).shift;
+    const shift = t.shift ?? applicantMeta(t.c.id, t.c.score).shift;
     const key = `${zone}|${t.role}|${shift}`;
     const row = rows.get(key) ?? { zone, role: t.role, shift, n: 0 };
     row.n += 1;

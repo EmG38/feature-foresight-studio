@@ -26,6 +26,7 @@ import {
   zoneOpenForRole,
   type PendingRoleGroup,
   type ZoneGroup,
+  slotShift,
 } from "./data";
 import { MOCK_JOINED, SCENARIOS, scenarioData, type ScenarioId } from "./scenarios";
 
@@ -247,9 +248,11 @@ describe("scenarios", () => {
       expect(d.placed, id).toHaveLength(filled);
       for (const g of d.groups)
         for (const r of g.roles)
-          expect(d.placed.filter((p) => p.zone === g.zone && p.role === r.role)).toHaveLength(
-            r.filled,
-          );
+          expect(
+            d.placed.filter(
+              (p) => p.zone === g.zone && p.role === r.role && p.shift === slotShift(r, g),
+            ),
+          ).toHaveLength(r.filled);
     }
   });
   it("by role offers nothing about zones", () => {
@@ -447,7 +450,11 @@ describe("reshuffle", () => {
     expect(
       samePlan(
         plan,
-        shuffleZones(plan, () => "x", 1),
+        shuffleZones(
+          plan,
+          (id) => d.pending.find((pg) => pg.candidates.some((c) => c.id === id))?.role,
+          1,
+        ),
       ),
     ).toBe(true);
   });

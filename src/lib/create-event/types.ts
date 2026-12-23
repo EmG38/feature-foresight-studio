@@ -109,7 +109,7 @@ export function zoneErrors(zone: Pick<DraftZone, "name" | "roles">, ctx: ZoneCon
     const cap = ctx.capacity?.find((c) => c.name === r.role);
     if (!r.role) e.role = "Choose a role";
     else if (!r.shiftId || (cap && !cap.shifts.some((s) => s.id === r.shiftId))) e.shift = "Choose a shift";
-    else if (zone.roles.findIndex((x) => x.role === r.role && x.shiftId === r.shiftId) !== i) e.shift = "Already in this zone";
+    else if (zone.roles.findIndex((x) => x.role === r.role && x.shiftId === r.shiftId) !== i) e.shift = `${needLabel(r, cap ? [cap] : [])} is already in this zone`;
     const picked = !!r.role && !!r.shiftId;
     const used = picked && ctx.usedElsewhere ? ctx.usedElsewhere(r.role, r.shiftId) : { male: 0, female: 0 };
     const here = picked && ctx.assigned ? ctx.assigned(r.role, r.shiftId) : { male: 0, female: 0 };
@@ -148,7 +148,7 @@ export const capacityOf = (roles: DraftRole[]): RoleCapacity[] =>
 /** "Usher · Shift 1" for a card with both picked; the role alone, or "New role", before that. */
 export function needLabel(need: Pick<ZoneRoleNeed, "role" | "shiftId">, capacity: RoleCapacity[]): string {
   const shift = capacity.find((c) => c.name === need.role)?.shifts.find((s) => s.id === need.shiftId);
-  return need.role ? (shift ? `${need.role} · ${shift.label}` : need.role) : "New role";
+  return need.role ? (shift ? `${need.role} · ${shift.slot || shift.label}` : need.role) : "New role";
 }
 
 /** How many of a role + shift every zone but one takes. */

@@ -52,6 +52,8 @@ interface Props {
 interface Block {
   key: string;
   role: Role;
+  /** The zone role's shift (by zone). */
+  shift?: string;
   quota: number;
   filled: number;
   candidates: Candidate[];
@@ -156,7 +158,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
   );
   const zoneBlocks = (z: (typeof zones)[number]): Block[] =>
     z.roles.map((r) => ({
-      key: `${z.group.id}:${r.role}`,
+      key: `${z.group.id}:${r.id}`,
       groupId: z.group.id,
       ...r,
     }));
@@ -215,6 +217,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
       c: Candidate;
       role: Role;
       groupId?: string | undefined;
+      shift?: string | undefined;
       noZone?: boolean | undefined;
       noRole?: boolean | undefined;
       suggested: boolean;
@@ -226,6 +229,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         c,
         role: b.role,
         groupId: b.groupId,
+        shift: b.shift,
         noZone: mode === "zones" && !!b.spare,
         noRole: mode === "role" && !!b.spare,
         suggested: !b.spare,
@@ -287,6 +291,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
       >
         <RoleHeader
           role={b.role}
+          shift={b.shift}
           count={{ filled: b.filled, quota: b.quota }}
           suggested={b.spare ? undefined : batch.rows.length}
           batch={!b.spare && batch.of > 1 ? { n: batch.n, of: batch.of } : undefined}
@@ -345,6 +350,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
             onSelected={setSelected}
             actions={rowMenu}
             zone={groups.find((g) => g.id === b.groupId)}
+            {...(b.shift ? { shiftOf: () => b.shift } : {})}
           />
         )}
         {isOpen && batch.more && !narrowed && (
@@ -419,6 +425,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         key: b.key,
         group: z.group,
         role: b.role,
+        shift: b.shift ?? z.group.shift,
         quota: b.quota,
         filled: b.filled,
         suggested: batchOf(b).rows.length,
@@ -596,7 +603,9 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         onClose={() => setApproving({ targets: [], from: approving.from })}
         onApprove={(change, zone) => {
           const zoneOf: Record<string, string | null> = {};
+          const shiftOf: Record<string, string> = {};
           for (const t of approving.targets) {
+            if (t.shift && zone === undefined) shiftOf[t.c.id] = t.shift;
             const to = zone === undefined ? t.groupId : zone;
             if (to) zoneOf[t.c.id] = to;
             // No zone has a place for them: they count as kept without one. Everyone else,
@@ -608,6 +617,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
             {
               ...(change ?? {}),
               zoneOf,
+              shiftOf,
               suggested: approving.targets.filter((t) => t.suggested).map((t) => t.c.id),
             },
           );

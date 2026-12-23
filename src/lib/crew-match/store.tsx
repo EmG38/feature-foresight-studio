@@ -8,6 +8,8 @@ import {
   acceptByRole as acceptByRoleFn,
   countFilled,
   openSlots,
+  slotOf,
+  slotShift,
   rejectPendingCandidate,
   removePlaced,
   carried,
@@ -242,7 +244,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
       const to = target.get(entry.candidate.id);
       const role = to?.role ?? entry.role;
       const g = nextGroups.find((x) => x.id === to?.groupId);
-      const r = g?.roles.find((x) => x.role === role);
+      const r = g && slotOf(g, role, to?.shift ?? entry.shift);
       if (!g || !r || r.filled >= r.quota) {
         stay.push(entry);
         continue;
@@ -252,7 +254,8 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         candidate: entry.candidate,
         zone: g.zone,
         role,
-        shift: to?.shift ?? entry.shift ?? g.shift,
+        // A shift the admin picked wins; otherwise the shift of the place they take.
+        shift: to?.shift ?? slotShift(r, g),
         date: now,
         ...carried(entry),
       });
@@ -270,17 +273,28 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
   };
 
   /** +1 / -1 a zone role's filled count (manual moves may go over quota on purpose). */
-  const bump = (gs: ZoneGroup[], zoneName: string | undefined, r: string, by: number) =>
-    gs.map((g) =>
-      g.zone !== zoneName
-        ? g
-        : {
-            ...g,
-            roles: g.roles.map((x) =>
-              x.role === r ? { ...x, filled: Math.max(x.filled + by, 0) } : x,
-            ),
-          },
-    );
+  const bump = (
+    gs: ZoneGroup[],
+    zoneName: string | undefined,
+    r: string,
+    by: number,
+    shift?: string,
+  ) =>
+    gs.map((g) => {
+      if (g.zone !== zoneName) return g;
+      // A role in two shifts: only the place in this person's shift moves.
+      const slot = slotOf(g, r, shift);
+      return {
+        ...g,
+        roles: g.roles.map((x) => (x === slot ? { ...x, filled: Math.max(x.filled + by, 0) } : x)),
+      };
+    });
+  /** The shift someone gets in a zone: theirs if the zone has it for the role, else the place with room. */
+  const shiftIn = (gs: ZoneGroup[], zoneName: string | undefined, role: string, shift?: string) => {
+    const g = gs.find((x) => x.zone === zoneName);
+    const slot = g && slotOf(g, role, shift);
+    return g && slot ? slotShift(slot, g) : shift;
+  };
 
   const approve = (
     ids: string[],
@@ -289,6 +303,8 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
       shift?: string;
       groupId?: string;
       zoneOf?: Record<string, string | null>;
+      /** The shift of the zone role each person was suggested for (by zone). */
+      shiftOf?: Record<string, string>;
       suggested?: string[];
     } = {},
   ) => {
@@ -303,7 +319,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
           candidate: c,
           role: opts.role ?? pg.role,
           date: now,
-          shift: opts.shift,
+          shift: opts.shift ?? opts.shiftOf?.[c.id],
           accepted: {
             by: CURRENT_USER,
             via: opts.suggested?.includes(c.id) ? "ai" : "manual",
@@ -323,16 +339,18 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     for (const j of newJoined) {
       const gid = opts.zoneOf?.[j.candidate.id] ?? opts.groupId;
       const g = gid ? groups.find((x) => x.id === gid) : undefined;
-      const slot = g && nextGroups.find((x) => x.id === g.id)?.roles.find((r) => r.role === j.role);
+      const ng = g && nextGroups.find((x) => x.id === g.id);
+      const slot = ng && slotOf(ng, j.role, j.shift);
       const fits = !!slot && (j.role !== "Supervisor" || openSlots(slot) > 0);
       if (g && !fits) missed ??= { zone: g.zone, role: j.role };
       if (g && fits) {
-        nextGroups = bump(nextGroups, g.zone, j.role, 1);
+        const shift = shiftIn(nextGroups, g.zone, j.role, j.shift);
+        nextGroups = bump(nextGroups, g.zone, j.role, 1, shift);
         zoned.push({
           candidate: j.candidate,
           zone: g.zone,
           role: j.role,
-          shift: j.shift ?? g.shift,
+          shift,
           date: now,
           ...carried(j),
         });
@@ -377,7 +395,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     const out: MovedEntry[] = [];
     for (const m of placed)
       if (want.has(m.candidate.id)) {
-        gs = bump(gs, m.zone, m.role, -1);
+        gs = bump(gs, m.zone, m.role, -1, m.shift);
         out.push({ ...m, reason: reason || NO_REASON, date: now, source: CURRENT_ROLE });
       }
     for (const j of joined)
@@ -409,7 +427,8 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     let gs = groups;
     // One supervisor per zone: a full supervisor place can't take another.
     const fits = (r: string) => {
-      const x = gs.find((z) => z.id === groupId)?.roles.find((y) => y.role === r);
+      const z = gs.find((zz) => zz.id === groupId);
+      const x = z && slotOf(z, r);
       return !!x && (r !== "Supervisor" || openSlots(x) > 0);
     };
     const moved: MovedEntry[] = [];
@@ -421,12 +440,13 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         skipped++;
         keepJoined.push(j);
       } else {
-        gs = bump(gs, g.zone, j.role, 1);
+        const shift = shiftIn(gs, g.zone, j.role, j.shift);
+        gs = bump(gs, g.zone, j.role, 1, shift);
         moved.push({
           candidate: j.candidate,
           zone: g.zone,
           role: j.role,
-          shift: j.shift ?? g.shift,
+          shift,
           date: now,
           ...carried(j),
         });
@@ -438,9 +458,11 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         skipped++;
         return m;
       }
-      gs = bump(bump(gs, m.zone, m.role, -1), g.zone, m.role, 1);
+      gs = bump(gs, m.zone, m.role, -1, m.shift);
+      const shift = shiftIn(gs, g.zone, m.role, m.shift);
+      gs = bump(gs, g.zone, m.role, 1, shift);
       moved.push(m);
-      return { ...m, zone: g.zone, shift: g.shift, date: now };
+      return { ...m, zone: g.zone, shift, date: now };
     });
     const fromJoined = moved.filter((m) => !placed.includes(m));
     if (moved.length === 0) {
@@ -464,7 +486,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     const back = placed.filter((m) => want.has(m.candidate.id));
     if (back.length === 0) return;
     let gs = groups;
-    for (const m of back) gs = bump(gs, m.zone, m.role, -1);
+    for (const m of back) gs = bump(gs, m.zone, m.role, -1, m.shift);
     setGroups(gs);
     setPlaced((x) => x.filter((m) => !want.has(m.candidate.id)));
     setJoined((x) => [
@@ -594,10 +616,10 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     const nextPlaced = placed.flatMap((m) => {
       if (!want.has(m.candidate.id)) return [m];
       n++;
-      gs = bump(gs, m.zone, m.role, -1);
+      gs = bump(gs, m.zone, m.role, -1, m.shift);
       const fits = groups.find((g) => g.zone === m.zone)?.roles.some((r) => r.role === change.role);
       if (fits) {
-        gs = bump(gs, m.zone, change.role, 1);
+        gs = bump(gs, m.zone, change.role, 1, change.shift ?? m.shift);
         return [{ ...m, ...change }];
       }
       unzoned.push({ candidate: m.candidate, date: now, ...carried(m), ...change });

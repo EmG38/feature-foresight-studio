@@ -49,6 +49,9 @@ import {
   type JoinedEntry,
   type Role,
   type ZoneGroup,
+  roleShift,
+  slotShift,
+  type RoleGroup,
 } from "@/lib/crew-match/data";
 
 interface Props {
@@ -71,6 +74,8 @@ interface Suggestion {
   c: Candidate;
   role: Role;
   groupId: string;
+  /** The shift of the zone role they're suggested for. */
+  shift?: string;
 }
 
 /**
@@ -100,10 +105,19 @@ export function AiZoneSuggestions({ onPlace, ...props }: Props) {
         targets={placing.items.map((s) => ({
           c: s.c,
           role: s.role,
+          shift: s.shift,
           zone: groups.find((g) => g.id === s.groupId)?.zone,
         }))}
         onClose={() => setPlacing({ items: [] })}
-        onApprove={() => onPlace(placing.items.map((s) => ({ id: s.c.id, groupId: s.groupId })))}
+        onApprove={() =>
+          onPlace(
+            placing.items.map((s) => ({
+              id: s.c.id,
+              groupId: s.groupId,
+              ...(s.shift ? { shift: s.shift } : {}),
+            })),
+          )
+        }
       />
       <EditPlacementDialog
         target={editing}
@@ -176,11 +190,21 @@ function Suggestions({
   // At most 50 suggestions per zone role at a time, kept until that batch is decided.
   const batches = useRef(new Map<string, { ids: Set<string>; n: number }>());
   const [, setBatchRun] = useState(0);
-  const suggestedAll = (g: ZoneGroup, role: Role) =>
-    (byZone.get(g.id) ?? []).filter((s) => s.role === role);
-  const batchOf = (g: ZoneGroup, role: Role) => {
-    const key = `${g.id}:${role}`;
-    const every = suggestedAll(g, role);
+  /**
+   * Who is suggested for one zone role. A role in two shifts shares the zone's suggestions out:
+   * the first shift takes as many as it has open places, the next one the rest.
+   */
+  const suggestedAll = (g: ZoneGroup, r: RoleGroup) => {
+    const list = (byZone.get(g.id) ?? []).filter((s) => s.role === r.role);
+    const slots = g.roles.filter((x) => x.role === r.role);
+    if (slots.length < 2) return list;
+    const at = slots.indexOf(r);
+    const from = slots.slice(0, at).reduce((n, x) => n + openSlots(x), 0);
+    return at === slots.length - 1 ? list.slice(from) : list.slice(from, from + openSlots(r));
+  };
+  const batchOf = (g: ZoneGroup, r: RoleGroup) => {
+    const key = `${g.id}:${r.id}`;
+    const every = suggestedAll(g, r);
     let x = batches.current.get(key);
     if (!x) {
       x = { ids: new Set(every.slice(0, BATCH).map((s) => s.c.id)), n: 1 };
@@ -191,11 +215,11 @@ function Suggestions({
     const after = every.length - rows.length;
     return { rows, n: x.n, of: x.n + Math.ceil(after / BATCH), more: after > 0, after };
   };
-  const nextBatch = (g: ZoneGroup, role: Role) => {
-    const key = `${g.id}:${role}`;
+  const nextBatch = (g: ZoneGroup, r: RoleGroup) => {
+    const key = `${g.id}:${r.id}`;
     batches.current.set(key, {
       ids: new Set(
-        suggestedAll(g, role)
+        suggestedAll(g, r)
           .slice(0, BATCH)
           .map((s) => s.c.id),
       ),
@@ -203,7 +227,9 @@ function Suggestions({
     });
     setBatchRun((n) => n + 1);
   };
-  const all = groups.flatMap((g) => g.roles.flatMap((r) => batchOf(g, r.role).rows));
+  const all = groups.flatMap((g) =>
+    g.roles.flatMap((r) => batchOf(g, r).rows.map((x) => ({ ...x, shift: slotShift(r, g) }))),
+  );
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<Set<string>>(() => {
     const first = groups.find((g) => byZone.has(g.id));
@@ -213,7 +239,7 @@ function Suggestions({
   const [openRole, setOpenRole] = useState<string | null>(() => {
     for (const g of groups) {
       const r = g.roles.find((x) => (byZone.get(g.id) ?? []).some((s) => s.role === x.role));
-      if (r) return `${g.id}:${r.role}`;
+      if (r) return `${g.id}:${r.id}`;
     }
     return null;
   });
@@ -240,10 +266,10 @@ function Suggestions({
       .map((j) => j.candidate),
   })).filter((g) => g.candidates.length > 0);
   const [openCell, setOpenCell] = useState<string | null>(null);
-  const suggestedIn = (g: ZoneGroup, role: Role) => batchOf(g, role).rows;
+  const suggestedIn = (g: ZoneGroup, r: RoleGroup) => batchOf(g, r).rows;
   const spareIn = (role: Role) => preview.left.filter((j) => j.role === role).length;
   const gapIn = (g: ZoneGroup, r: ZoneGroup["roles"][number]) =>
-    Math.max(openSlots(r) - suggestedIn(g, r.role).length, 0);
+    Math.max(openSlots(r) - suggestedIn(g, r).length, 0);
   const isShort = (g: ZoneGroup, r: ZoneGroup["roles"][number]) =>
     gapIn(g, r) > 0 && spareIn(r.role) === 0;
   const barOnly = onlyOver && preview.left.length > 0;
@@ -270,10 +296,10 @@ function Suggestions({
   };
   /** panel: opened from the board, which draws the box around it and has room for more actions. */
   const renderRole = (g: ZoneGroup, r: ZoneGroup["roles"][number], panel = false) => {
-    const batch = batchOf(g, r.role);
+    const batch = batchOf(g, r);
     const people = batch.rows.map((s) => s.c).filter(found);
     if (needle && people.length === 0 && !panel) return null;
-    const key = `${g.id}:${r.role}`;
+    const key = `${g.id}:${r.id}`;
     const isOpen = panel || openRole === key || !!needle;
     const need = openSlots(r);
     const nobody = panel && need > 0 && people.length === 0;
@@ -321,11 +347,12 @@ function Suggestions({
     };
     return (
       <section
-        key={r.role}
+        key={r.id}
         className={cn(!panel && "overflow-hidden rounded-lg border border-border bg-background")}
       >
         <RoleHeader
           role={r.role}
+          shift={slotShift(r, g)}
           count={{ filled: r.filled, quota: r.quota }}
           suggested={people.length}
           batch={batch.of > 1 ? { n: batch.n, of: batch.of } : undefined}
@@ -335,7 +362,7 @@ function Suggestions({
             : { open: isOpen, onToggle: () => setOpenRole((o) => (o === key ? null : key)) })}
           select={
             <SelectRows
-              label={`Select all suggested ${r.role} for ${g.zone}`}
+              label={`Select all suggested ${roleShift(r.role, slotShift(r, g))} for ${g.zone}`}
               people={people}
               selected={selected}
               onSelected={setSelected}
@@ -357,7 +384,7 @@ function Suggestions({
             selected={selected}
             onSelected={setSelected}
             actions={actions}
-            shiftOf={shiftOf}
+            shiftOf={() => slotShift(r, g)}
             joinedOf={joinedOf}
             zone={g}
           />
@@ -366,7 +393,7 @@ function Suggestions({
           <NextBatch
             left={batch.rows.length}
             next={Math.min(BATCH, batch.after)}
-            onNext={() => nextBatch(g, r.role)}
+            onNext={() => nextBatch(g, r)}
           />
         )}
       </section>
@@ -374,9 +401,10 @@ function Suggestions({
   };
   const boardCells: BoardCell[] = groups.flatMap((g) =>
     g.roles.map((r) => {
-      const here = suggestedIn(g, r.role);
+      const here = suggestedIn(g, r);
       return {
-        key: `${g.id}:${r.role}`,
+        key: `${g.id}:${r.id}`,
+        shift: slotShift(r, g),
         group: g,
         role: r.role,
         quota: r.quota,
@@ -514,7 +542,7 @@ function Suggestions({
           panel={(cell) =>
             renderRole(
               cell.group,
-              cell.group.roles.find((r) => r.role === cell.role)!,
+              cell.group.roles.find((r) => `${cell.group.id}:${r.id}` === cell.key)!,
               true,
             )
           }

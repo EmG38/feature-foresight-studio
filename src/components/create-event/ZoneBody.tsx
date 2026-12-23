@@ -12,6 +12,7 @@ import {
   type DraftZone,
   type RoleCapacity,
   type RoleErrors,
+  type ShiftOption,
   type ZoneRoleNeed,
 } from "@/lib/create-event/types";
 import { DashedAdd, Field, Select, TextInput, TrashButton } from "./ui";
@@ -143,26 +144,23 @@ export function ZoneBody({
                 errors={errors.perRole[i] ?? {}}
                 seen={(k) => seen(`r${i}.${k}`)}
                 touch={(k) => touch(`r${i}.${k}`)}
-                roleOptions={capacity.map((c) => ({
-                  value: c.name,
-                  label: c.name,
-                  off:
-                    c.name !== r.role &&
-                    c.shifts.length > 0 &&
-                    c.shifts.every((s) => pairTaken(zone.roles, c.name, s.id, i))
-                      ? "Already in this zone"
-                      : undefined,
-                }))}
-                shiftOptions={(cap?.shifts ?? []).map((s) => {
-                  const used = usedElsewhere(r.role, s.id);
-                  const mine = s.id === r.shiftId ? r.male + r.female : 0;
-                  const left = (cap?.male ?? 0) + (cap?.female ?? 0) - used.male - used.female - mine;
-                  return {
-                    value: s.id,
-                    label: [s.label, s.slot, `${Math.max(left, 0)} left`].filter(Boolean).join(" · "),
-                    off: pairTaken(zone.roles, r.role, s.id, i) ? "Already in this zone" : undefined,
-                  };
-                })}
+                pairOptions={capacity.flatMap((c) =>
+                  c.shifts.map((sh) => {
+                    const used = usedElsewhere(c.name, sh.id);
+                    const mine =
+                      c.name === r.role && sh.id === r.shiftId ? r.male + r.female : 0;
+                    const left = c.male + c.female - used.male - used.female - mine;
+                    const shift = sh.slot || sh.label;
+                    return {
+                      value: `${c.name}${PAIR}${sh.id}`,
+                      label: `${c.name} · ${shift} · ${Math.max(left, 0)} left`,
+                      off: pairTaken(zone.roles, c.name, sh.id, i)
+                        ? `${c.name} · ${shift} is already in this zone`
+                        : undefined,
+                    };
+                  }),
+                )}
+                shift={cap?.shifts.find((sh) => sh.id === r.shiftId)}
                 cap={cap}
                 used={r.role && r.shiftId ? usedElsewhere(r.role, r.shiftId) : NONE}
                 assigned={here}
@@ -207,6 +205,8 @@ export function ZoneBody({
 }
 
 type Option = { value: string; label: string; off?: string | undefined };
+/** Joins a role and a shift id into one option value. */
+const PAIR = "\u241F";
 
 function RoleCard({
   index,
@@ -215,8 +215,8 @@ function RoleCard({
   errors,
   seen,
   touch,
-  roleOptions,
-  shiftOptions,
+  pairOptions,
+  shift,
   cap,
   used,
   assigned,
@@ -230,8 +230,10 @@ function RoleCard({
   errors: RoleErrors;
   seen: (key: string) => boolean;
   touch: (key: string) => void;
-  roleOptions: Option[];
-  shiftOptions: Option[];
+  /** Every role + shift from Roles & Shifts: "Usher · Morning · 8 left". */
+  pairOptions: Option[];
+  /** The picked shift, for the small tag in the header. */
+  shift: ShiftOption | undefined;
   cap: RoleCapacity | undefined;
   used: Counts;
   /** Applicants already assigned to this role + shift in this zone. */
@@ -249,7 +251,14 @@ function RoleCard({
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-background text-xs font-medium text-primary">
           R{index + 1}
         </span>
-        <p className="min-w-0 flex-1 truncate text-sm font-medium">{label}</p>
+        <p className="flex min-w-0 flex-1 items-center gap-2 truncate text-sm font-medium">
+          <span className="truncate">{need.role || "New role"}</span>
+          {shift && (
+            <span className="shrink-0 rounded-md bg-background px-1.5 py-0.5 text-xs font-normal text-neutral-muted">
+              {shift.slot || shift.label}
+            </span>
+          )}
+        </p>
         <TrashButton label="Remove role" onClick={onRemove} off={locked ? ROLE_LOCKED : undefined} />
         <button
           type="button"
@@ -264,30 +273,25 @@ function RoleCard({
       {/* Hidden, not unmounted, so a collapsed card still keeps its errors for the scroll. */}
       <div className={cn("border-t border-border p-4", !open && "hidden")}>
         <div className="grid gap-4 sm:grid-cols-4">
-          <Field label="Role" required error={seen("role") ? errors.role : undefined}>
+          <Field
+            label="Role"
+            required
+            className="sm:col-span-2"
+            error={seen("role") ? (errors.role ?? errors.shift) : undefined}
+          >
             <Select
               label="Role"
-              value={need.role}
+              value={picked ? `${need.role}${PAIR}${need.shiftId}` : ""}
               placeholder="Select role"
               empty="Add roles in Roles & Shifts first"
-              options={roleOptions}
+              options={pairOptions}
               disabled={locked}
-              invalid={seen("role") && !!errors.role}
+              invalid={seen("role") && !!(errors.role ?? errors.shift)}
               onBlur={() => touch("role")}
-              onChange={(role) => role !== need.role && onChange({ ...need, role, shiftId: "" })}
-            />
-          </Field>
-          <Field label="Shift" required error={need.role && seen("shift") ? errors.shift : undefined}>
-            <Select
-              label="Shift"
-              value={need.shiftId}
-              placeholder={need.role ? "Select a shift" : "Pick a role first"}
-              empty="This role has no shifts yet"
-              options={shiftOptions}
-              disabled={!need.role || locked}
-              invalid={!!need.role && seen("shift") && !!errors.shift}
-              onBlur={() => touch("shift")}
-              onChange={(shiftId) => onChange({ ...need, shiftId })}
+              onChange={(v) => {
+                const [role = "", shiftId = ""] = v.split(PAIR);
+                onChange({ ...need, role, shiftId });
+              }}
             />
           </Field>
           {(["male", "female"] as const).map((g) => {

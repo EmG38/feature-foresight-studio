@@ -67,9 +67,17 @@ export const acceptedLabel = (a: Accepted) => {
 export interface RoleGroup {
   id: string;
   role: Role;
+  /** The shift of this place, from Roles & Shifts. A zone can have one role in two shifts. */
+  shift?: string | undefined;
   quota: number;
   filled: number;
 }
+
+/** A zone role's shift: its own, or the zone's when it has none. */
+export const slotShift = (r: Pick<RoleGroup, "shift">, g: Pick<ZoneGroup, "shift">) =>
+  r.shift ?? g.shift;
+/** "Usher · Morning": the role and its shift, everywhere a zone role is named. */
+export const roleShift = (role: string, shift?: string) => (shift ? `${role} · ${shift}` : role);
 
 export interface ZoneGroup {
   id: string;
@@ -642,6 +650,10 @@ const QUOTA: Record<string, Partial<Record<Role, number>>> = {
   "z4-media": { Security: 16, Host: 20, Photographer: 10 },
   "z5-food": { Usher: 30, Security: 16, Host: 20, Cleaner: 15 },
 };
+/** Roles a zone needs in two shifts: Zone 1 has Ushers in the morning and in the evening. */
+const SPLIT_SHIFTS: Record<string, Partial<Record<Role, [string, string]>>> = {
+  "z1-main": { Usher: ["Morning", "Evening"] },
+};
 /** About two applicants for every place, so each role has plenty of good ones to choose from. */
 const APPLIED_PER_PLACE = 2;
 
@@ -704,7 +716,24 @@ export const MOCK_GROUPS: ZoneGroup[] = EXPANDED.map((z) => ({
   zone: z.zone,
   area: z.area,
   shift: z.shift,
-  roles: z.roles.map((r) => ({ id: r.id, role: r.role, quota: r.quota, filled: r.filled })),
+  roles: z.roles.flatMap((r): RoleGroup[] => {
+    const base = { id: r.id, role: r.role, shift: z.shift, quota: r.quota, filled: r.filled };
+    const split = SPLIT_SHIFTS[z.id]?.[r.role];
+    if (!split) return [base];
+    // One role in two shifts: the places are shared out between them.
+    const half = Math.ceil(r.quota / 2);
+    const firstFilled = Math.ceil(r.filled / 2);
+    return [
+      { ...base, shift: split[0], quota: half, filled: Math.min(firstFilled, half) },
+      {
+        ...base,
+        id: `${r.id}:${split[1]}`,
+        shift: split[1],
+        quota: r.quota - half,
+        filled: Math.min(r.filled - firstFilled, r.quota - half),
+      },
+    ];
+  }),
 }));
 
 /**
@@ -862,7 +891,7 @@ export const countFilled = (
 /** Best score first. */
 export const byScore = (a: Candidate, b: Candidate) => (b.score ?? 0) - (a.score ?? 0);
 
-/** Who the AI suggested when it last ran: person id → the zone id (or the role) it picked them for. */
+/** Who the AI suggested when it last ran: person id → the zone role id (by zone), the zone id (Joined) or the role. */
 export type Plan = ReadonlyMap<string, string>;
 
 /** Exactly as many people as each role still needs, best score first. */
@@ -973,9 +1002,10 @@ export function splitIntoZones(
         b.candidate.scoredMinutesAgo - a.candidate.scoredMinutesAgo,
     );
     for (const entry of pool) {
+      // Every place for the role, in every zone and shift: the one with the most room wins.
       const target = nextGroups
-        .map((g) => ({ g, role: g.roles.find((x) => x.role === r) }))
-        .filter((x): x is { g: ZoneGroup; role: RoleGroup } => !!x.role && openSlots(x.role) > 0)
+        .flatMap((g) => g.roles.filter((x) => x.role === r).map((role) => ({ g, role })))
+        .filter((x) => openSlots(x.role) > 0)
         .sort((a, b) => openSlots(b.role) - openSlots(a.role))[0];
       if (!target) {
         remaining.push(entry);
@@ -986,7 +1016,7 @@ export function splitIntoZones(
         candidate: entry.candidate,
         zone: target.g.zone,
         role: r,
-        shift: entry.shift ?? target.g.shift,
+        shift: slotShift(target.role, target.g),
         date: now,
         ...carried(entry),
       });
@@ -1015,7 +1045,9 @@ export function removePlaced(
         : {
             ...g,
             roles: g.roles.map((r) =>
-              r.role === target.role ? { ...r, filled: Math.max(r.filled - 1, 0) } : r,
+              r.id === slotOf(g, target.role, target.shift)?.id
+                ? { ...r, filled: Math.max(r.filled - 1, 0) }
+                : r,
             ),
           },
     ),
@@ -1046,7 +1078,10 @@ export function formatScoredAgo(minutes: number): string {
 export const SHIFTS = ["Morning", "Evening", "Night", "Full"] as const;
 
 export interface ZonePendingRole {
+  /** The zone role's id: a role in two shifts is two of these. */
+  id: string;
   role: Role;
+  shift: string;
   /** This zone's need for the role, and how many it already has. */
   quota: number;
   filled: number;
@@ -1076,7 +1111,14 @@ export function pendingByZone(
 ): PendingPlan {
   const zones: ZonePending[] = groups.map((g) => ({
     group: g,
-    roles: g.roles.map((r) => ({ role: r.role, quota: r.quota, filled: r.filled, candidates: [] })),
+    roles: g.roles.map((r) => ({
+      id: r.id,
+      role: r.role,
+      shift: slotShift(r, g),
+      quota: r.quota,
+      filled: r.filled,
+      candidates: [],
+    })),
   }));
   const unassigned: PendingPlan["unassigned"] = [];
   for (const pg of pending) {
@@ -1092,7 +1134,7 @@ export function pendingByZone(
       const target =
         room > 0 &&
         slots
-          .filter((s) => open(s.r) > 0 && (!plan || plan.get(c.id) === s.id))
+          .filter((s) => open(s.r) > 0 && (!plan || plan.get(c.id) === s.r.id))
           .sort((a, b) => open(b.r) - open(a.r))[0];
       if (target) {
         target.r.candidates.push(c);
@@ -1107,7 +1149,8 @@ export function pendingByZone(
 export const suggestForZones = (groups: ZoneGroup[], pending: PendingRoleGroup[]): Plan =>
   new Map(
     pendingByZone(groups, pending).zones.flatMap((z) =>
-      z.roles.flatMap((r) => r.candidates.map((c) => [c.id, z.group.id] as const)),
+      // Each person to a zone role (one role in two shifts is two places).
+      z.roles.flatMap((r) => r.candidates.map((c) => [c.id, r.id] as const)),
     ),
   );
 
@@ -1125,9 +1168,11 @@ export function joinedByZone(groups: ZoneGroup[], joined: JoinedEntry[], plan: P
   const left: JoinedEntry[] = [];
   for (const entry of [...joined].sort((a, b) => byScore(a.candidate, b.candidate))) {
     const groupId = plan.get(entry.candidate.id);
-    const r = groups.find((g) => g.id === groupId)?.roles.find((x) => x.role === entry.role);
+    const room = (groups.find((g) => g.id === groupId)?.roles ?? [])
+      .filter((x) => x.role === entry.role)
+      .reduce((n, x) => n + openSlots(x), 0);
     const taken = placed.filter((p) => p.groupId === groupId && p.entry.role === entry.role).length;
-    if (groupId && r && openSlots(r) > taken) placed.push({ entry, groupId });
+    if (groupId && room > taken) placed.push({ entry, groupId });
     else left.push(entry);
   }
   return { placed, left };
@@ -1248,3 +1293,16 @@ export function shuffleZones(
 
 export const samePlan = (a: Plan, b: Plan) =>
   a.size === b.size && [...a].every(([id, to]) => b.get(id) === to);
+
+/**
+ * The zone place someone in this role and shift takes: the one with their shift, or else the
+ * first of the role with room, or else the first of the role.
+ */
+export function slotOf(g: ZoneGroup, role: string, shift?: string): RoleGroup | undefined {
+  const all = g.roles.filter((r) => r.role === role);
+  return (
+    all.find((r) => shift !== undefined && slotShift(r, g) === shift) ??
+    all.find((r) => openSlots(r) > 0) ??
+    all[0]
+  );
+}
