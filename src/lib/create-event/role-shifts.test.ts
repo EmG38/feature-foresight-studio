@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { scenarioData } from "@/lib/crew-match/scenarios";
 import { SHIFTS } from "@/lib/crew-match/data";
 import { eventFromGroups } from "./from-crew";
-import { SEED_ROLES, SEED_ZONES } from "./seed";
-import { capacityOf } from "./types";
+import { SEED_CREW_LIMIT, SEED_ROLES, SEED_ZONES } from "./seed";
+import { capacityOf, roleTotal } from "./types";
 
 const slots = (roles: typeof SEED_ROLES) =>
   capacityOf(roles).map((c) => `${c.name}: ${c.shifts.map((s) => s.slot).join(", ")}`);
@@ -20,9 +20,15 @@ describe("a zone's Role field offers every role with each of its shifts", () => 
   it("Create event: Roles & Shifts starts with several roles, each with every shift", () => {
     expect(SEED_ROLES.length).toBeGreaterThan(5);
     for (const line of slots(SEED_ROLES)) expect(line).toMatch(new RegExp(`: ${SHIFTS.join(", ")}$`));
-    for (const r of SEED_ROLES) expect(r.male + r.female).toBeGreaterThanOrEqual(80);
     const first = SEED_ZONES[0]!.roles[0]!;
     expect(SEED_ROLES[0]!.shifts.some((s) => s.id === first.shiftId)).toBe(true);
-    expect(first.male + first.female).toBeGreaterThanOrEqual(50);
+    // Its zone card fits in what Roles & Shifts allows.
+    expect(first.male).toBeLessThanOrEqual(SEED_ROLES[0]!.male);
+    expect(first.female).toBeLessThanOrEqual(SEED_ROLES[0]!.female);
+  });
+  it("Create event is a new event: its crew size starts at or under the limit", () => {
+    const total = SEED_ROLES.reduce((n, r) => n + roleTotal(r), 0);
+    expect(total).toBe(60);
+    expect(total).toBeLessThanOrEqual(SEED_CREW_LIMIT);
   });
 });

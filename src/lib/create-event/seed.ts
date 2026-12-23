@@ -38,16 +38,21 @@ const blankShift = (id: string, shiftRole: string) => ({
 });
 /** Every role works every shift, so a zone can pick any role + shift ("Usher · Night"). */
 const SEED_SHIFTS = ["Morning", "Evening", "Night", "Full"];
-/** Roles & Shifts as Create event starts: the demo's roles, with 80 to 150 places a shift. */
+/**
+ * Roles & Shifts as Create event starts. A new event, apart from the demo event: every demo role
+ * with its four shifts, but small counts, so the crew size starts under its limit (60 of 75).
+ */
 const SEED_ROLE_SIZES: [string, number, number][] = [
-  ["Usher", 100, 40],
-  ["Security", 110, 30],
-  ["Traffic", 100, 20],
-  ["Cleaner", 60, 40],
-  ["Host", 50, 50],
-  ["Guard", 90, 10],
-  ["Photographer", 60, 20],
+  ["Usher", 8, 6],
+  ["Security", 6, 4],
+  ["Traffic", 5, 3],
+  ["Cleaner", 4, 4],
+  ["Host", 3, 5],
+  ["Guard", 4, 2],
+  ["Photographer", 3, 3],
 ];
+/** The crew size Create event starts on (Medium). */
+export const SEED_CREW_LIMIT = 75;
 export const SEED_ROLES: DraftRole[] = SEED_ROLE_SIZES.map(([name, male, female], i) => ({
   id: `role-${i + 1}`,
   name,
@@ -68,7 +73,7 @@ export const SEED_ZONES: DraftZone[] = [
     zoneManager: "",
     managerEmail: "",
     managerPhone: "",
-    roles: [{ role: "Usher", shiftId: "shift-1-1", male: 60, female: 20 }],
+    roles: [{ role: "Usher", shiftId: "shift-1-1", male: 4, female: 3 }],
   },
   {
     id: "zone-2",
