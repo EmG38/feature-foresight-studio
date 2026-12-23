@@ -578,6 +578,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
           selected={selected}
           onSelected={setSelected}
           rowActions={rowMenu}
+          scoreFilter
         />
       )}
 

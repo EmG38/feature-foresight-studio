@@ -5,6 +5,7 @@ import type { Candidate, Role } from "@/lib/crew-match/data";
 import { ApplicantTable } from "./ApplicantTable";
 import { SelectRows } from "./BulkToolbar";
 import { RoleHeader } from "./RoleHeader";
+import { ScoreBelowFilter } from "./RejectByScoreButton";
 
 interface Props {
   byRole: { role: Role; candidates: Candidate[] }[];
@@ -25,6 +26,8 @@ interface Props {
   joinedOf?: ((c: Candidate) => Date | undefined) | undefined;
   selected: Set<string>;
   onSelected: (next: Set<string>) => void;
+  /** Pending: a Score below filter, so the admin can select low scores and reject them. */
+  scoreFilter?: boolean;
 }
 
 /**
@@ -45,10 +48,23 @@ export function UnassignedBar({
   joinedOf,
   selected,
   onSelected,
+  scoreFilter = false,
 }: Props) {
   const [expanded, setExpanded] = useState(defaultOpen);
+  const [below, setBelow] = useState<number | null>(null);
   const total = byRole.reduce((n, g) => n + g.candidates.length, 0);
-  const open = total > 0 && (expanded || forceOpen);
+  const shown =
+    below === null
+      ? byRole
+      : byRole
+          .map((g) => ({
+            ...g,
+            candidates: g.candidates.filter((c) => c.score != null && c.score < below),
+          }))
+          .filter((g) => g.candidates.length > 0);
+  const low = shown.flatMap((g) => g.candidates.map((c) => c.id));
+  const open = total > 0 && (expanded || forceOpen || below !== null);
+  const allPicked = low.length > 0 && low.every((id) => selected.has(id));
   return (
     <section
       aria-label={name}
@@ -82,11 +98,57 @@ export function UnassignedBar({
             <span className="block text-sm text-neutral-muted">{subtitle}</span>
           </span>
         </button>
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <div className="flex flex-wrap items-center gap-2">
+          {scoreFilter && (
+            <ScoreBelowFilter
+              value={below}
+              onChange={setBelow}
+              off={total === 0 ? none : undefined}
+            />
+          )}
+          {actions}
+        </div>
       </div>
+      {open && below !== null && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 pt-3 text-sm text-neutral-muted">
+          <span>
+            <span className="font-semibold text-[#121212] tabular-nums">{low.length}</span>{" "}
+            {low.length === 1 ? "applicant" : "applicants"} here scored below {below}.
+          </span>
+          {low.length > 0 &&
+            (allPicked ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const n = new Set(selected);
+                  for (const id of low) n.delete(id);
+                  onSelected(n);
+                }}
+                className="font-medium text-primary hover:underline"
+              >
+                Clear selection
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onSelected(new Set([...selected, ...low]))}
+                className="font-medium text-primary hover:underline"
+              >
+                Select all {low.length}
+              </button>
+            ))}
+          <button
+            type="button"
+            onClick={() => setBelow(null)}
+            className="font-medium text-primary hover:underline"
+          >
+            Show everyone
+          </button>
+        </p>
+      )}
       {open && (
         <div className="flex flex-col gap-3 p-3">
-          {byRole.map(({ role, candidates }) => (
+          {shown.map(({ role, candidates }) => (
             <section
               key={role}
               className="overflow-hidden rounded-lg border border-border bg-background"
