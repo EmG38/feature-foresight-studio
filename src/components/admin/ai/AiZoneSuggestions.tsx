@@ -25,8 +25,7 @@ import { BATCH } from "@/lib/crew-match/batch";
 import { toastReshuffled, type Reshuffler } from "./reshuffle";
 import { AiToolbar } from "./AiToolbar";
 import { AssignDialog, BulkToolbar, SelectRows } from "./BulkToolbar";
-import { RejectByScoreButton } from "./RejectByScoreButton";
-import { RejectDialog, type ByScore } from "./RejectDialog";
+import { RejectDialog } from "./RejectDialog";
 import { RoleHeader } from "./RoleHeader";
 import { MENU, MENU_ITEM, MenuItem, RowMenu } from "./RowMenu";
 import { ScopeButton } from "./ScopeButton";
@@ -145,15 +144,8 @@ function Suggestions({
   onConfirm: (items: Suggestion[], scopes?: Scopes) => void;
   onEdit: (who: PlacementTarget) => void;
 }) {
-  const {
-    placed,
-    assignZone,
-    unassignZone,
-    removeJoined,
-    rejectJoined,
-    editRole,
-    keepWithoutZone,
-  } = useCrewMatch();
+  const { placed, assignZone, unassignZone, removeJoined, editRole, keepWithoutZone } =
+    useCrewMatch();
   const waiting = useMemo(() => joined.filter((j) => !j.keptWithoutZone), [joined]);
   // A place someone leaves stays open until the admin reshuffles.
   const [plan, setPlan] = useState(() => suggestForJoined(groups, waiting));
@@ -252,7 +244,6 @@ function Suggestions({
   const pickedPlaced = placed.some((m) => selected.has(m.candidate.id));
   const [leaving, setLeaving] = useState<string[]>([]);
   const [assigning, setAssigning] = useState<string[]>([]);
-  const [byScore, setByScore] = useState<ByScore | null>(null);
   const left = preview.left.map((j) => j.candidate).filter(found);
   const leftIds = left.map((c) => c.id);
   const entryOf = (c: Candidate) =>
@@ -456,11 +447,6 @@ function Suggestions({
         query={q}
         onQuery={setQ}
       >
-        <RejectByScoreButton
-          people={inView}
-          onPick={(start) => setByScore({ people: inView, start })}
-          off={inView.length > 0 ? undefined : nobody}
-        />
         <ScopeButton
           label="Assign all"
           none={
@@ -644,13 +630,6 @@ function Suggestions({
         action="remove"
         onClose={() => setLeaving([])}
         onReject={(reason) => removeJoined(leaving, reason)}
-      />
-      <RejectDialog
-        open={byScore !== null}
-        byScore={byScore}
-        crewList
-        onClose={() => setByScore(null)}
-        onReject={(reason, ids) => rejectJoined(ids, reason)}
       />
     </div>
   );
