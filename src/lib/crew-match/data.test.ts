@@ -682,7 +682,7 @@ describe("expanded mock data", () => {
     }
     const applied = MOCK_PENDING.reduce((n, pg) => n + pg.candidates.length, 0);
     expect(applied).toBeGreaterThanOrEqual(1000);
-    expect(applied).toBeLessThanOrEqual(1500);
+    expect(applied).toBeLessThanOrEqual(1800);
     expect(ONE_ZONE_GROUPS[0]!.roles[0]).toMatchObject({ role: "Supervisor", quota: 1 });
   });
   it("Normal and Event with 1 zone: every role and shift has more than 50 open places, and enough applicants for them", () => {

@@ -21,12 +21,11 @@ import {
 } from "@/lib/crew-match/data";
 import { ApproveDialog, type ApproveTarget } from "./ApproveDialog";
 import { BatchTable } from "./BatchTable";
-import { BatchTag, NextBatch } from "./NextBatch";
+import { NextBatch } from "./NextBatch";
 import {
   addBatch,
   batchView,
   startBatch,
-  swapBatch,
   batchesOf,
   topUp,
   type BatchState,
@@ -396,12 +395,6 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
             actions={rowMenu}
             zone={groups.find((g) => g.id === b.groupId)}
             {...(b.shift ? { shiftOf: () => b.shift } : {})}
-            {...(batch.n > 1
-              ? {
-                  badge: (c: Candidate) =>
-                    batch.from(c.id) < batch.n ? <BatchTag n={batch.from(c.id)} /> : null,
-                }
-              : {})}
           />
         )}
         {isOpen && !b.spare && !narrowed && (
@@ -410,7 +403,6 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
             waiting={batch.rows.length}
             available={batch.after + poolOf(b).length}
             onNext={(n) => changeBatch(b, addBatch, n)}
-            onSwap={() => changeBatch(b, swapBatch)}
           />
         )}
       </section>

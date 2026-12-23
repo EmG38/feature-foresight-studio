@@ -20,12 +20,11 @@ import {
   type PlacementTarget,
 } from "./ApproveDialog";
 import { BatchTable } from "./BatchTable";
-import { BatchTag, NextBatch } from "./NextBatch";
+import { NextBatch } from "./NextBatch";
 import {
   addBatch,
   batchView,
   startBatch,
-  swapBatch,
   batchesOf,
   topUp,
   type BatchState,
@@ -422,12 +421,6 @@ function Suggestions({
             shiftOf={() => slotShift(r, g)}
             joinedOf={joinedOf}
             zone={g}
-            {...(batch.n > 1
-              ? {
-                  badge: (c: Candidate) =>
-                    batch.from(c.id) < batch.n ? <BatchTag n={batch.from(c.id)} /> : null,
-                }
-              : {})}
           />
         )}
         {isOpen && !needle && (
@@ -436,7 +429,6 @@ function Suggestions({
             waiting={batch.rows.length}
             available={batch.after + poolOf(g, r).length}
             onNext={(n) => changeBatch(g, r, addBatch, n)}
-            onSwap={() => changeBatch(g, r, swapBatch)}
           />
         )}
       </section>

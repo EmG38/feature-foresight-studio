@@ -610,7 +610,7 @@ const FIRST =
     " ",
   );
 const LAST =
-  "Al-Harbi Al-Otaibi Al-Qahtani Al-Shehri Al-Malki Al-Zahrani Al-Juhani Al-Enezi Al-Balawi Al-Shammari Al-Dosari Al-Mutairi Al-Ghamdi Al-Rashidi Al-Subaie Al-Anazi Al-Tamimi Al-Amri Al-Khaldi Al-Yami Al-Sharif Al-Hazmi Al-Saleh Al-Faifi Al-Omari Al-Qarni Al-Sulami Al-Bishi Al-Asmari Al-Jaber Al-Ruwaili Al-Harthi Al-Qurashi Al-Mansour Al-Hamdan Al-Fahad Al-Sudairi Al-Thunayan Al-Rasheed Al-Muhanna Al-Ajmi Al-Kathiri Al-Hajri Al-Marri Al-Dossary Al-Nasser Al-Hussaini Al-Shahrani Al-Zahri Al-Bakr".split(
+  "Al-Harbi Al-Otaibi Al-Qahtani Al-Shehri Al-Malki Al-Zahrani Al-Juhani Al-Enezi Al-Balawi Al-Shammari Al-Dosari Al-Mutairi Al-Ghamdi Al-Rashidi Al-Subaie Al-Anazi Al-Tamimi Al-Amri Al-Khaldi Al-Yami Al-Sharif Al-Hazmi Al-Saleh Al-Faifi Al-Omari Al-Qarni Al-Sulami Al-Bishi Al-Asmari Al-Jaber Al-Ruwaili Al-Harthi Al-Qurashi Al-Mansour Al-Hamdan Al-Fahad Al-Sudairi Al-Thunayan Al-Rasheed Al-Muhanna Al-Ajmi Al-Kathiri Al-Hajri Al-Marri Al-Dossary Al-Nasser Al-Hussaini Al-Shahrani Al-Zahri Al-Bakr Al-Fifi Al-Hazmi Al-Jaber Al-Khatib Al-Muqbil Al-Nahdi Al-Omari Al-Qarni Al-Rajhi Al-Saadi Al-Thubaiti Al-Yami Al-Zubaidi Al-Baqami Al-Dawsari Al-Hajri Al-Kathiri Al-Mansouri Al-Nami Al-Ruwaili".split(
     " ",
   );
 /** Every first and last name pair once, without the hand-written people's names. */
@@ -626,7 +626,7 @@ const NAMES: string[] = (() => {
   ).filter((n) => !taken.has(n));
 })();
 /** Where each mock list starts taking names, so no two people ever share one. */
-const JOINED_NAMES = 1500;
+const JOINED_NAMES = 1800;
 const NAT = ["Saudi Arabia", "Saudi Arabia", "Saudi Arabia", "Yemen", "Egypt", "Jordan"];
 const REASONS: Record<Candidate["tier"], string[]> = {
   ready: [
@@ -669,8 +669,11 @@ const QUOTA: Record<string, Partial<Record<Role, number>>> = {
 const SPLIT_SHIFTS: Record<string, Partial<Record<Role, [string, string]>>> = {
   "z1-main": { Usher: ["Morning", "Evening"] },
 };
-/** Applicants for 85% of the places: enough for every open one, with a few to spare. */
-const APPLIED_PER_PLACE = 0.85;
+/**
+ * One applicant per place: with a fifth of the places already filled, that leaves enough for
+ * every open place plus spares, so rejected people can be replaced by "Suggest next".
+ */
+const APPLIED_PER_PLACE = 1;
 
 function expand(base: GenZone[]): GenZone[] {
   const groups = base.map((g) => ({

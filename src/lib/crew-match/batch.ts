@@ -73,8 +73,8 @@ export const nextSize = ({
 export const nextOff = (p: { open: number; waiting: number; available: number }) =>
   p.open <= 0
     ? "Role is full"
-    : p.open - p.waiting <= 0
-      ? "Decide on waiting people first"
+    : p.waiting > 0
+      ? "Decide on this batch first"
       : p.available <= 0
         ? "No more applicants"
         : undefined;
