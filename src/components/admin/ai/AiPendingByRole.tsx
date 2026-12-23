@@ -17,7 +17,9 @@ import {
   type Role,
 } from "@/lib/crew-match/data";
 import { ApproveDialog, type ApproveTarget } from "./ApproveDialog";
-import { ApplicantTable } from "./ApplicantTable";
+import { BatchTable } from "./BatchTable";
+import { NextBatch } from "./NextBatch";
+import { BATCH } from "@/lib/crew-match/batch";
 import { toastReshuffled, type Reshuffler } from "./reshuffle";
 import { AiToolbar } from "./AiToolbar";
 import { BulkToolbar, SelectRows } from "./BulkToolbar";
@@ -105,6 +107,10 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
     mode === "zones" ? suggestForZones(groups, pending) : suggestForRoles(pending);
   const [plan, setPlan] = useState(suggest);
   const rounds = useRef(0);
+  // The AI suggests at most 50 people per role at a time. Each role's batch is fixed once shown;
+  // "Suggest next 50" takes the next ones once this batch is decided.
+  const batches = useRef(new Map<string, { ids: Set<string>; n: number }>());
+  const [, setBatchRun] = useState(0);
   useImperativeHandle(handle, () => ({
     // Only who is still in Pending takes part, so accepted and rejected people never move.
     reshuffle: () => {
@@ -114,6 +120,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
       const next = mode === "zones" ? shuffleZones(suggest(), roleOf, rounds.current) : suggest();
       const waitingPlan = new Map([...plan].filter(([id]) => roleOf(id)));
       toastReshuffled(next.size, samePlan(waitingPlan, next));
+      batches.current.clear();
       setPlan(next);
     },
   }));
@@ -154,17 +161,36 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
       ...r,
     }));
 
+  /** The batch on screen for a role: its first 50 suggestions, kept until it is decided. */
+  const batchOf = (b: Block) => {
+    if (b.spare) return { rows: b.candidates, n: 1, of: 1, more: false };
+    let x = batches.current.get(b.key);
+    if (!x) {
+      x = { ids: new Set(b.candidates.slice(0, BATCH).map((c) => c.id)), n: 1 };
+      batches.current.set(b.key, x);
+    }
+    const ids = x.ids;
+    const rows = b.candidates.filter((c) => ids.has(c.id));
+    const after = b.candidates.length - rows.length;
+    return { rows, n: x.n, of: x.n + Math.ceil(after / BATCH), more: after > 0 };
+  };
+  const nextBatch = (b: Block) => {
+    const x = batches.current.get(b.key);
+    batches.current.set(b.key, {
+      ids: new Set(b.candidates.slice(0, BATCH).map((c) => c.id)),
+      n: (x?.n ?? 0) + 1,
+    });
+    setBatchRun((n) => n + 1);
+  };
+
+  // Only one role is open at a time; zones can stay open around it.
+  const firstRole =
+    mode === "zones"
+      ? zones.flatMap(zoneBlocks).find((b) => b.candidates.length > 0)
+      : roleBlocks.find((b) => b.candidates.length > 0);
+  const [openRole, setOpenRole] = useState<string | null>(firstRole?.key ?? null);
   const [open, setOpen] = useState<Set<string>>(
-    () =>
-      new Set(
-        mode === "zones"
-          ? zones[0]
-            ? [zones[0].group.id]
-            : []
-          : roleBlocks[0]
-            ? [roleBlocks[0].key]
-            : [],
-      ),
+    () => new Set(mode === "zones" && firstRole?.groupId ? [firstRole.groupId] : []),
   );
   const flip = (k: string) =>
     setOpen((s) => {
@@ -173,6 +199,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
       else n.add(k);
       return n;
     });
+  const flipRole = (k: string) => setOpenRole((o) => (o === k ? null : k));
 
   const needle = q.trim().toLowerCase().replace(/^#/, "");
   const found = (c: Candidate) =>
@@ -194,7 +221,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
     }
   >();
   for (const b of blocks) {
-    for (const c of b.candidates)
+    for (const c of batchOf(b).rows)
       where.set(c.id, {
         c,
         role: b.role,
@@ -219,7 +246,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
 
   // While searching, "accept all" only takes the people on screen.
   const idsIn = (list: Block[]) => visible(list).map((c) => c.id);
-  const visible = (list: Block[]) => list.flatMap((b) => b.candidates.filter(found));
+  const visible = (list: Block[]) => list.flatMap((b) => batchOf(b).rows.filter(found));
   const rowMenu = (c: Candidate) => (
     <RowMenu name={c.name}>
       <MenuItem onSelect={() => askApprove([c.id], "row")}>Accept</MenuItem>
@@ -240,11 +267,12 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
     !b.spare && b.quota - b.filled > b.candidates.length && spareIn(b.role) === 0;
   /** panel: opened from the board, which draws the box around it. */
   const renderBlock = (b: Block, nested: boolean, panel = false) => {
-    const rows = b.candidates.filter(found);
+    const batch = batchOf(b);
+    const rows = batch.rows.filter(found);
     const narrowed = !!needle;
     const nobody = narrowed && rows.length === 0;
     if (nobody && !panel) return null;
-    const isOpen = nested || open.has(b.key) || !!needle;
+    const isOpen = panel || openRole === b.key || !!needle;
     const need = Math.max(b.quota - b.filled, 0);
     // Zones view: people did apply for this role, but they're listed under other zones.
     const elsewhere = nested && pending.some((p) => p.role === b.role && p.candidates.length > 0);
@@ -260,8 +288,9 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         <RoleHeader
           role={b.role}
           count={{ filled: b.filled, quota: b.quota }}
-          suggested={b.spare ? undefined : b.candidates.length}
-          bare={!panel && (!isOpen || (nested && need === 0))}
+          suggested={b.spare ? undefined : batch.rows.length}
+          batch={!b.spare && batch.of > 1 ? { n: batch.n, of: batch.of } : undefined}
+          bare={!panel && !isOpen}
           panel={
             panel
               ? {
@@ -278,12 +307,12 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
               onSelected={setSelected}
             />
           }
-          {...(nested ? {} : { open: isOpen, onToggle: () => flip(b.key) })}
+          {...(panel ? {} : { open: isOpen, onToggle: () => flipRole(b.key) })}
         />
         {nobody && (
           <p className="px-4 py-4 text-sm text-neutral-muted">No one here matches your search.</p>
         )}
-        {isOpen && rows.length === 0 && !narrowed && (panel || !nested || need > 0) && (
+        {isOpen && rows.length === 0 && !narrowed && !batch.more && (
           <EmptyState
             nested
             icon={UserSearch}
@@ -309,13 +338,20 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
           />
         )}
         {isOpen && (
-          <ApplicantTable
+          <BatchTable
             role={b.role}
             people={rows}
             selected={selected}
             onSelected={setSelected}
             actions={rowMenu}
             zone={groups.find((g) => g.id === b.groupId)}
+          />
+        )}
+        {isOpen && batch.more && !narrowed && (
+          <NextBatch
+            left={batch.rows.length}
+            next={Math.min(BATCH, b.candidates.length - batch.rows.length)}
+            onNext={() => nextBatch(b)}
           />
         )}
       </section>
@@ -385,7 +421,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         role: b.role,
         quota: b.quota,
         filled: b.filled,
-        suggested: b.candidates.length,
+        suggested: batchOf(b).rows.length,
         status: b.filled >= b.quota ? "full" : isShort(b) ? "short" : "partial",
         dim: !!needle && !shown,
       };

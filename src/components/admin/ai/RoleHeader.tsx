@@ -10,6 +10,8 @@ interface Props {
   count?: { filled: number; quota: number } | undefined;
   /** How many the AI suggests for the open places, shown apart so "2/5" is never read as suggestions. */
   suggested?: number | undefined;
+  /** Which batch of suggestions this is, when the role needs more than one. */
+  batch?: { n: number; of: number } | undefined;
   /** Leave out when the section doesn't fold. */
   open?: boolean;
   onToggle?: () => void;
@@ -26,6 +28,7 @@ export function RoleHeader({
   role,
   count,
   suggested,
+  batch,
   open,
   onToggle,
   bare = false,
@@ -51,6 +54,11 @@ export function RoleHeader({
       {!!suggested && (!count || count.filled < count.quota) && (
         <span className="rounded-pill bg-muted px-2 py-0.5 text-xs text-neutral-muted">
           +{suggested} suggested
+        </span>
+      )}
+      {batch && (
+        <span className="text-xs text-neutral-muted">
+          · Batch {batch.n} of {batch.of}
         </span>
       )}
       {count && count.quota > 0 && count.filled >= count.quota && (
