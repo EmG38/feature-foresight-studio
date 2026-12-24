@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { NewShareLine } from "@/components/admin/ai/NewShare";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
@@ -328,6 +329,7 @@ function CrewMatchPage() {
           )}
           {tab === "Pending" && ai?.tab === "Pending" && (
             <AiModeFrame
+              info={<NewShareLine />}
               title={ai.mode === "zones" ? "AI suggestions · by zone" : "AI suggestions · by role"}
               progress={
                 ai.mode === "zones"

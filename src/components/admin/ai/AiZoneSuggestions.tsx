@@ -9,7 +9,7 @@ import {
   DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
-import { ScoreChip } from "@/components/admin/TierChip";
+import { PersonScore } from "@/components/admin/TierChip";
 import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { crew } from "@/lib/crew-match/copy";
@@ -358,7 +358,7 @@ function Suggestions({
                           {o.from ? `Suggested for ${o.from}` : "Unassigned"}
                         </span>
                       </span>
-                      <ScoreChip score={o.c.score} />
+                      <PersonScore c={o.c} />
                     </MenuItem>
                   ))}
                 </DropdownMenuSubContent>

@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PopupModal } from "@/components/ui/popup-modal";
-import { LOW_SCORE, scoredBelow, type Candidate } from "@/lib/crew-match/data";
+import { LOW_SCORE, type Candidate } from "@/lib/crew-match/data";
+import { rejectBelow } from "@/lib/crew-match/newcomers";
+import { HeadsUpNote } from "@/components/admin/TierChip";
 import { applicants, crew } from "@/lib/crew-match/copy";
 import { cn } from "@/lib/utils";
 import { CUSTOM, CUTOFFS } from "./cutoffs";
@@ -65,7 +67,11 @@ export function RejectDialog({
 
   const raw = Number(pick === CUSTOM ? custom : pick);
   const cutoff = Number.isInteger(raw) && raw >= 1 && raw <= 99 ? raw : null;
-  const ids = scope && cutoff ? scoredBelow(scope, cutoff).map((c) => c.id) : [];
+  // New applicants with no past events have no score: rejecting by score never takes them.
+  const below = scope && cutoff ? rejectBelow(scope, cutoff) : null;
+  const ids = below?.ids ?? [];
+  const skipped = scope ? (below?.skipped ?? 0) : 0;
+  const newIn = below?.newIn ?? 0;
   // Follows the chosen score until the admin writes their own.
   const reason = typed ?? (scope && cutoff ? `Score below ${cutoff}` : "");
   const verb = shown.action === "reject" ? "Reject" : "Remove";
@@ -132,6 +138,18 @@ export function RejectDialog({
                 ? `No one scores below ${cutoff}.`
                 : `${people(ids.length)} scored below ${cutoff}.`}
           </p>
+          {skipped > 0 && (
+            <p className="-mt-2 text-sm text-neutral-muted">
+              {skipped} new {skipped === 1 ? "applicant" : "applicants"} without a score{" "}
+              {skipped === 1 ? "is" : "are"} skipped.
+            </p>
+          )}
+          {newIn > 0 && (
+            <HeadsUpNote plain>
+              Includes {newIn} new {newIn === 1 ? "applicant" : "applicants"}. Rejecting them may
+              drop the event below 15% new.
+            </HeadsUpNote>
+          )}
         </div>
       )}
       <label className="flex flex-col gap-1">

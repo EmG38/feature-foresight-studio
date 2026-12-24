@@ -19,6 +19,8 @@ interface Props {
   /** Why there is nothing to reshuffle now. */
   reshuffleOff?: string | undefined;
   onExit: () => void;
+  /** One light line under the banner, like the 15% new applicants rule. */
+  info?: ReactNode;
   children: ReactNode;
 }
 
@@ -37,6 +39,7 @@ export function AiModeFrame({
   onReshuffle,
   reshuffleOff,
   onExit,
+  info,
   children,
 }: Props) {
   return (
@@ -123,6 +126,7 @@ export function AiModeFrame({
           </div>
         </div>
       </div>
+      {info}
       {children}
     </div>
   );

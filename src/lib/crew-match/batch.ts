@@ -1,3 +1,5 @@
+import { firstBatch, newNeed } from "./newcomers";
+
 /** The AI suggests at most this many people per role at a time. */
 export const BATCH = 50;
 
@@ -9,9 +11,17 @@ export interface BatchState {
   n: number;
 }
 
-/** The first batch: the first 50 suggestions. */
-export const startBatch = (ids: string[]): BatchState => ({
-  of: new Map(ids.slice(0, BATCH).map((id) => [id, 1])),
+/**
+ * The first batch: the first 50 suggestions. With newFor (a role's open places), at least 15% of
+ * those places go to new applicants (fewer than 5 events) when there are any.
+ */
+export const startBatch = (ids: string[], newFor?: number): BatchState => ({
+  of: new Map(
+    (newFor === undefined
+      ? ids.slice(0, BATCH)
+      : firstBatch(ids, BATCH, newNeed(newFor, BATCH))
+    ).map((id) => [id, 1]),
+  ),
   n: 1,
 });
 

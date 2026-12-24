@@ -192,7 +192,8 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
     const ids = b.candidates.map((c) => c.id);
     let x = batches.current.get(b.key);
     if (!x) {
-      x = startBatch(ids);
+      // 15% of the role's open places go to new applicants. Supervisors (one per zone) don't.
+      x = startBatch(ids, b.role === "Supervisor" ? undefined : b.quota - b.filled);
       batches.current.set(b.key, x);
     }
     const st = x;
@@ -211,7 +212,12 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
    * theirs), then adds them to the same table. Reshuffle swaps who is waiting.
    */
   const changeBatch = (b: Block, how: typeof addBatch, n = 0) => {
-    const st = batches.current.get(b.key) ?? startBatch(b.candidates.map((c) => c.id));
+    const st =
+      batches.current.get(b.key) ??
+      startBatch(
+        b.candidates.map((c) => c.id),
+        b.role === "Supervisor" ? undefined : b.quota - b.filled,
+      );
     const shown = b.candidates.filter((c) => st.of.has(c.id)).length;
     const later = b.candidates.length - shown;
     const add =

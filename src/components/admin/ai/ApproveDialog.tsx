@@ -20,6 +20,7 @@ import { applicants, crew } from "@/lib/crew-match/copy";
 import { READY_SCORE, applicantMeta } from "@/lib/crew-match/score";
 import { Select, type Option } from "./Select";
 import { acceptWords, type AcceptMode } from "@/lib/crew-match/accept-mode";
+import { NewShareNote } from "./NewShare";
 
 export interface ApproveTarget {
   c: Candidate;
@@ -368,6 +369,8 @@ export function ApproveDialog({
           ) : (
             many && <Summary targets={going} place={place} />
           )}
+          {/* The event's 15% new applicants rule, counting who this accepts. */}
+          {!place && n > 0 && <NewShareNote adding={shown.targets.map((t) => t.c.id)} />}
           {/* Accept all: about everyone listed, so it doesn't come and go while ticking. */}
           {!single && flagged + low > 0 && (
             <HeadsUpNote plain>

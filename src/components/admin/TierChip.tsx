@@ -5,6 +5,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { cn } from "@/lib/utils";
 import type { Candidate } from "@/lib/crew-match/data";
 import { BANDS, bandOf, type Band } from "@/lib/crew-match/score";
+import { NEW_UNDER, pastEvents } from "@/lib/crew-match/newcomers";
 
 const BAND_TONE: Record<Band, ChipTone> = { ready: "success", review: "neutral", low: "error" };
 const DOT: Record<Band, string> = {
@@ -30,11 +31,54 @@ export function ScoreChip({ score, className }: { score: number | undefined; cla
   );
 }
 
+/** No past events, so no score yet: the same chip shape, in place of the number. */
+export function NewChip({ className }: { className?: string }) {
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span
+            tabIndex={0}
+            className={cn(chipClass("neutral", className), "bg-[#E0F2FE] text-[#0369A1]")}
+          >
+            New
+          </span>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-64 bg-neutral-950 px-3 py-2 leading-4 text-white">
+          Brand new: no past events yet, so no score.
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+/** 1 to 4 past events: next to their score, a small muted note. */
+function EventsTag({ n }: { n: number }) {
+  return (
+    <span
+      className="text-xs text-neutral-muted"
+      title={`New applicant: fewer than ${NEW_UNDER} past events`}
+    >
+      {n} {n === 1 ? "event" : "events"}
+    </span>
+  );
+}
+
+/** The score where only the score shows (a menu): "New" for people with no past events. */
+export function PersonScore({ c }: { c: Candidate }) {
+  return pastEvents(c.id) === 0 ? <NewChip /> : <ScoreChip score={c.score} />;
+}
+
 /** The applicant's score, with an amber icon beside it when there's something to check first. */
-export function TierChip({ c, onClick }: Props) {
+export function TierChip({ c, onClick: click }: Props) {
+  const events = pastEvents(c.id);
+  // Brand new: nothing behind a score to show.
+  const onClick = events === 0 ? undefined : click;
   return (
     <span className="inline-flex items-center gap-1.5">
-      {onClick ? (
+      {events === 0 ? (
+        <NewChip />
+      ) : onClick ? (
         <button
           type="button"
           title="See score details"
@@ -47,6 +91,7 @@ export function TierChip({ c, onClick }: Props) {
       ) : (
         <ScoreChip score={c.score} />
       )}
+      {events > 0 && events < NEW_UNDER && <EventsTag n={events} />}
       {c.headsUp && (
         <TooltipProvider delayDuration={150}>
           <Tooltip>
