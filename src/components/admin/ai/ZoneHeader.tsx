@@ -19,7 +19,7 @@ export function ZoneHeader({ zone, open, onToggle, count }: Props) {
     <div
       onClick={foldOnClick(onToggle)}
       className={cn(
-        "flex min-h-15 cursor-pointer select-none flex-wrap items-center gap-3 bg-brand-50 px-5 py-3",
+        "flex min-h-15 cursor-pointer select-none flex-wrap items-center gap-3 bg-brand-0 px-5 py-3",
         open && "border-b border-[#E9E3FF]",
       )}
     >

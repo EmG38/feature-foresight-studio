@@ -53,7 +53,7 @@ export function ApplicantTable({
     <TooltipProvider delayDuration={350}>
       <div className={fit ? undefined : "overflow-x-auto"}>
         <table className={cn("w-full table-fixed text-sm", !fit && "min-w-[760px]")}>
-          <thead className="bg-muted text-xs text-neutral-muted">
+          <thead className="border-b border-[#E2E8F0] bg-white text-[13px] text-[#64748B]">
             <tr className="text-left">
               <th className="w-12 px-4 py-3">
                 <span className="sr-only">Select</span>
@@ -120,7 +120,7 @@ function Row({
   const navigate = useNavigate();
   const [detailsOpen, setDetailsOpen] = useState(false);
   return (
-    <tr className={cn("hover:bg-muted/60", selected && "bg-primary-subtle")}>
+    <tr className="hover:bg-[#F8FAFC]">
       <td className="px-4 py-3">
         <input
           type="checkbox"

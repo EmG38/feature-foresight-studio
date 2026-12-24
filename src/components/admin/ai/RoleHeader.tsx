@@ -86,8 +86,8 @@ export function RoleHeader({
     <div
       onClick={foldOnClick(onToggle)}
       className={cn(
-        // Figma color/primary/0: one step lighter than the zone header (primary/50) above it.
-        "flex min-h-14 flex-wrap items-center gap-3 bg-brand-0 px-4 py-2.5",
+        // One job per colour: the zone header is the only purple; roles are slate grey; rows white.
+        "flex min-h-14 flex-wrap items-center gap-3 bg-[#F1F5F9] px-4 py-2.5",
         !bare && "border-b border-[#E2E8F0]",
         onToggle && "cursor-pointer select-none",
       )}
@@ -103,7 +103,7 @@ export function RoleHeader({
           aria-label="Close"
           title="Close (Esc)"
           onClick={panel.onClose}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-muted hover:bg-muted hover:text-foreground"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-muted hover:bg-white hover:text-foreground"
         >
           <X className="h-4.5 w-4.5" />
         </button>
