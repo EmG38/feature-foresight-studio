@@ -294,9 +294,7 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
   const visible = (list: Block[]) => list.flatMap((b) => batchOf(b).rows.filter(found));
   const rowMenu = (c: Candidate) => (
     <RowMenu name={c.name}>
-      <MenuItem onSelect={() => askApprove([c.id], "row")}>
-        {mode === "zones" && where.get(c.id)?.groupId ? "Accept and assign" : "Accept"}
-      </MenuItem>
+      <MenuItem onSelect={() => askApprove([c.id], "row")}>Accept</MenuItem>
       <MenuItem danger onSelect={() => setRejecting([c.id])}>
         Reject
       </MenuItem>
@@ -601,11 +599,6 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
       <BulkToolbar
         kind="pending"
         ids={ids}
-        acceptLabel={
-          mode === "zones" && ids.some((id) => where.get(id)?.groupId)
-            ? "Accept and assign"
-            : "Accept"
-        }
         onAccept={() => askApprove(ids, "bulk")}
         onReject={(reason) => {
           rejectMany(ids, reason);

@@ -1,9 +1,10 @@
 import { applicants } from "./copy";
 
 /**
- * In the zone flows (Proposal 1 by zone, Proposal 2) accepting has two meanings, each with one
- * name everywhere: "Accept and assign" joins people with their zone; "Accept" joins them without
- * one, so their zone places stay open and they wait for a zone in Joined.
+ * In the zone flows (Proposal 1 by zone, Proposal 2) accepting has two outcomes, picked inside the
+ * pop-up: "Accept and assign to zones" joins people with their zone; "Accept only" joins them
+ * without one, so their zone places stay open and they wait for a zone in Joined. The buttons say
+ * plain "Accept" either way.
  */
 export type AcceptMode = "assign" | "accept";
 
@@ -42,11 +43,14 @@ export function acceptPlacement(
   return { zoneOf, shiftOf };
 }
 
-/** The words for each mode: the pop-up's button, its headline and the success title. */
+/**
+ * The words for each mode: its headline and the success title. Every accepting button says plain
+ * "Accept" in both modes; the choice inside the pop-up says whether they also get a zone.
+ */
 export const acceptWords = (mode: AcceptMode, n: number) =>
   mode === "assign"
     ? {
-        verb: "Accept and assign",
+        verb: "Accept",
         headline: `${applicants(n)} will be accepted and assigned`,
         done: `${applicants(n)} accepted and assigned to zones`,
         none: "Select at least one zone",

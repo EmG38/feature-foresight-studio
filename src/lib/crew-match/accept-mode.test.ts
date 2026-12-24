@@ -28,9 +28,9 @@ describe("Accept and assign vs Accept", () => {
     expect(zoneOf).toEqual({});
     expect(shiftOf).toEqual({});
   });
-  it("names each mode once, in the button, the headline and the success", () => {
+  it("buttons say Accept in both modes; the headline says whether they get a zone", () => {
     expect(acceptWords("assign", 12)).toMatchObject({
-      verb: "Accept and assign",
+      verb: "Accept",
       headline: "12 applicants will be accepted and assigned",
       none: "Select at least one zone",
     });
