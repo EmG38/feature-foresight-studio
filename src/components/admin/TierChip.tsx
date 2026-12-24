@@ -24,34 +24,45 @@ interface Props {
 const NEW_TONE = "bg-[#E0F2FE] text-[#0369A1]";
 const UNDER_5 = `Worked fewer than ${NEW_UNDER} events`;
 
+/** What a person's past events make their chip: 5+ "old", 1 to 4 "fresh", 0 "new". */
+export type ScoreKind = "old" | "fresh" | "new";
+export const scoreKind = (id: string): ScoreKind => {
+  const n = pastEvents(id);
+  return n === 0 ? "new" : n < NEW_UNDER ? "fresh" : "old";
+};
+const BRAND_NEW = "Brand new: no past events yet, so no score.";
+
 /**
- * The AI mark and the number. The colour says how strong the match is. fresh: worked 1 to 4
- * events, so the chip takes the "New" blue and the same new-person mark after the number.
+ * The one score chip, for every applicant: the AI mark on the left, the score (or "New" when
+ * there is none yet), and for new applicants the new-person mark on the right, in light blue.
+ * Experienced people keep the colour of their score.
  */
 export function ScoreChip({
   score,
   className,
-  fresh = false,
+  kind = "old",
 }: {
   score: number | undefined;
   className?: string;
-  fresh?: boolean;
+  kind?: ScoreKind;
 }) {
   const band = score != null ? bandOf(score) : "review";
+  const isNew = kind !== "old";
+  const tip = kind === "new" ? BRAND_NEW : UNDER_5;
   return (
-    <span className={cn(chipClass(BAND_TONE[band], className), fresh && NEW_TONE)}>
+    <span className={cn(chipClass(BAND_TONE[band], className), "score-chip", isNew && NEW_TONE)}>
       <ScoringSpark className="h-3 w-3" />
-      {score ?? "–"}
-      {fresh && (
+      {kind === "new" ? "New" : (score ?? "–")}
+      {isNew && (
         <TooltipProvider delayDuration={150}>
           <Tooltip>
             <TooltipTrigger asChild>
-              <span role="img" aria-label={UNDER_5} className="inline-flex">
+              <span role="img" tabIndex={-1} aria-label={tip} className="inline-flex">
                 <UserPlus className="h-3 w-3" />
               </span>
             </TooltipTrigger>
             <TooltipContent className="max-w-64 bg-neutral-950 px-3 py-2 leading-4 text-white">
-              {UNDER_5}
+              {tip}
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
@@ -60,55 +71,32 @@ export function ScoreChip({
   );
 }
 
-/** No past events, so no score yet: the same chip shape, in place of the number. */
-export function NewChip({ className }: { className?: string }) {
-  return (
-    <TooltipProvider delayDuration={150}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span tabIndex={0} className={cn(chipClass("neutral", className), NEW_TONE)}>
-            <UserPlus className="h-3 w-3" />
-            New
-          </span>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-64 bg-neutral-950 px-3 py-2 leading-4 text-white">
-          Brand new: no past events yet, so no score.
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  );
-}
-
-/** The score where only the score shows (a menu): "New" for people with no past events. */
+/** The score where only the score shows (a menu). */
 export function PersonScore({ c }: { c: Candidate }) {
-  const n = pastEvents(c.id);
-  return n === 0 ? <NewChip /> : <ScoreChip score={c.score} fresh={n < NEW_UNDER} />;
+  return <ScoreChip score={c.score} kind={scoreKind(c.id)} />;
 }
 
 /** The applicant's score, with an amber icon beside it when there's something to check first. */
 export function TierChip({ c, onClick: click }: Props) {
-  const events = pastEvents(c.id);
+  const kind = scoreKind(c.id);
   // Brand new: nothing behind a score to show.
-  const onClick = events === 0 ? undefined : click;
-  const fresh = events > 0 && events < NEW_UNDER;
+  const onClick = kind === "new" ? undefined : click;
   return (
     <span className="inline-flex items-center gap-1.5">
       {/* One slot width for every chip, so the amber icon lines up down the column. */}
-      <span className="inline-flex w-[4.5rem] shrink-0">
-        {events === 0 ? (
-          <NewChip />
-        ) : onClick ? (
+      <span className="inline-flex w-20 shrink-0">
+        {onClick ? (
           <button
             type="button"
             title="See score details"
-            aria-label={`Score ${c.score ?? "not set"}${fresh ? `. ${UNDER_5}` : ""}. See details for ${c.name}`}
+            aria-label={`Score ${c.score ?? "not set"}${kind === "fresh" ? `. ${UNDER_5}` : ""}. See details for ${c.name}`}
             onClick={onClick}
             className="rounded-pill"
           >
-            <ScoreChip score={c.score} fresh={fresh} className="score-chip-btn cursor-pointer" />
+            <ScoreChip score={c.score} kind={kind} className="score-chip-btn cursor-pointer" />
           </button>
         ) : (
-          <ScoreChip score={c.score} fresh={fresh} />
+          <ScoreChip score={c.score} kind={kind} />
         )}
       </span>
       {c.headsUp && (
