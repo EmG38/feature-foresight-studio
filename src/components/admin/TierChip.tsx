@@ -52,14 +52,17 @@ export function NewChip({ className }: { className?: string }) {
   );
 }
 
-/** 1 to 4 past events: next to their score, a small muted note. */
-function EventsTag({ n }: { n: number }) {
+/**
+ * 1 to 4 past events: next to their score, a small muted mark. No number, so it never disagrees
+ * with the score details.
+ */
+function EventsTag() {
   return (
     <span
       className="text-xs text-neutral-muted"
       title={`New applicant: fewer than ${NEW_UNDER} past events`}
     >
-      {n} {n === 1 ? "event" : "events"}
+      Under {NEW_UNDER} events
     </span>
   );
 }
@@ -91,7 +94,7 @@ export function TierChip({ c, onClick: click }: Props) {
       ) : (
         <ScoreChip score={c.score} />
       )}
-      {events > 0 && events < NEW_UNDER && <EventsTag n={events} />}
+      {events > 0 && events < NEW_UNDER && <EventsTag />}
       {c.headsUp && (
         <TooltipProvider delayDuration={150}>
           <Tooltip>
