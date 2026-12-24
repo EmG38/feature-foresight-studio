@@ -66,7 +66,7 @@ describe("New applicants (fewer than 5 events)", () => {
     }
   });
 
-  it("shows New in place of the score for 0 events, and a blue score with a sprout for 1–4", () => {
+  it("shows New in place of the score for 0 events, and a blue score with the new-person mark for 1–4", () => {
     const brand = ids(200).find(isBrandNew)!;
     const few = ids(200).find((id) => pastEvents(id) >= 1 && pastEvents(id) <= 4)!;
     const old = ids(200).find((id) => pastEvents(id) >= 5)!;

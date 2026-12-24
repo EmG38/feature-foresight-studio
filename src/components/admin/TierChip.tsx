@@ -1,4 +1,4 @@
-import { AlertTriangle, Info, Sprout } from "lucide-react";
+import { AlertTriangle, Info, UserPlus } from "lucide-react";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { chipClass, type ChipTone } from "@/components/admin/Chip";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -26,7 +26,7 @@ const UNDER_5 = `Worked fewer than ${NEW_UNDER} events`;
 
 /**
  * The AI mark and the number. The colour says how strong the match is. fresh: worked 1 to 4
- * events, so the chip takes the "New" blue and a sprout after the number.
+ * events, so the chip takes the "New" blue and the same new-person mark after the number.
  */
 export function ScoreChip({
   score,
@@ -47,7 +47,7 @@ export function ScoreChip({
           <Tooltip>
             <TooltipTrigger asChild>
               <span role="img" aria-label={UNDER_5} className="inline-flex">
-                <Sprout className="h-3 w-3" />
+                <UserPlus className="h-3 w-3" />
               </span>
             </TooltipTrigger>
             <TooltipContent className="max-w-64 bg-neutral-950 px-3 py-2 leading-4 text-white">
@@ -67,6 +67,7 @@ export function NewChip({ className }: { className?: string }) {
       <Tooltip>
         <TooltipTrigger asChild>
           <span tabIndex={0} className={cn(chipClass("neutral", className), NEW_TONE)}>
+            <UserPlus className="h-3 w-3" />
             New
           </span>
         </TooltipTrigger>
