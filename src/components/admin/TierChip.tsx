@@ -26,7 +26,7 @@ const UNDER_5 = `Worked fewer than ${NEW_UNDER} events`;
 
 /** What a person's past events make their chip: 5+ "old", 1 to 4 "fresh", 0 "new". */
 export type ScoreKind = "old" | "fresh" | "new";
-export const scoreKind = (id: string): ScoreKind => {
+const scoreKind = (id: string): ScoreKind => {
   const n = pastEvents(id);
   return n === 0 ? "new" : n < NEW_UNDER ? "fresh" : "old";
 };
