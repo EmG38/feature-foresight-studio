@@ -20,6 +20,7 @@ import {
   type Role,
 } from "@/lib/crew-match/data";
 import { ApproveDialog, type ApproveTarget } from "./ApproveDialog";
+import { acceptPlacement } from "@/lib/crew-match/accept-mode";
 import { BatchTable } from "./BatchTable";
 import { NextBatch } from "./NextBatch";
 import {
@@ -293,7 +294,9 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
   const visible = (list: Block[]) => list.flatMap((b) => batchOf(b).rows.filter(found));
   const rowMenu = (c: Candidate) => (
     <RowMenu name={c.name}>
-      <MenuItem onSelect={() => askApprove([c.id], "row")}>Accept</MenuItem>
+      <MenuItem onSelect={() => askApprove([c.id], "row")}>
+        {mode === "zones" && where.get(c.id)?.groupId ? "Accept and assign" : "Accept"}
+      </MenuItem>
       <MenuItem danger onSelect={() => setRejecting([c.id])}>
         Reject
       </MenuItem>
@@ -598,6 +601,11 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
       <BulkToolbar
         kind="pending"
         ids={ids}
+        acceptLabel={
+          mode === "zones" && ids.some((id) => where.get(id)?.groupId)
+            ? "Accept and assign"
+            : "Accept"
+        }
         onAccept={() => askApprove(ids, "bulk")}
         onReject={(reason) => {
           rejectMany(ids, reason);
@@ -651,19 +659,21 @@ export function AiPendingByRole({ mode, view, onView, initialQuery = "", notice,
         zones={groups}
         laterLabel={mode === "role" ? "Assign later" : undefined}
         onClose={() => setApproving({ targets: [], from: approving.from })}
-        onApprove={(change, zone, kept) => {
+        onApprove={(change, zone, kept, how) => {
           // Roles unchecked in Accept all stay in the list.
           const going = approving.targets.filter((_, i) => kept[i]);
-          const zoneOf: Record<string, string | null> = {};
-          const shiftOf: Record<string, string> = {};
-          for (const t of going) {
-            if (t.shift && zone === undefined) shiftOf[t.c.id] = t.shift;
-            const to = zone === undefined ? t.groupId : zone;
-            if (to) zoneOf[t.c.id] = to;
-            // No zone has a place for them: they count as kept without one. Everyone else,
-            // also after a role change, waits for a zone.
-            else if (t.noZone && !change) zoneOf[t.c.id] = null;
-          }
+          // "Accept" joins them without a zone: they wait for one in Joined.
+          const { zoneOf, shiftOf } = acceptPlacement(
+            going.map((t) => ({
+              id: t.c.id,
+              groupId: t.groupId,
+              shift: t.shift,
+              noZone: t.noZone,
+            })),
+            zone,
+            how,
+            !!change,
+          );
           approve(
             going.map((t) => t.c.id),
             {

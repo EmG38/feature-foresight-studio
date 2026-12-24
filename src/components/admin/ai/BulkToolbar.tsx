@@ -21,6 +21,8 @@ interface PendingActions {
   kind: "pending";
   /** Opens the Accept pop-up. */
   onAccept: () => void;
+  /** "Accept and assign" when the selection is going into zones. */
+  acceptLabel?: string;
   onReject: (reason: string) => void;
 }
 
@@ -68,7 +70,7 @@ export function BulkToolbar(props: Props) {
       {props.kind === "pending" ? (
         <>
           <ActionButton variant="success-outline" off={off} onClick={props.onAccept}>
-            Accept
+            {props.acceptLabel ?? "Accept"}
           </ActionButton>
           <ActionButton variant="danger-outline" off={off} onClick={() => setPopup("reject")}>
             Reject

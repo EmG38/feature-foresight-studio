@@ -19,6 +19,7 @@ import {
 import { applicants, crew } from "@/lib/crew-match/copy";
 import { READY_SCORE, applicantMeta } from "@/lib/crew-match/score";
 import { Select, type Option } from "./Select";
+import { acceptWords, type AcceptMode } from "@/lib/crew-match/accept-mode";
 
 export interface ApproveTarget {
   c: Candidate;
@@ -58,7 +59,13 @@ interface Props {
    * zone: the picked zone's id, null for "No zone yet", undefined when everyone keeps their own
    * suggested zone (or there was nothing to pick).
    */
-  onApprove: (change: RoleChange | null, zone: string | null | undefined, kept: boolean[]) => void;
+  onApprove: (
+    change: RoleChange | null,
+    zone: string | null | undefined,
+    kept: boolean[],
+    /** Zone flows: "assign" joins them with a zone, "accept" without one. */
+    mode: AcceptMode,
+  ) => void;
 }
 
 const NO_ZONE = "none";
@@ -123,8 +130,14 @@ export function ApproveDialog({
   // Accept all / Assign all: a role (or a zone's role) can be unchecked to leave it out this time.
   const [skip, setSkip] = useState<Set<string>>(new Set());
   const byZone = last2.targets.some((t) => t.zone);
+  // Accepting people the AI suggested for a zone: "Accept and assign" (the default) or "Accept",
+  // which joins them without a zone and lists them by role instead.
+  const [acceptMode, setAcceptMode] = useState<AcceptMode>("assign");
+  const zoneFlow = byZone && last2.variant !== "place";
+  const assigning = zoneFlow && acceptMode === "assign";
+  const listByZone = zoneFlow ? assigning : byZone;
   const keys = last2.targets.map((t) =>
-    summaryKey({ zone: t.zone, role: t.role, shift: shiftOfTarget(t) }, byZone),
+    summaryKey({ zone: t.zone, role: t.role, shift: shiftOfTarget(t) }, listByZone),
   );
   const kept = last2.targets.map((_, i) => !pickFrom || !skip.has(keys[i]!));
   const shown = { ...last2, targets: last2.targets.filter((_, i) => kept[i]) };
@@ -147,6 +160,7 @@ export function ApproveDialog({
       setZone(firstZone);
       setDone(false);
       setSkip(new Set());
+      setAcceptMode("assign");
     }
     // Only when it opens: the targets are a new list on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -165,7 +179,7 @@ export function ApproveDialog({
   const change = mode === "change" && role && shift ? { role, shift } : null;
   const newRole = mode === "change" && role ? role : undefined;
   const choices =
-    zones && shown.variant !== "place"
+    zones && shown.variant !== "place" && !(zoneFlow && !assigning)
       ? zoneOptions(
           zones,
           shown.targets.map((t) => newRole ?? t.role),
@@ -201,7 +215,8 @@ export function ApproveDialog({
       options={[
         ...(ownZone ? [{ value: OWN_ZONE, label: "Suggested zones" }] : []),
         ...choices,
-        { value: NO_ZONE, label: laterLabel },
+        // In the zone flows "Accept" is the way to join without a zone.
+        ...(zoneFlow ? [] : [{ value: NO_ZONE, label: laterLabel }]),
       ]}
       onChange={setZone}
     />
@@ -230,6 +245,8 @@ export function ApproveDialog({
           : `Accept ${who}?`;
   const many = !single && n > 0 && !checking;
   // Many people: a summary table and one plain line replace the description.
+  const words = acceptWords(assigning ? "assign" : "accept", n);
+  const verb = place ? "Assign" : words.verb;
   const plainLine = place
     ? "They'll be notified after you assign. You can change zones later."
     : `${ACCEPT_NOTICE} You can change roles later.`;
@@ -260,11 +277,13 @@ export function ApproveDialog({
       }
       medium={many || !!pickFrom}
       description={description}
-      confirmLabel={`${place ? "Assign" : "Accept"}${pickFrom ? ` ${n}` : ""}`}
+      confirmLabel={`${verb}${pickFrom ? ` ${n}` : ""}`}
       confirmOff={
         n === 0
           ? pickFrom && last2.targets.length > 0
-            ? `Select at least one ${byZone ? "zone" : "role"}`
+            ? zoneFlow
+              ? words.none
+              : `Select at least one ${byZone ? "zone" : "role"}`
             : `Choose who to ${place ? "assign" : "accept"}`
           : ready
             ? undefined
@@ -277,6 +296,7 @@ export function ApproveDialog({
           change,
           !choices || pick === OWN_ZONE ? undefined : pick === NO_ZONE ? null : pick,
           kept,
+          zoneFlow && !assigning ? "accept" : "assign",
         );
         setDone(true);
         fireConfetti();
@@ -289,32 +309,62 @@ export function ApproveDialog({
                 title: `${crew(n)} placed in zones`,
                 text: "They've been notified of their zone.",
               }
-            : {
-                title: `${applicants(n)} accepted`,
-                text: `${n === 1 ? "Contract" : "Contracts"} sent. ${zoneName ? `Now in ${zoneName}.` : "Now in Joined."}`,
-              }
+            : zoneFlow
+              ? {
+                  title: words.done,
+                  text: `${n === 1 ? "Contract" : "Contracts"} sent. ${assigning ? (zoneName ? `Now in ${zoneName}.` : "Now in their zones.") : "Assign them to zones in Joined."}`,
+                }
+              : {
+                  title: `${applicants(n)} accepted`,
+                  text: `${n === 1 ? "Contract" : "Contracts"} sent. ${zoneName ? `Now in ${zoneName}.` : "Now in Joined."}`,
+                }
       }
     >
-      {(pickFrom || many || shown.allowChange || choices) && (
+      {(pickFrom || many || shown.allowChange || choices || zoneFlow) && (
         <div className="flex flex-col gap-4">
+          {zoneFlow && (
+            <AcceptModes
+              value={acceptMode}
+              onChange={(m) => {
+                setAcceptMode(m);
+                // Everyone is checked again, so the total stays the same.
+                setSkip(new Set());
+              }}
+            />
+          )}
           {pickFrom && (
             <div className="flex flex-col gap-4">
               {/* Fixed height and even-width digits: ticking a box never moves anything. */}
               <p className="h-7 text-center text-[21px] font-semibold leading-7 tabular-nums text-[#121212]">
                 {n === 0 && last2.targets.length > 0
-                  ? `Select at least one ${byZone ? "zone" : "role"}`
+                  ? zoneFlow
+                    ? words.none
+                    : `Select at least one ${byZone ? "zone" : "role"}`
                   : n === 0
                     ? place
                       ? "Choose who to assign"
                       : "Choose who to accept"
                     : place
                       ? `${crew(n)} will be assigned`
-                      : `${applicants(n)} will be accepted`}
+                      : words.headline}
               </p>
             </div>
           )}
           {checking ? (
-            <Summary targets={last2.targets} place={place} skip={skip} onSkip={setSkip} />
+            <Summary
+              // Accept: listed by role and shift, as zones don't matter here.
+              targets={
+                zoneFlow && !assigning
+                  ? last2.targets.map((t) => ({ ...t, zone: undefined }))
+                  : last2.targets
+              }
+              place={place}
+              skip={skip}
+              onSkip={setSkip}
+              // Zone flows: no "All suggested" row; everyone starts checked. A fixed height, so
+              // switching between zones and roles doesn't move the pop-up.
+              plain={zoneFlow}
+            />
           ) : (
             many && <Summary targets={going} place={place} />
           )}
@@ -383,11 +433,14 @@ function Summary({
   place = false,
   skip,
   onSkip,
+  plain = false,
 }: {
   targets: ApproveTarget[];
   place?: boolean;
   skip?: Set<string>;
   onSkip?: (s: Set<string>) => void;
+  /** No "All" row, and a fixed height. */
+  plain?: boolean;
 }) {
   const byZone = targets.some((t) => t.zone);
   const groups = summarize(
@@ -430,24 +483,31 @@ function Summary({
   const row = "flex h-12 cursor-pointer items-center gap-3 px-3";
   return (
     <div className="overflow-hidden rounded-xl border border-[#EAECF0] text-left">
-      <label className={cn(row, "border-b border-[#EAECF0] bg-[#F9FAFB]")}>
-        <input
-          type="checkbox"
-          aria-label="Select all"
-          ref={(el) => {
-            if (el) el.indeterminate = onCount > 0 && onCount < all.length;
-          }}
-          checked={onCount === all.length}
-          onChange={() => toggle(all, onCount < all.length)}
-          className="h-4 w-4 shrink-0 accent-primary"
-        />
-        <span className="flex-1 text-sm font-medium text-[#121212]">All {who}</span>
-        <span className="w-12 text-right text-sm font-semibold tabular-nums text-[#121212]">
-          {total}
-        </span>
-      </label>
+      {!plain && (
+        <label className={cn(row, "border-b border-[#EAECF0] bg-[#F9FAFB]")}>
+          <input
+            type="checkbox"
+            aria-label="Select all"
+            ref={(el) => {
+              if (el) el.indeterminate = onCount > 0 && onCount < all.length;
+            }}
+            checked={onCount === all.length}
+            onChange={() => toggle(all, onCount < all.length)}
+            className="h-4 w-4 shrink-0 accent-primary"
+          />
+          <span className="flex-1 text-sm font-medium text-[#121212]">All {who}</span>
+          <span className="w-12 text-right text-sm font-semibold tabular-nums text-[#121212]">
+            {total}
+          </span>
+        </label>
+      )}
       {/* About six rows tall; a longer list scrolls inside, so the pop-up never changes size. */}
-      <ul className="max-h-[288px] divide-y divide-[#EAECF0] overflow-y-auto">
+      <ul
+        className={cn(
+          "divide-y divide-[#EAECF0] overflow-y-auto",
+          plain ? "h-[288px]" : "max-h-[288px]",
+        )}
+      >
         {rows.map((g) => {
           const keys = g.lines.map((l) => l.key);
           const on = keys.every((k) => !off.has(k));
@@ -487,6 +547,39 @@ function Summary({
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+/** Accept and assign (the default) or Accept only, each with one muted line. */
+function AcceptModes({
+  value,
+  onChange,
+}: {
+  value: AcceptMode;
+  onChange: (m: AcceptMode) => void;
+}) {
+  const options = [
+    ["assign", "Accept and assign to zones", "They join and get their zone now."],
+    ["accept", "Accept only", "They join without a zone. Assign them later in Joined."],
+  ] as const;
+  return (
+    <div className="flex flex-col gap-3 text-left" role="radiogroup" aria-label="How to accept">
+      {options.map(([v, label, line]) => (
+        <label key={v} className="flex cursor-pointer items-start gap-2.5">
+          <input
+            type="radio"
+            name="accept-mode"
+            checked={value === v}
+            onChange={() => onChange(v)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
+          />
+          <span className="flex flex-col">
+            <span className="text-sm font-medium leading-5 text-[#121212]">{label}</span>
+            <span className="text-xs leading-4 text-neutral-muted">{line}</span>
+          </span>
+        </label>
+      ))}
     </div>
   );
 }
