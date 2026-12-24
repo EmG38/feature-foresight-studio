@@ -66,7 +66,7 @@ describe("New applicants (fewer than 5 events)", () => {
     }
   });
 
-  it("shows New in place of the score for 0 events, and Under 5 events for 1–4", () => {
+  it("shows New in place of the score for 0 events, and a blue score with a sprout for 1–4", () => {
     const brand = ids(200).find(isBrandNew)!;
     const few = ids(200).find((id) => pastEvents(id) >= 1 && pastEvents(id) <= 4)!;
     const old = ids(200).find((id) => pastEvents(id) >= 5)!;
@@ -76,11 +76,11 @@ describe("New applicants (fewer than 5 events)", () => {
     cleanup();
     render(<TierChip c={{ id: few, name: "B", score: 77 } as never} />);
     expect(screen.getByText("77")).toBeTruthy();
-    expect(screen.getByText("Under 5 events")).toBeTruthy();
+    expect(screen.getAllByLabelText(/Worked fewer than 5 events/).length).toBeGreaterThan(0);
     cleanup();
     render(<TierChip c={{ id: old, name: "C", score: 66 } as never} />);
     expect(screen.getByText("66")).toBeTruthy();
-    expect(screen.queryByText("Under 5 events")).toBeNull();
+    expect(screen.queryAllByLabelText(/Worked fewer than 5 events/)).toHaveLength(0);
   });
 
   it("reject by score skips people without a score and counts new ones", () => {
