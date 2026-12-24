@@ -59,7 +59,7 @@ export function NewChip({ className }: { className?: string }) {
 function EventsTag() {
   return (
     <span
-      className="text-xs text-neutral-muted"
+      className="whitespace-nowrap text-xs text-neutral-muted"
       title={`New applicant: fewer than ${NEW_UNDER} past events`}
     >
       Under {NEW_UNDER} events
