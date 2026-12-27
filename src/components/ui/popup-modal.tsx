@@ -21,6 +21,8 @@ interface Props {
   /** 560px: room for a summary table. */
   medium?: boolean;
   title: string;
+  /** One grey line right under the title, in the header (who the pop-up is about). */
+  subtitle?: string;
   /** Under the title, above the divider: a ProfileCard or a "You are about to…" line. */
   lead?: ReactNode;
   /** The line between the lead and the rest. */
@@ -52,6 +54,7 @@ export function PopupModal({
   wide = false,
   medium = false,
   title,
+  subtitle,
   lead,
   divider = true,
   description,
@@ -71,6 +74,12 @@ export function PopupModal({
         <DialogOverlay className="bg-black/70" />
         <DialogPrimitive.Content
           {...(description ? {} : { "aria-describedby": undefined })}
+          // Focus the pop-up itself on open, so no field or button starts with a ring. Tab moves
+          // into it, and keyboard focus still shows the ring.
+          onOpenAutoFocus={(e: Event) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement | null)?.focus();
+          }}
           className={cn(
             "fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl outline-none duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
             wide && !success
@@ -108,6 +117,9 @@ export function PopupModal({
                     <DialogPrimitive.Title className="mt-3 text-lg font-semibold leading-7 text-[#121212]">
                       {title}
                     </DialogPrimitive.Title>
+                    {subtitle && (
+                      <p className="mt-1 text-sm leading-5 text-[#64748B]">{subtitle}</p>
+                    )}
                   </div>
                   {lead && <div className="mt-4">{lead}</div>}
                   {divider ? (
@@ -132,7 +144,8 @@ export function PopupModal({
                       type="button"
                       className={cn(
                         "rounded-[4px]",
-                        !cancelText && "border-[#94A3B8] text-[#121212]",
+                        !cancelText &&
+                          "border-[#94A3B8] bg-transparent text-[#121212] focus-visible:ring-[#94A3B8]",
                       )}
                       onClick={onCancel ?? onClose}
                     >

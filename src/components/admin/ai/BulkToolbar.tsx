@@ -15,6 +15,7 @@ import { openSlots, type Candidate, type Role, type ZoneGroup } from "@/lib/crew
 import { EditRoleDialog, type RoleChange } from "./ApproveDialog";
 import { RejectDialog } from "./RejectDialog";
 import { MENU } from "./RowMenu";
+import { RadioDot } from "@/components/ui/option-radio";
 import { useTagPopup } from "./useTagPopup";
 
 interface PendingActions {
@@ -332,13 +333,11 @@ export function AssignDialog({
               pick === o.id ? "border-primary bg-primary-subtle/60" : "border-border",
             )}
           >
-            <input
-              type="radio"
+            <RadioDot
               name="assign-zone"
               checked={pick === o.id}
-              disabled={o.disabled}
+              disabled={!!o.disabled}
               onChange={() => setPick(o.id)}
-              className="mt-0.5 h-4 w-4 accent-primary"
             />
             <span>
               <span className="block font-medium">{o.label}</span>

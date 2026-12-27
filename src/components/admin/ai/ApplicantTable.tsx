@@ -160,6 +160,7 @@ function Row({
           onOpenChange={setDetailsOpen}
           candidate={c}
           role={role}
+          shift={shift}
           zone={zone}
         />
       </td>

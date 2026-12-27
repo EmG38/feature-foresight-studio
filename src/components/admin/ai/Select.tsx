@@ -14,6 +14,7 @@ export function Select({
   value,
   options,
   onChange,
+  disabled = false,
 }: {
   label: string;
   /** Also show the label above the field. */
@@ -21,6 +22,7 @@ export function Select({
   value: string;
   options: readonly (string | Option)[];
   onChange: (v: string) => void;
+  disabled?: boolean;
 }) {
   return (
     <label className="block">
@@ -31,8 +33,9 @@ export function Select({
         <select
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          disabled={disabled}
           className={cn(
-            "h-10 w-full appearance-none rounded-lg border border-border bg-background px-4 pr-9 text-sm outline-none focus:border-primary",
+            "h-10 w-full appearance-none rounded-lg border border-[#E2E8F0] bg-background px-4 pr-9 text-sm outline-none focus:border-primary disabled:cursor-not-allowed disabled:bg-[#F8FAFC] disabled:opacity-60",
             !value && "text-neutral-subtle",
           )}
         >

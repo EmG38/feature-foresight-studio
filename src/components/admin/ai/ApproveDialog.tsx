@@ -21,6 +21,7 @@ import { READY_SCORE, applicantMeta } from "@/lib/crew-match/score";
 import { Select, type Option } from "./Select";
 import { acceptWords, type AcceptMode } from "@/lib/crew-match/accept-mode";
 import { NewShareNote } from "./NewShare";
+import { OptionGroup, OptionRadio } from "@/components/ui/option-radio";
 
 export interface ApproveTarget {
   c: Candidate;
@@ -211,7 +212,8 @@ export function ApproveDialog({
   const zoneField = choices && (
     <Select
       label="Zone"
-      showLabel
+      // Under "Accept and assign to zones", the group's own "Zone" label already names it.
+      showLabel={!zoneFlow}
       value={zoneOk ? pick : ""}
       options={[
         ...(ownZone ? [{ value: OWN_ZONE, label: "Suggested zones" }] : []),
@@ -331,7 +333,9 @@ export function ApproveDialog({
                 // Everyone is checked again, so the total stays the same.
                 setSkip(new Set());
               }}
-            />
+            >
+              {!pickFrom && zoneField}
+            </AcceptModes>
           )}
           {pickFrom && (
             <div className="flex flex-col gap-4">
@@ -370,40 +374,37 @@ export function ApproveDialog({
             many && <Summary targets={going} place={place} />
           )}
           {shown.allowChange && (
-            <div className="flex flex-col gap-3" role="radiogroup">
-              {(
-                [
-                  ["same", "Keep requested role"],
-                  ["change", "Change role"],
-                ] as const
-              ).map(([v, label]) => (
-                <label key={v} className="flex cursor-pointer items-center gap-2.5">
-                  <input
-                    type="radio"
-                    name="approve-mode"
-                    checked={mode === v}
-                    onChange={() => setMode(v)}
-                    className="h-4 w-4 accent-primary"
+            <div className={cn(zoneFlow && "mt-2")}>
+              <OptionGroup label="Role">
+                <OptionRadio
+                  name="approve-mode"
+                  checked={mode === "same"}
+                  onChange={() => setMode("same")}
+                  label="Keep requested role"
+                  help="Keep the role they applied for."
+                />
+                <OptionRadio
+                  name="approve-mode"
+                  checked={mode === "change"}
+                  onChange={() => setMode("change")}
+                  label="Change role"
+                  help="Pick another role and shift."
+                >
+                  <RoleFields
+                    from={roles}
+                    role={role}
+                    shift={shift}
+                    onRole={setRole}
+                    onShift={setShift}
+                    disabled={mode !== "change"}
+                    zone={zoneOk ? zoneName : undefined}
                   />
-                  <span className={mode === v ? "text-foreground" : "text-neutral-muted"}>
-                    {label}
-                  </span>
-                </label>
-              ))}
+                </OptionRadio>
+              </OptionGroup>
             </div>
           )}
-          {mode === "change" && (
-            <RoleFields
-              from={roles}
-              role={role}
-              shift={shift}
-              onRole={setRole}
-              onShift={setShift}
-              zoneField={zoneField}
-              zone={zoneOk ? zoneName : undefined}
-            />
-          )}
-          {mode === "same" && !pickFrom && zoneField}
+          {/* Zone flows show the zone under "Accept and assign to zones". */}
+          {!zoneFlow && !pickFrom && zoneField}
           {/* Notes last, just above the buttons: they read as the check before you confirm. */}
           {/* The event's 15% new applicants rule, counting who this accepts. */}
           {!place && n > 0 && <NewShareNote adding={shown.targets.map((t) => t.c.id)} />}
@@ -558,32 +559,32 @@ function Summary({
 function AcceptModes({
   value,
   onChange,
+  children,
 }: {
   value: AcceptMode;
   onChange: (m: AcceptMode) => void;
+  /** The zone field, under "Accept and assign to zones". */
+  children?: ReactNode;
 }) {
-  const options = [
-    ["assign", "Accept and assign to zones", "They join and get their zone now."],
-    ["accept", "Accept only", "They join without a zone. Assign them later in Joined."],
-  ] as const;
   return (
-    <div className="flex flex-col gap-3 text-left" role="radiogroup" aria-label="How to accept">
-      {options.map(([v, label, line]) => (
-        <label key={v} className="flex cursor-pointer items-start gap-2.5">
-          <input
-            type="radio"
-            name="accept-mode"
-            checked={value === v}
-            onChange={() => onChange(v)}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-primary"
-          />
-          <span className="flex flex-col">
-            <span className="text-sm font-medium leading-5 text-[#121212]">{label}</span>
-            <span className="text-xs leading-4 text-neutral-muted">{line}</span>
-          </span>
-        </label>
-      ))}
-    </div>
+    <OptionGroup label="Zone">
+      <OptionRadio
+        name="accept-mode"
+        checked={value === "assign"}
+        onChange={() => onChange("assign")}
+        label="Accept and assign to zones"
+        help="They join and get their zone now."
+      >
+        {value === "assign" ? children : undefined}
+      </OptionRadio>
+      <OptionRadio
+        name="accept-mode"
+        checked={value === "accept"}
+        onChange={() => onChange("accept")}
+        label="Accept only"
+        help="They join without a zone. Assign them later in Joined."
+      />
+    </OptionGroup>
   );
 }
 
@@ -596,6 +597,7 @@ function RoleFields({
   onShift,
   zoneField,
   zone,
+  disabled = false,
 }: {
   from: Role[];
   role: Role | "";
@@ -606,6 +608,8 @@ function RoleFields({
   zoneField?: ReactNode;
   /** Its choice, for the summary. */
   zone?: string | null | undefined;
+  /** Shown but off until its option is picked. */
+  disabled?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-4">
@@ -614,10 +618,17 @@ function RoleFields({
         value={role}
         options={ROLES}
         onChange={(v) => onRole(v as Role)}
+        disabled={disabled}
       />
-      <Select label="Select shift" value={shift} options={SHIFTS} onChange={onShift} />
+      <Select
+        label="Select shift"
+        value={shift}
+        options={SHIFTS}
+        onChange={onShift}
+        disabled={disabled}
+      />
       {zoneField}
-      {role && shift && (
+      {!disabled && role && shift && (
         <div>
           <p className="flex flex-wrap items-center gap-2 text-sm text-[#344054]">
             {from.length === 1 ? from[0] : "Current roles"}
