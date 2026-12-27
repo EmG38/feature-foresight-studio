@@ -1,4 +1,4 @@
-import { AlertTriangle, Info, UserPlus } from "lucide-react";
+import { AlertTriangle, Info } from "lucide-react";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { chipClass, type ChipTone } from "@/components/admin/Chip";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -34,7 +34,7 @@ const BRAND_NEW = "Brand new: no past events yet, so no score.";
 
 /**
  * The one score chip, for every applicant: the AI mark on the left, the score (or "New" when
- * there is none yet), and for new applicants the new-person mark on the right, in light blue.
+ * there is none yet). New applicants' chips are light blue, with a tooltip saying how new.
  * Experienced people keep the colour of their score.
  */
 export function ScoreChip({
@@ -49,25 +49,24 @@ export function ScoreChip({
   const band = score != null ? bandOf(score) : "review";
   const isNew = kind !== "old";
   const tip = kind === "new" ? BRAND_NEW : UNDER_5;
-  return (
+  const chip = (
     <span className={cn(chipClass(BAND_TONE[band], className), "score-chip", isNew && NEW_TONE)}>
       <ScoringSpark className="h-3 w-3" />
       {kind === "new" ? "New" : (score ?? "–")}
-      {isNew && (
-        <TooltipProvider delayDuration={150}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span role="img" tabIndex={-1} aria-label={tip} className="inline-flex">
-                <UserPlus className="h-3 w-3" />
-              </span>
-            </TooltipTrigger>
-            <TooltipContent className="max-w-64 bg-neutral-950 px-3 py-2 leading-4 text-white">
-              {tip}
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      )}
+      {isNew && <span className="sr-only">. {tip}</span>}
     </span>
+  );
+  if (!isNew) return chip;
+  // The blue says "new"; the tooltip says how new.
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>{chip}</TooltipTrigger>
+        <TooltipContent className="max-w-64 bg-neutral-950 px-3 py-2 leading-4 text-white">
+          {tip}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 

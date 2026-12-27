@@ -1,4 +1,3 @@
-import { UserPlus } from "lucide-react";
 import { PopupModal } from "@/components/ui/popup-modal";
 import type { Candidate, Role, ZoneGroup } from "@/lib/crew-match/data";
 import { bandOf, scoreBreakdown } from "@/lib/crew-match/score";
@@ -53,7 +52,6 @@ export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, 
                   title={`Worked fewer than ${NEW_UNDER} events`}
                   className="inline-flex h-6 items-center gap-1 rounded-pill bg-[#E0F2FE] px-2 text-xs font-medium text-[#0369A1]"
                 >
-                  <UserPlus className="h-3 w-3" />
                   Fewer than {NEW_UNDER} events
                 </span>
               )}
