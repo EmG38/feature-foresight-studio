@@ -81,7 +81,7 @@ export function PopupModal({
             (tone === "ai" || success) && "ai-modal",
           )}
         >
-          <div className="flex max-h-[calc(100vh-48px)] flex-col overflow-hidden rounded-2xl bg-background text-sm">
+          <div className="flex max-h-[calc(100vh-48px)] flex-col overflow-hidden rounded-2xl bg-background text-sm shadow-[0_8px_15px_#1219351f]">
             {success ? (
               <div className="p-8">
                 <SuccessState {...success} onDone={onClose} />
@@ -100,18 +100,18 @@ export function PopupModal({
                       )}
                     >
                       {tone === "ai" ? (
-                        <ScoringSpark className="h-7 w-7" />
+                        <ScoringSpark className="h-8 w-8" />
                       ) : (
                         <AlertCircle className="h-9 w-9" />
                       )}
                     </span>
-                    <DialogPrimitive.Title className="mt-3 text-lg font-semibold leading-7">
+                    <DialogPrimitive.Title className="mt-3 text-lg font-semibold leading-7 text-[#121212]">
                       {title}
                     </DialogPrimitive.Title>
                   </div>
                   {lead && <div className="mt-4">{lead}</div>}
                   {divider ? (
-                    <div className="my-4 h-px bg-border" />
+                    <div className="my-4 h-px bg-[#FAFAFA]" />
                   ) : (
                     (description || children) && <div className="h-4" />
                   )}
@@ -130,6 +130,10 @@ export function PopupModal({
                     <Button
                       variant={cancelText ? "brand-text" : "neutral"}
                       type="button"
+                      className={cn(
+                        "rounded-[4px]",
+                        !cancelText && "border-[#94A3B8] text-[#121212]",
+                      )}
                       onClick={onCancel ?? onClose}
                     >
                       {cancelLabel ?? (onConfirm ? "Cancel" : "Close")}
@@ -139,7 +143,7 @@ export function PopupModal({
                         <Button
                           variant={tone === "danger" ? "danger" : "brand"}
                           type="button"
-                          className="w-full"
+                          className="w-full rounded-[4px]"
                           disabled={!!confirmOff}
                           onClick={onConfirm}
                         >
