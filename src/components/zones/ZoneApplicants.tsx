@@ -237,6 +237,7 @@ export function ZoneApplicants({ zone }: { zone: PlanZone }) {
           dsToast(
             "success",
             `${ids.length} ${ids.length === 1 ? "user has" : "users have"} been assigned to the zone successfully.`,
+            { duration: Infinity },
           );
         }}
       />
@@ -252,7 +253,9 @@ export function ZoneApplicants({ zone }: { zone: PlanZone }) {
         onPick={(id) => {
           setSupervisor(id);
           setPickingSupervisor(false);
-          dsToast("success", "Supervisor has been assigned to the zone successfully.");
+          dsToast("success", "Supervisor has been assigned to the zone successfully.", {
+            duration: Infinity,
+          });
         }}
       />
       <PopupModal
@@ -273,7 +276,9 @@ export function ZoneApplicants({ zone }: { zone: PlanZone }) {
         onConfirm={() => {
           if (leaving) unassign([leaving.id]);
           setLeaving(null);
-          dsToast("success", "1 user has been unassigned from the zone successfully.");
+          dsToast("success", "1 user has been unassigned from the zone successfully.", {
+            duration: Infinity,
+          });
         }}
       >
         <Note>
@@ -294,7 +299,9 @@ export function ZoneApplicants({ zone }: { zone: PlanZone }) {
         onConfirm={() => {
           setSupervisor(undefined);
           setSupervisorLeaving(false);
-          dsToast("success", "Supervisor has been unassigned from the zone successfully.");
+          dsToast("success", "Supervisor has been unassigned from the zone successfully.", {
+            duration: Infinity,
+          });
         }}
       >
         <div className="flex flex-col gap-2">

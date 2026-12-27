@@ -7,8 +7,11 @@ import { DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { cn } from "@/lib/utils";
 
-/** How long the success check stays up before the pop-up closes itself. */
-export const SUCCESS_MS = 1400;
+/**
+ * The pop-up closes as soon as an action succeeds; the success message that stays until you
+ * close it (the "Request success" toast) says what happened. No delay any more.
+ */
+export const SUCCESS_MS = 0;
 
 interface Props {
   open: boolean;
@@ -40,7 +43,7 @@ interface Props {
   /** Why the main button is off: shown as its tooltip. */
   confirmOff?: string | undefined;
   onConfirm?: () => void;
-  /** When set, the pop-up shows the animated check and closes itself after SUCCESS_MS. */
+  /** When set, the action is done: the pop-up closes, and the toast says what happened. */
   success?: { title: string; text: string } | null;
   /** Its own buttons in place of Cancel and Confirm (a walkthrough's Skip, Back and Next). */
   footer?: ReactNode;
@@ -175,37 +178,13 @@ export function PopupModal({
   );
 }
 
-function SuccessState({
-  title,
-  text,
-  onDone,
-}: {
-  title: string;
-  text: string;
-  onDone: () => void;
-}) {
+function SuccessState({ onDone }: { title: string; text: string; onDone: () => void }) {
   useEffect(() => {
-    const t = window.setTimeout(onDone, SUCCESS_MS);
-    return () => window.clearTimeout(t);
+    onDone();
     // Runs once per success; onDone is a new function on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return (
-    <div role="status" className="flex flex-col items-center py-6 text-center">
-      <span className="ai-success-ring">
-        <svg viewBox="0 0 80 80" className="h-20 w-20" fill="none" aria-hidden="true">
-          <circle className="ai-success-circle" cx="40" cy="40" r="36" pathLength={1} />
-          <path className="ai-success-check" d="M25 41.5 35.5 52 56 30" pathLength={1} />
-        </svg>
-      </span>
-      <DialogPrimitive.Title className="mt-5 text-lg font-semibold leading-7">
-        {title}
-      </DialogPrimitive.Title>
-      <DialogPrimitive.Description className="mt-1 text-sm text-neutral-muted">
-        {text}
-      </DialogPrimitive.Description>
-    </div>
-  );
+  return null;
 }
 
 /** Grey card naming the one person a pop-up is about. */

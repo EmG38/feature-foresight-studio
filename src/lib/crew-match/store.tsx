@@ -122,7 +122,8 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
   const notify = (message: string, prev: Snapshot, description?: string) =>
     dsToast("success", message, {
       description,
-      duration: 6000,
+      // Stays until it's closed, so there's time to read what happened.
+      duration: Infinity,
       action: { label: "Undo", onClick: () => restore(prev) },
     });
   /** After a pop-up that shows its own success check: the toast follows once that pop-up closes. */
