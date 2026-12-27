@@ -340,23 +340,27 @@ export function ApproveDialog({
               {!pickFrom && zoneField}
             </AcceptModes>
           )}
-          {checking ? (
-            <Summary
-              // Accept: listed by role and shift, as zones don't matter here.
-              targets={
-                zoneFlow && !assigning
-                  ? last2.targets.map((t) => ({ ...t, zone: undefined }))
-                  : last2.targets
-              }
-              place={place}
-              skip={skip}
-              onSkip={setSkip}
-              // Zone flows: no "All suggested" row; everyone starts checked. A fixed height, so
-              // switching between zones and roles doesn't move the pop-up.
-              plain={zoneFlow || place}
-            />
-          ) : (
-            many && <Summary targets={going} place={place} />
+          {checking && (
+            // Its own titled group, like Zone and Role.
+            <div className={cn("flex flex-col text-left", zoneFlow && "mt-2")}>
+              <span className="mb-2 text-sm font-medium leading-5 text-[#64748B]">
+                {(zoneFlow ? assigning : byZone) ? "Zones" : "Roles"}
+              </span>
+              <Summary
+                // Accept: listed by role and shift, as zones don't matter here.
+                targets={
+                  zoneFlow && !assigning
+                    ? last2.targets.map((t) => ({ ...t, zone: undefined }))
+                    : last2.targets
+                }
+                place={place}
+                skip={skip}
+                onSkip={setSkip}
+                // Zone flows: no "All suggested" row; everyone starts checked. A fixed height, so
+                // switching between zones and roles doesn't move the pop-up.
+                plain={zoneFlow || place}
+              />
+            </div>
           )}
           {shown.allowChange && (
             <div className={cn(zoneFlow && "mt-2")}>
