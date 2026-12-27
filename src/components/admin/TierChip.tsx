@@ -143,6 +143,13 @@ export function ScoreHeading() {
                   </span>
                 </li>
               ))}
+              {/* The same blue as the New and under-5 chips. */}
+              <li className="flex items-center gap-2">
+                <span className="h-3 w-3 shrink-0 rounded-pill bg-[#0369A1]" />
+                <span>
+                  <strong className="font-medium">New.</strong> Fewer than {NEW_UNDER} events.
+                </span>
+              </li>
             </ul>
           </TooltipContent>
         </Tooltip>
