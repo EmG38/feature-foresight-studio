@@ -44,7 +44,7 @@ const LEGEND: Record<CellStatus, string> = {
 };
 /** Keep in step with the widths of the first and last column and the gap between cells. */
 const FIRST = 96;
-const LAST = 60;
+const LAST = 80;
 const GAP = 4;
 const EXPAND_MS = 220;
 
@@ -215,7 +215,7 @@ function Cell({
         }${gap ? `, ${gap} still needed` : ""}. ${meaning}`}
         onClick={onClick}
         className={cn(
-          "flex h-14 w-full items-center justify-center gap-1 rounded-lg border-2 text-base font-semibold leading-5 tabular-nums transition-[background-color,border-color,opacity]",
+          "flex h-14 w-full items-center justify-center gap-1 whitespace-nowrap rounded-lg border-2 px-2 text-[13px] font-medium leading-5 tabular-nums transition-[background-color,border-color,opacity]",
           CELL[status],
           active ? "border-primary" : "border-transparent",
           cell.dim && !active && "opacity-35",
@@ -232,8 +232,8 @@ function Total({ cells, strong = false }: { cells: BoardCell[]; strong?: boolean
   return (
     <td
       className={cn(
-        "py-2 text-center tabular-nums",
-        strong ? "font-semibold" : "text-neutral-muted",
+        "whitespace-nowrap py-2 text-center text-[13px] font-medium leading-5 tabular-nums",
+        !strong && "text-neutral-muted",
       )}
     >
       {cells.reduce((n, c) => n + Math.min(c.filled, c.quota), 0)}/
