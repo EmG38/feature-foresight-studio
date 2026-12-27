@@ -47,8 +47,7 @@ export function NewShareLine() {
     >
       <Info className="h-4 w-4 shrink-0 text-[#0284C7]" />
       <p className="min-w-0 truncate tabular-nums">
-        15% of the event&apos;s accepted applicants must be new applicants (fewer than {NEW_UNDER}{" "}
-        events).
+        We recommend that about 15% of accepted applicants are new (fewer than {NEW_UNDER} events).
       </p>
     </div>
   );

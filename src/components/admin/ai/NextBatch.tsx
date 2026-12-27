@@ -1,6 +1,6 @@
 import { Sparkles } from "lucide-react";
 import { ActionButton } from "@/components/ui/why-off";
-import { BATCH, nextOff, nextSize } from "@/lib/crew-match/batch";
+import { nextOff, nextSize } from "@/lib/crew-match/batch";
 
 /**
  * Under every role's table in AI mode, always shown. "Suggest next N" brings the next batch,
@@ -39,7 +39,7 @@ export function NextBatch({
       </p>
       <div className="flex items-center gap-2">
         <ActionButton variant="brand-outline" off={off} onClick={() => onNext(n)}>
-          <Sparkles className="h-4 w-4" /> Suggest next {n || BATCH}
+          <Sparkles className="h-4 w-4" /> Suggest next batch
         </ActionButton>
       </div>
     </div>
