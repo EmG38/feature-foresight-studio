@@ -126,6 +126,11 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
       duration: Infinity,
       action: { label: "Undo", onClick: () => restore(prev) },
     });
+  /**
+   * Accepting ends in the success pop-up (title, what happened, Done), so there's no toast as
+   * well. Kept as a call so each accept still says, in one place, what it would report.
+   */
+  const acceptedNote = (..._args: Parameters<typeof notify>) => undefined;
   /** After a pop-up that shows its own success check: the toast follows once that pop-up closes. */
   const notifyAfterPopup = (...args: Parameters<typeof notify>) =>
     window.setTimeout(() => notify(...args), SUCCESS_MS);
@@ -138,9 +143,9 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setPending(r.pending);
     setJoined((j) => [...r.joined, ...j]);
     if (r.joined.length === 1)
-      notify(`${r.joined[0]!.candidate.name} accepted`, prev, r.joined[0]!.role);
+      acceptedNote(`${r.joined[0]!.candidate.name} accepted`, prev, r.joined[0]!.role);
     else if (r.joined.length > 1)
-      notify(
+      acceptedNote(
         `${applicants(r.joined.length)} accepted`,
         prev,
         [...new Set(r.joined.map((j) => j.role))].join(", "),
@@ -159,14 +164,18 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setPlaced((p) => [...s.placed, ...p]);
     const zoned = s.placed.length;
     if (zoned === 1)
-      notify(
+      acceptedNote(
         `${s.placed[0]!.candidate.name} accepted`,
         prev,
         `${s.placed[0]!.role} · ${s.placed[0]!.zone}`,
       );
-    else if (zoned > 1) notify(`${applicants(zoned)} accepted`, prev, role);
+    else if (zoned > 1) acceptedNote(`${applicants(zoned)} accepted`, prev, role);
     else if (a.joined.length > 0)
-      notify(`${applicants(a.joined.length)} accepted`, prev, "No open places in the zones yet");
+      acceptedNote(
+        `${applicants(a.joined.length)} accepted`,
+        prev,
+        "No open places in the zones yet",
+      );
   };
 
   /** AI "Pick and place them in zones": accept these ids across any roles and place only them into zones. */
@@ -180,13 +189,17 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setJoined((j) => [...s.joined, ...j]);
     setPlaced((p) => [...s.placed, ...p]);
     if (s.placed.length > 0)
-      notify(
+      acceptedNote(
         `${applicants(s.placed.length)} accepted`,
         prev,
         s.joined.length > 0 ? `${s.joined.length} joined without a zone` : undefined,
       );
     else if (a.joined.length > 0)
-      notify(`${applicants(a.joined.length)} accepted`, prev, "No open places in the zones yet");
+      acceptedNote(
+        `${applicants(a.joined.length)} accepted`,
+        prev,
+        "No open places in the zones yet",
+      );
   };
 
   const reject = (id: string, reason: string) => {
@@ -361,7 +374,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setGroups(nextGroups);
     setJoined((x) => [...stay, ...x]);
     setPlaced((x) => [...zoned, ...x]);
-    notifyAfterPopup(
+    acceptedNote(
       `${applicants(newJoined.length)} accepted`,
       prev,
       missed
@@ -671,7 +684,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         : kind === "rejected"
           ? applicants(back.length)
           : crew(back.length);
-    notify(
+    (kind === "rejected" ? acceptedNote : notify)(
       `${who} ${kind === "rejected" ? "accepted" : "reactivated"}`,
       prev,
       "In Joined without a zone",

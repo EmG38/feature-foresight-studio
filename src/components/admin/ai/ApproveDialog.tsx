@@ -304,26 +304,26 @@ export function ApproveDialog({
           kept,
           zoneFlow && !assigning ? "accept" : "assign",
         );
-        setDone(true);
-        fireConfetti();
+        if (place) onClose();
+        else {
+          setDone(true);
+          fireConfetti();
+        }
       }}
+      // Accepting: the success pop-up, until Done. Assigning: the toast says it.
       success={
-        !done
+        !done || place
           ? null
-          : place
-            ? {
-                title: `${crew(n)} placed in zones`,
-                text: "They've been notified of their zone.",
-              }
-            : zoneFlow
-              ? {
-                  title: words.done,
-                  text: `They've been notified. ${assigning ? (zoneName ? `Now in ${zoneName}.` : "Now in their zones.") : "Assign them to zones in Joined."}`,
-                }
-              : {
-                  title: `${applicants(n)} accepted`,
-                  text: `They've been notified. ${zoneName ? `Now in ${zoneName}.` : "Now in Joined."}`,
-                }
+          : {
+              title: n === 1 ? "Applicant Accepted" : "Applicants Accepted",
+              text: `${single ? `${single.c.name} was` : `${applicants(n)} were`} accepted${
+                (zoneFlow ? assigning : !!zoneName)
+                  ? ` and assigned to ${zoneName ?? "zones"}.`
+                  : zoneFlow
+                    ? ". Assign them to zones in Joined."
+                    : ". They're in Joined."
+              } They've been notified.`,
+            }
       }
     >
       {(pickFrom || many || shown.allowChange || choices || zoneFlow) && (
@@ -741,17 +741,8 @@ export function EditPlacementDialog({
       confirmOff={zoneOk && shift ? undefined : "Pick a zone with open places and a shift"}
       onConfirm={() => {
         onSave({ groupId: zone, role, shift });
-        setDone(true);
-        fireConfetti();
+        onClose();
       }}
-      success={
-        done
-          ? {
-              title: `${shown.c.name} placed in ${nameOf(zone)}`,
-              text: `${role} · ${shift}`,
-            }
-          : null
-      }
     >
       <div className="flex flex-col gap-4">
         <Select

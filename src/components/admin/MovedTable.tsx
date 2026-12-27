@@ -77,6 +77,7 @@ export function MovedTable({ entries, kind, actions }: Props) {
     return () => clearInterval(t);
   }, []);
   const [popup, setPopup] = useState<"back" | "reason" | null>(null);
+  const [acceptedOk, setAcceptedOk] = useState<{ title: string; text: string } | null>(null);
   const [q, setQ] = useState("");
   const [roleF, setRoleF] = useState("");
   const [page, setPage] = useState(0);
@@ -273,7 +274,12 @@ export function MovedTable({ entries, kind, actions }: Props) {
       )}
       <PopupModal
         open={popup === "back"}
-        onClose={() => setPopup(null)}
+        onClose={() => {
+          if (acceptedOk) {
+            setAcceptedOk(null);
+            done();
+          } else setPopup(null);
+        }}
         title={
           kind === "rejected"
             ? `Accept ${applicants(ids.length)}?`
@@ -287,8 +293,16 @@ export function MovedTable({ entries, kind, actions }: Props) {
         confirmLabel={back}
         onConfirm={() => {
           bringBack(kind, ids);
-          done();
+          if (kind === "rejected") {
+            // Accepting ends in the success pop-up, until Done.
+            const one = ids.length === 1 && entries.find((e) => e.candidate.id === ids[0]);
+            setAcceptedOk({
+              title: ids.length === 1 ? "Applicant Accepted" : "Applicants Accepted",
+              text: `${one ? `${one.candidate.name} was` : `${applicants(ids.length)} were`} accepted. They're in Joined without a zone. They've been notified.`,
+            });
+          } else done();
         }}
+        success={acceptedOk}
       />
       <ReasonDialog
         open={popup === "reason"}

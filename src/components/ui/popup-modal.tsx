@@ -1,16 +1,13 @@
 import { useEffect, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WhyOff } from "@/components/ui/why-off";
 import { DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
 import { cn } from "@/lib/utils";
 
-/**
- * The pop-up closes as soon as an action succeeds; the success message that stays until you
- * close it (the "Request success" toast) says what happened. No delay any more.
- */
+/** No delay: a toast that follows a pop-up shows as soon as it closes. */
 export const SUCCESS_MS = 0;
 
 interface Props {
@@ -43,7 +40,10 @@ interface Props {
   /** Why the main button is off: shown as its tooltip. */
   confirmOff?: string | undefined;
   onConfirm?: () => void;
-  /** When set, the action is done: the pop-up closes, and the toast says what happened. */
+  /**
+   * When set, the action is done: the Figma success pop-up (green check, what happened, Done)
+   * takes its place and stays until Done.
+   */
   success?: { title: string; text: string } | null;
   /** Its own buttons in place of Cancel and Confirm (a walkthrough's Skip, Back and Next). */
   footer?: ReactNode;
@@ -90,14 +90,12 @@ export function PopupModal({
               : medium && !success
                 ? "max-w-[560px]"
                 : "max-w-[480px]",
-            (tone === "ai" || success) && "ai-modal",
+            tone === "ai" && !success && "ai-modal",
           )}
         >
           <div className="flex max-h-[calc(100vh-48px)] flex-col overflow-hidden rounded-2xl bg-background text-sm shadow-[0_8px_15px_#1219351f]">
             {success ? (
-              <div className="p-8">
-                <SuccessState {...success} onDone={onClose} />
-              </div>
+              <SuccessState {...success} onDone={onClose} />
             ) : (
               <>
                 <div className="min-h-0 overflow-y-auto px-8 pb-4 pt-8">
@@ -178,13 +176,39 @@ export function PopupModal({
   );
 }
 
-function SuccessState({ onDone }: { title: string; text: string; onDone: () => void }) {
-  useEffect(() => {
-    onDone();
-    // Runs once per success; onDone is a new function on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return null;
+/** Figma "Popup Modal", Success: green check, title, divider, what happened (centred), Done. */
+function SuccessState({
+  title,
+  text,
+  onDone,
+}: {
+  title: string;
+  text: string;
+  onDone: () => void;
+}) {
+  return (
+    <div role="status" className="flex flex-col p-8">
+      <div className="flex flex-col items-center text-center">
+        <span className="flex h-14 w-14 items-center justify-center rounded-pill bg-[#F0FDF4] text-[#059669]">
+          <CheckCircle2 className="h-9 w-9" />
+        </span>
+        <DialogPrimitive.Title className="mt-3 text-lg font-semibold leading-7 text-[#121212]">
+          {title}
+        </DialogPrimitive.Title>
+      </div>
+      <div className="my-4 h-px bg-[#F1F5F9]" />
+      <DialogPrimitive.Description className="text-center text-sm leading-5 text-[#64748B]">
+        {text}
+      </DialogPrimitive.Description>
+      <button
+        type="button"
+        onClick={onDone}
+        className="mt-4 h-10 w-full cursor-pointer rounded-[4px] bg-[#059669] px-4 text-sm font-medium text-white transition-colors hover:bg-[#047857] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#059669] focus-visible:ring-offset-2"
+      >
+        Done
+      </button>
+    </div>
+  );
 }
 
 /** Grey card naming the one person a pop-up is about. */
