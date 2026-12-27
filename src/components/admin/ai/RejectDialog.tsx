@@ -153,7 +153,7 @@ export function RejectDialog({
         </div>
       )}
       <label className="flex flex-col gap-1">
-        <span className="text-sm text-neutral-muted">Rejection Reason</span>
+        <span className="text-sm text-neutral-muted">Reason</span>
         <textarea
           value={reason}
           onChange={(e) => setTyped(e.target.value)}

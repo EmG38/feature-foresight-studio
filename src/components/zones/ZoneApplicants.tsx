@@ -264,7 +264,7 @@ export function ZoneApplicants({ zone }: { zone: PlanZone }) {
           leaving && (
             <ProfileCard
               name={leaving.name}
-              sub={`Role: ${leaving.role} · ${shiftName(capacity, leaving.role, leaving.shiftId)}`}
+              sub={`${leaving.role} · ${shiftName(capacity, leaving.role, leaving.shiftId)}`}
             />
           )
         }
@@ -298,7 +298,7 @@ export function ZoneApplicants({ zone }: { zone: PlanZone }) {
         }}
       >
         <div className="flex flex-col gap-2">
-          <Note>Zones will have no Supervisor</Note>
+          <Note>{zone.name} will have no supervisor</Note>
           <Note>Applicants assigned to this zone stay assigned</Note>
         </div>
       </PopupModal>
@@ -434,7 +434,7 @@ function AssignApplicants({
                   <span className="min-w-0 flex-1 leading-5">
                     <span className="block truncate font-medium">{m.name}</span>
                     <span className={cn("block truncate text-xs", !off && "text-neutral-muted")}>
-                      Role: {m.role} · {shiftName(capacity, m.role, m.shiftId)} · {m.gender}
+                      {m.role} · {shiftName(capacity, m.role, m.shiftId)} · {m.gender}
                       {off && ` · ${off}`}
                     </span>
                   </span>

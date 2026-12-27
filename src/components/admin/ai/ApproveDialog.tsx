@@ -245,14 +245,14 @@ export function ApproveDialog({
           ? "Accept applicant?"
           : `Accept ${who}?`;
   const many = !single && n > 0 && !checking;
-  // Many people: a summary table and one plain line replace the description.
+  // Many people: one short line as the description, then the summary.
   const words = acceptWords(assigning ? "assign" : "accept", n);
   const verb = place ? "Assign" : words.verb;
   const plainLine = place
     ? "They'll be notified after you assign. You can change zones later."
     : `${ACCEPT_NOTICE} You can change roles later.`;
   const description = many
-    ? undefined
+    ? plainLine
     : place
       ? "They'll be notified. You can change the zone later in Joined."
       : n > 0 && shown.targets.every((t) => t.noRole)
@@ -270,7 +270,7 @@ export function ApproveDialog({
           <div className="flex flex-col gap-3">
             <ProfileCard
               name={single.c.name}
-              sub={`${place ? "Role" : "Requested role"}: ${single.role}${single.shift ? ` · ${single.shift}` : ""}${choices ? "" : single.zone ? ` · ${single.zone}` : noZone ? " · No zone" : ""}`}
+              sub={`${place ? "" : "Requested role: "}${single.role}${single.shift ? ` · ${single.shift}` : ""}${choices ? "" : single.zone ? ` · ${single.zone}` : noZone ? " · No zone" : ""}`}
             />
             {single.c.headsUp && <HeadsUpNote>{single.c.headsUp}</HeadsUpNote>}
           </div>
@@ -364,20 +364,10 @@ export function ApproveDialog({
               onSkip={setSkip}
               // Zone flows: no "All suggested" row; everyone starts checked. A fixed height, so
               // switching between zones and roles doesn't move the pop-up.
-              plain={zoneFlow}
+              plain={zoneFlow || place}
             />
           ) : (
             many && <Summary targets={going} place={place} />
-          )}
-          {/* The event's 15% new applicants rule, counting who this accepts. */}
-          {!place && n > 0 && <NewShareNote adding={shown.targets.map((t) => t.c.id)} />}
-          {/* Accept all: about everyone listed, so it doesn't come and go while ticking. */}
-          {!single && flagged + low > 0 && (
-            <HeadsUpNote plain>
-              {low > 0 && `${low} of them ${low === 1 ? "scores" : "score"} below ${READY_SCORE}. `}
-              {flagged > 0 &&
-                `${flagged} of them ${flagged === 1 ? "has" : "have"} something to check, like an expired document.`}
-            </HeadsUpNote>
           )}
           {shown.allowChange && (
             <div className="flex flex-col gap-3" role="radiogroup">
@@ -414,7 +404,17 @@ export function ApproveDialog({
             />
           )}
           {mode === "same" && !pickFrom && zoneField}
-          {many && <p className="text-sm text-neutral-muted">{plainLine}</p>}
+          {/* Notes last, just above the buttons: they read as the check before you confirm. */}
+          {/* The event's 15% new applicants rule, counting who this accepts. */}
+          {!place && n > 0 && <NewShareNote adding={shown.targets.map((t) => t.c.id)} />}
+          {/* Accept all: about everyone listed, so it doesn't come and go while ticking. */}
+          {!single && flagged + low > 0 && (
+            <HeadsUpNote plain>
+              {low > 0 && `${low} of them ${low === 1 ? "scores" : "score"} below ${READY_SCORE}. `}
+              {flagged > 0 &&
+                `${flagged} of them ${flagged === 1 ? "has" : "have"} something to check, like an expired document.`}
+            </HeadsUpNote>
+          )}
         </div>
       )}
     </PopupModal>
@@ -732,11 +732,12 @@ export function EditPlacementDialog({
     <PopupModal
       open={open}
       onClose={onClose}
+      tone="ai"
       title="Edit suggestion"
       lead={
         <ProfileCard
           name={shown.c.name}
-          sub={`Role: ${shown.role}${shown.shift ? ` · ${shown.shift}` : ""} · ${shown.groupId ? `Suggested: ${nameOf(shown.groupId)}` : "No zone"}`}
+          sub={`${shown.role}${shown.shift ? ` · ${shown.shift}` : ""} · ${shown.groupId ? `Suggested for ${nameOf(shown.groupId)}` : "No zone"}`}
         />
       }
       description="They'll be notified of their zone, role and shift."

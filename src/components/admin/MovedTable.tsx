@@ -276,8 +276,8 @@ export function MovedTable({ entries, kind, actions }: Props) {
         onClose={() => setPopup(null)}
         title={
           kind === "rejected"
-            ? `Accept ${ids.length === 1 ? "this applicant" : applicants(ids.length)}?`
-            : `Reactivate ${ids.length === 1 ? "this crew member" : crew(ids.length)}?`
+            ? `Accept ${applicants(ids.length)}?`
+            : `Reactivate ${crew(ids.length)}?`
         }
         description={
           kind === "rejected"
