@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown, MapPin, Plus } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { EventHeader } from "@/components/event/EventHeader";
@@ -40,9 +40,12 @@ export const Route = createFileRoute("/zones")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  // list: the zone whose applicant list is open.
-  validateSearch: (search: Record<string, unknown>): { list?: string } =>
-    typeof search["list"] === "string" ? { list: search["list"] } : {},
+  // list: the zone whose applicant list is open. add: open the new-zone form (from "Create New
+  // Zone" in a pop-up with no zone to pick).
+  validateSearch: (search: Record<string, unknown>): { list?: string; add?: "zone" } => ({
+    ...(typeof search["list"] === "string" ? { list: search["list"] } : {}),
+    ...(search["add"] === "zone" ? { add: "zone" as const } : {}),
+  }),
   component: ZonesPage,
 });
 
@@ -62,7 +65,7 @@ const blank = (z: Zone): Zone => ({
 /** The Zones tab, as in Figma: one card per zone; open one to edit it, or add a new one. */
 function ZonesPage() {
   const { zones, setZones, roles, crew, supervisors: pool } = useZonePlan();
-  const { list } = Route.useSearch();
+  const { list, add: addFromLink } = Route.useSearch();
   const navigate = Route.useNavigate();
   const listed = zones.find((z) => z.id === list);
   const [editing, setEditing] = useState<Editing>(null);
@@ -106,6 +109,14 @@ function ZonesPage() {
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+  // Came from "Create New Zone": open the form once, then drop it from the address.
+  useEffect(() => {
+    if (addFromLink !== "zone") return;
+    add();
+    void navigate({ search: {}, replace: true });
+    // Only when the link asks for it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addFromLink]);
   const save = () => {
     if (!editing) return;
     const z = editing.draft;

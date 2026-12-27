@@ -15,7 +15,8 @@ import { openSlots, type Candidate, type Role, type ZoneGroup } from "@/lib/crew
 import { EditRoleDialog, type RoleChange } from "./ApproveDialog";
 import { RejectDialog } from "./RejectDialog";
 import { MENU } from "./RowMenu";
-import { RadioDot } from "@/components/ui/option-radio";
+import { OptionRadio } from "@/components/ui/option-radio";
+import { useNavigate } from "@tanstack/react-router";
 import { useTagPopup } from "./useTagPopup";
 
 interface PendingActions {
@@ -289,65 +290,77 @@ export function AssignDialog({
     };
   });
   const all = options.filter((o) => !o.disabled);
+  const navigate = useNavigate();
+  const roleNames = need.length === 1 ? need[0]!.role : "these roles";
+  // Nothing to pick: say why, and offer to make a zone instead.
+  const empty =
+    groups.length === 0
+      ? "No zones created yet. Add the first zone to assign crew to it."
+      : all.length === 0 && !(suggested && suggested.n > 0)
+        ? options.some((o) => o.sub === "This zone already has a supervisor")
+          ? "Every zone already has a supervisor."
+          : `No zone needs ${roleNames} yet.`
+        : undefined;
   return (
     <PopupModal
       open={open}
       onClose={onCancel}
       title={`Assign ${crew(shown.length)} to a zone`}
       description={
-        need.length > 1
-          ? "Anyone whose role the zone doesn't need is skipped."
+        empty ??
+        (need.length > 1
+          ? "Pick a zone. Anyone whose role it doesn't need is skipped."
           : all.length > 0 && all.every((o) => o.full)
             ? "Every zone is full for this role. You can still pick one and go over."
-            : undefined
+            : `Pick a zone for ${shown.length === 1 ? "this crew member" : "them"}.`)
       }
-      confirmLabel="Assign"
-      confirmOff={pick ? undefined : "Pick a zone first"}
-      onConfirm={() => (pick === SUGGESTED ? suggested?.onAssign() : onConfirm(pick))}
+      confirmLabel={empty ? "Add New Zone" : "Assign"}
+      confirmOff={empty || pick ? undefined : "Pick a zone first"}
+      onConfirm={() => {
+        if (empty) {
+          onCancel();
+          void navigate({ to: "/zones", search: { add: "zone" } });
+        } else if (pick === SUGGESTED) suggested?.onAssign();
+        else onConfirm(pick);
+      }}
     >
-      <div className="flex max-h-72 flex-col gap-2 overflow-y-auto">
-        {[
-          ...(suggested
-            ? [
-                {
-                  id: SUGGESTED,
-                  label: "Suggested zones",
-                  sub:
-                    suggested.n === 0
-                      ? "No one selected has a suggested zone"
-                      : suggested.n === shown.length
-                        ? "Each to the zone AI suggested"
-                        : `${suggested.n} of ${shown.length} have a suggested zone. Only they are assigned.`,
-                  full: false,
-                  disabled: suggested.n === 0,
-                },
-              ]
-            : []),
-          ...options,
-        ].map((o) => (
-          <label
-            key={o.id}
-            className={cn(
-              "flex items-start gap-3 rounded-lg border px-3.5 py-2.5 text-sm",
-              o.disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
-              pick === o.id ? "border-primary bg-primary-subtle/60" : "border-border",
-            )}
-          >
-            <RadioDot
+      {!empty && (
+        <div
+          className="flex max-h-72 flex-col gap-3 overflow-y-auto"
+          role="radiogroup"
+          aria-label="Zone"
+        >
+          {[
+            ...(suggested
+              ? [
+                  {
+                    id: SUGGESTED,
+                    label: "Suggested zones",
+                    sub:
+                      suggested.n === 0
+                        ? "No one selected has a suggested zone"
+                        : suggested.n === shown.length
+                          ? "Each to the zone AI suggested"
+                          : `${suggested.n} of ${shown.length} have a suggested zone. Only they are assigned.`,
+                    full: false,
+                    disabled: suggested.n === 0,
+                  },
+                ]
+              : []),
+            ...options,
+          ].map((o) => (
+            <OptionRadio
+              key={o.id}
               name="assign-zone"
               checked={pick === o.id}
               disabled={!!o.disabled}
               onChange={() => setPick(o.id)}
+              label={o.label}
+              help={o.sub}
             />
-            <span>
-              <span className="block font-medium">{o.label}</span>
-              <span className={cn("text-xs", o.full ? "text-warning-700" : "text-neutral-muted")}>
-                {o.sub}
-              </span>
-            </span>
-          </label>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </PopupModal>
   );
 }
