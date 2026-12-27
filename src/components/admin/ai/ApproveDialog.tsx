@@ -17,10 +17,9 @@ import {
   type ZoneGroup,
 } from "@/lib/crew-match/data";
 import { applicants, crew } from "@/lib/crew-match/copy";
-import { READY_SCORE, applicantMeta } from "@/lib/crew-match/score";
+import { applicantMeta } from "@/lib/crew-match/score";
 import { Select, type Option } from "./Select";
 import { acceptWords, type AcceptMode } from "@/lib/crew-match/accept-mode";
-import { NewShareNote } from "./NewShare";
 import { OptionGroup, OptionRadio } from "@/components/ui/option-radio";
 
 export interface ApproveTarget {
@@ -208,7 +207,6 @@ export function ApproveDialog({
       ? shown.targets.map((t) => ({ ...t, zone: zoneName, noZone: pick === NO_ZONE }))
       : shown.targets;
   const noZone = n > 0 && going.every((t) => t.noZone);
-  const low = place ? 0 : about.filter((t) => (t.c.score ?? 0) < READY_SCORE).length;
   const zoneField = choices && (
     <Select
       label="Zone"
@@ -229,10 +227,15 @@ export function ApproveDialog({
   const zoneNames = [...new Set(shown.targets.map((t) => t.zone))];
   const people = place ? crew : applicants;
   const who = roles.length === 1 ? people(n).replace(" ", ` ${roles[0]} `) : people(n);
+  // Accept all / Assign all: the count is in the title, as in the Figma pop-ups.
   const title = pickFrom
-    ? place
-      ? "Assign all"
-      : "Accept all"
+    ? n === 0
+      ? place
+        ? "Assign all"
+        : "Accept all"
+      : place
+        ? `Assign ${crew(n)}?`
+        : `Accept ${applicants(n)}?`
     : n === 0
       ? place
         ? "Assign crew to zones?"
@@ -315,11 +318,11 @@ export function ApproveDialog({
             : zoneFlow
               ? {
                   title: words.done,
-                  text: `${n === 1 ? "Contract" : "Contracts"} sent. ${assigning ? (zoneName ? `Now in ${zoneName}.` : "Now in their zones.") : "Assign them to zones in Joined."}`,
+                  text: `They've been notified. ${assigning ? (zoneName ? `Now in ${zoneName}.` : "Now in their zones.") : "Assign them to zones in Joined."}`,
                 }
               : {
                   title: `${applicants(n)} accepted`,
-                  text: `${n === 1 ? "Contract" : "Contracts"} sent. ${zoneName ? `Now in ${zoneName}.` : "Now in Joined."}`,
+                  text: `They've been notified. ${zoneName ? `Now in ${zoneName}.` : "Now in Joined."}`,
                 }
       }
     >
@@ -336,24 +339,6 @@ export function ApproveDialog({
             >
               {!pickFrom && zoneField}
             </AcceptModes>
-          )}
-          {pickFrom && (
-            <div className="flex flex-col gap-4">
-              {/* Fixed height and even-width digits: ticking a box never moves anything. */}
-              <p className="h-7 text-center text-[21px] font-semibold leading-7 tabular-nums text-[#121212]">
-                {n === 0 && last2.targets.length > 0
-                  ? zoneFlow
-                    ? words.none
-                    : `Select at least one ${byZone ? "zone" : "role"}`
-                  : n === 0
-                    ? place
-                      ? "Choose who to assign"
-                      : "Choose who to accept"
-                    : place
-                      ? `${crew(n)} will be assigned`
-                      : words.headline}
-              </p>
-            </div>
           )}
           {checking ? (
             <Summary
@@ -406,14 +391,10 @@ export function ApproveDialog({
           {/* Zone flows show the zone under "Accept and assign to zones". */}
           {!zoneFlow && !pickFrom && zoneField}
           {/* Notes last, just above the buttons: they read as the check before you confirm. */}
-          {/* The event's 15% new applicants rule, counting who this accepts. */}
-          {!place && n > 0 && <NewShareNote adding={shown.targets.map((t) => t.c.id)} />}
-          {/* Accept all: about everyone listed, so it doesn't come and go while ticking. */}
-          {!single && flagged + low > 0 && (
+          {/* About everyone listed, so it doesn't come and go while ticking. */}
+          {!single && flagged > 0 && (
             <HeadsUpNote plain>
-              {low > 0 && `${low} of them ${low === 1 ? "scores" : "score"} below ${READY_SCORE}. `}
-              {flagged > 0 &&
-                `${flagged} of them ${flagged === 1 ? "has" : "have"} something to check, like an expired document.`}
+              {`${flagged} of them ${flagged === 1 ? "has" : "have"} something to check, like an expired document.`}
             </HeadsUpNote>
           )}
         </div>

@@ -146,8 +146,8 @@ export function RejectDialog({
           )}
           {newIn > 0 && (
             <HeadsUpNote plain>
-              Includes {newIn} new {newIn === 1 ? "applicant" : "applicants"}. Rejecting them may
-              drop the event below 15% new.
+              Includes {newIn} new {newIn === 1 ? "applicant" : "applicants"}. We recommend about
+              15% new applicants in the event.
             </HeadsUpNote>
           )}
         </div>
