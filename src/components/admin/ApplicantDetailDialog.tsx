@@ -1,9 +1,10 @@
-import { PopupModal, ProfileCard } from "@/components/ui/popup-modal";
-import { MapPin } from "lucide-react";
-import { HeadsUpNote } from "@/components/admin/TierChip";
-import { ScoringSpark } from "@/components/admin/AutoScoredBadge";
-import { formatScoredAgo, type Candidate, type Role, type ZoneGroup } from "@/lib/crew-match/data";
-import { bandOf, scoreBreakdown, whyZone } from "@/lib/crew-match/score";
+import { UserPlus } from "lucide-react";
+import { PopupModal } from "@/components/ui/popup-modal";
+import type { Candidate, Role, ZoneGroup } from "@/lib/crew-match/data";
+import { bandOf, scoreBreakdown } from "@/lib/crew-match/score";
+import { NEW_UNDER, pastEvents } from "@/lib/crew-match/newcomers";
+import { cn } from "@/lib/utils";
+import { FACTORS, type FactorId } from "@/lib/weights/weights";
 
 interface Props {
   open: boolean;
@@ -14,65 +15,57 @@ interface Props {
   zone?: ZoneGroup | undefined;
 }
 
-/** Everything behind one applicant's score — the detail view a row opens into. */
-export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, zone }: Props) {
+/** The factor names, the same as in How scoring works. */
+const LABEL = Object.fromEntries(FACTORS.map((f) => [f.id, f.label])) as Record<FactorId, string>;
+
+/**
+ * Score details: the summary first (the score), then what it is made of, one row per factor.
+ * View only, so the one button is Close. Brand-new applicants have no score, so it never opens
+ * for them.
+ */
+export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role }: Props) {
   const band = bandOf(c.score ?? 0);
+  const events = pastEvents(c.id);
   return (
     <PopupModal
       open={open}
       onClose={() => onOpenChange(false)}
       tone="ai"
-      title="Score details"
-      lead={
-        <ProfileCard
-          name={c.name}
-          sub={`${c.staffId} · ${role}${zone ? ` · ${zone.zone} · ${zone.area}` : ""}`}
-        />
-      }
+      title={c.name}
+      description={`${c.staffId} · ${role}`}
     >
       {c.score != null && (
-        <div>
-          <div className="flex items-end gap-2">
-            <span
-              className={`text-3xl font-semibold ${band === "low" ? "text-error-500" : band === "ready" ? "text-success" : ""}`}
-            >
-              {c.score}
-            </span>
-            <span className="mb-1 text-xs text-neutral-muted">out of 100</span>
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center gap-3">
+            <p className="flex items-baseline gap-1 tabular-nums">
+              <span
+                className={cn(
+                  "text-3xl font-semibold leading-9",
+                  band === "low" ? "text-error-500" : band === "ready" ? "text-success" : "",
+                )}
+              >
+                {c.score}
+              </span>
+              <span className="text-sm text-neutral-muted">/ 100</span>
+            </p>
+            {events > 0 && events < NEW_UNDER && (
+              <span className="inline-flex h-6 items-center gap-1.5 rounded-pill bg-[#E0F2FE] px-2.5 text-xs font-medium text-[#0369A1]">
+                <UserPlus className="h-3 w-3" />
+                Worked fewer than {NEW_UNDER} events
+              </span>
+            )}
           </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-pill bg-neutral-border/60">
-            <div
-              className={`h-full rounded-pill ${band === "low" ? "bg-error-500" : band === "ready" ? "bg-success" : "bg-neutral-400"} transition-[width] duration-500 ease-out`}
-              style={{ width: `${c.score}%` }}
-            />
-          </div>
-        </div>
-      )}
 
-      {c.headsUp && (
-        <div className="mt-4">
-          <HeadsUpNote>{c.headsUp}</HeadsUpNote>
-        </div>
-      )}
-
-      {c.score != null && (
-        <section className="mt-5" aria-label="Why this score">
-          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-muted">
-            <ScoringSpark className="h-3 w-3 shrink-0 text-primary" />
-            Why this score
-          </p>
-          <ul className="mt-2 flex flex-col gap-2.5">
+          <ul className="flex flex-col gap-3" aria-label="Score breakdown">
             {scoreBreakdown(c, role).map((f) => (
               <li key={f.id}>
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="text-neutral-muted">
-                    {f.label}: <strong className="font-medium text-foreground">{f.value}</strong>
-                  </span>
-                  <span className="text-xs tabular-nums text-neutral-muted">
-                    <strong className="font-medium text-foreground">{f.points}</strong>/{f.max}
+                <div className="flex items-center justify-between gap-3 leading-5">
+                  <span className="text-[#121212]">{LABEL[f.id]}</span>
+                  <span className="tabular-nums text-neutral-muted">
+                    <strong className="font-medium text-[#121212]">{f.points}</strong> / {f.max}
                   </span>
                 </div>
-                <div className="mt-1 h-1 overflow-hidden rounded-pill bg-neutral-100">
+                <div className="mt-1.5 h-1 overflow-hidden rounded-pill bg-neutral-100">
                   <div
                     className="h-full rounded-pill bg-primary"
                     style={{ width: `${(f.points / f.max) * 100}%` }}
@@ -81,20 +74,8 @@ export function ApplicantDetailDialog({ open, onOpenChange, candidate: c, role, 
               </li>
             ))}
           </ul>
-        </section>
+        </div>
       )}
-
-      {zone && (
-        <section className="mt-4" aria-label="Why this zone">
-          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-neutral-muted">
-            <MapPin className="h-3 w-3 shrink-0 text-primary" />
-            Why this zone
-          </p>
-          <p className="mt-1.5">{whyZone(c, zone)}</p>
-        </section>
-      )}
-
-      <p className="mt-3 text-xs text-neutral-subtle">{formatScoredAgo(c.scoredMinutesAgo)}</p>
     </PopupModal>
   );
 }
