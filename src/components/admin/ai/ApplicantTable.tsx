@@ -154,7 +154,7 @@ function Row({
       <td className="whitespace-nowrap px-3 py-3">{date}</td>
       <td className="px-3 py-3">{shift}</td>
       <td className="px-3 py-3">
-        <TierChip c={c} onClick={c.score != null ? () => setDetailsOpen(true) : undefined} />
+        <TierChip c={c} onClick={() => setDetailsOpen(true)} />
         <ApplicantDetailDialog
           open={detailsOpen}
           onOpenChange={setDetailsOpen}

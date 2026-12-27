@@ -78,8 +78,8 @@ export function PersonScore({ c }: { c: Candidate }) {
 /** The applicant's score, with an amber icon beside it when there's something to check first. */
 export function TierChip({ c, onClick: click }: Props) {
   const kind = scoreKind(c.id);
-  // Brand new: nothing behind a score to show.
-  const onClick = kind === "new" ? undefined : click;
+  // Brand new opens the same pop-up, saying only that they're new.
+  const onClick = click;
   return (
     <span className="inline-flex items-center gap-1.5">
       {/* One slot width for every chip, so the amber icon lines up down the column. */}
@@ -88,7 +88,7 @@ export function TierChip({ c, onClick: click }: Props) {
           <button
             type="button"
             title="See score details"
-            aria-label={`Score ${c.score ?? "not set"}${kind === "fresh" ? `. ${UNDER_5}` : ""}. See details for ${c.name}`}
+            aria-label={`${kind === "new" ? "New applicant" : `Score ${c.score ?? "not set"}`}${kind === "fresh" ? `. ${UNDER_5}` : ""}. See details for ${c.name}`}
             onClick={onClick}
             className="rounded-pill"
           >
