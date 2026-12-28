@@ -24,8 +24,6 @@ interface Props {
   placed: MovedEntry[];
   /** Buttons for the right of the search row, before Filter. */
   actions?: ReactNode;
-  /** Show only these people (the over-capacity banner's "Show them"). */
-  only?: Set<string> | undefined;
 }
 
 const COLUMNS: ColumnDef[] = [
@@ -42,7 +40,7 @@ const COLUMNS: ColumnDef[] = [
 ];
 
 /** Manual Joined table: everyone accepted, with their zone or "No zone" as plain text (RS 9.4). */
-export function ManualJoinedTable({ joined, placed, only, actions }: Props) {
+export function ManualJoinedTable({ joined, placed, actions }: Props) {
   const navigate = useNavigate();
   const { groups, tags, assignZone, unassignZone, removeJoined, editRole } = useCrewMatch();
   const tagging = useTagPopup();
@@ -74,7 +72,7 @@ export function ManualJoinedTable({ joined, placed, only, actions }: Props) {
     })),
   ];
   const needle = q.trim().toLowerCase();
-  const listed = (only ? all.filter((r) => only.has(r.c.id)) : all).filter(
+  const listed = all.filter(
     (r) =>
       (!role || r.role === role) && (!zoneF || (zoneF === "No zone" ? !r.zone : r.zone === zoneF)),
   );

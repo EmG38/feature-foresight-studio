@@ -67,8 +67,6 @@ interface Props {
   groups: ZoneGroup[];
   joined: JoinedEntry[];
   onPlace: (placements: ({ id: string; groupId: string } & Partial<Placement>)[]) => void;
-  /** Show only the unassigned bar (the banner's "Show them"). */
-  onlyOver: boolean;
   /** The same suggestions as a list of zones, or on a board. */
   view: AiView;
   onView: (v: AiView) => void;
@@ -143,7 +141,6 @@ export function AiZoneSuggestions({ onPlace, ...props }: Props) {
 function Suggestions({
   groups,
   joined,
-  onlyOver,
   view,
   onView,
   initialQuery = "",
@@ -302,7 +299,6 @@ function Suggestions({
     Math.max(openSlots(r) - suggestedIn(g, r).length, 0);
   const isShort = (g: ZoneGroup, r: ZoneGroup["roles"][number]) =>
     gapIn(g, r) > 0 && spareIn(r.role) === 0;
-  const barOnly = onlyOver && preview.left.length > 0;
   const edit = (c: Candidate, role: Role, groupId: string) =>
     onEdit({ c, role, groupId, shift: shiftOf(c) });
   /** Who could take this place: same role, no zone yet. People without a suggestion come first. */
@@ -450,10 +446,10 @@ function Suggestions({
       };
     }),
   );
-  const board = view === "board" && !barOnly && waiting.length > 0;
+  const board = view === "board" && waiting.length > 0;
 
   // While searching, "Assign all" only takes the people on screen.
-  const shownAll = barOnly ? [] : all.filter((s) => found(s.c));
+  const shownAll = all.filter((s) => found(s.c));
   const inView = [...shownAll.map((s) => s.c), ...left];
   const nobodyFound = !!needle && waiting.length > 0 && inView.length === 0;
   const nobody = waiting.length === 0 ? "No crew waiting for a zone" : "No one matches your search";
@@ -485,7 +481,7 @@ function Suggestions({
         view={{
           value: view,
           onChange: onView,
-          off: waiting.length === 0 ? nobody : barOnly ? "Show all crew first" : undefined,
+          off: waiting.length === 0 ? nobody : undefined,
         }}
         empty={waiting.length === 0}
         query={q}
@@ -493,13 +489,7 @@ function Suggestions({
       >
         <ScopeButton
           label="Assign all"
-          none={
-            inView.length === 0
-              ? nobody
-              : barOnly
-                ? "Show all crew first"
-                : "No suggested crew left"
-          }
+          none={inView.length === 0 ? nobody : "No suggested crew left"}
           scopes={assignScopes}
           onOpen={assignAll}
         />
@@ -578,7 +568,7 @@ function Suggestions({
           }
         />
       )}
-      {(barOnly || board || waiting.length === 0 ? [] : groups).map((g) => {
+      {(board || waiting.length === 0 ? [] : groups).map((g) => {
         const items = byZone.get(g.id) ?? [];
         if (needle && !items.some((s) => found(s.c))) return null;
         const isOpen = open.has(g.id) || !!needle;

@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
 import { EventHeader } from "@/components/event/EventHeader";
-import { isZoneFull, overCapacity, zoneFilled, zoneQuota } from "@/lib/crew-match/data";
+import { isZoneFull, zoneFilled, zoneQuota } from "@/lib/crew-match/data";
 import {
   BLANK_SCENARIOS,
   NO_RESULTS_QUERY,
@@ -37,7 +37,6 @@ import { SuggestSetupDialog, type SuggestMode } from "@/components/admin/ai/Sugg
 import { AiIntro } from "@/components/admin/ai/AiIntro";
 import { forgetIntros, introHidden, setIntroHidden, type IntroKind } from "@/lib/prototype/intro";
 import { OneZoneBanner } from "@/components/admin/ai/OneZoneBanner";
-import { OverCapacityBanner } from "@/components/admin/ai/OverCapacityBanner";
 import { useAiView } from "@/components/admin/ai/useAiView";
 import { PrototypeBar } from "@/components/admin/ai/PrototypeBar";
 
@@ -133,7 +132,6 @@ function CrewMatchPage() {
   ) => {
     setScenario(id, dataOf);
     setEventRun((n) => n + 1);
-    setOnlyOver(false);
   };
   /** Opens an AI view. A scenario it can't show goes back to the normal event. */
   const enterAi = (next: NonNullable<AiState>) => {
@@ -153,7 +151,6 @@ function CrewMatchPage() {
   const setTab = (t: Tab) => {
     if (t === tab) return exitAi();
     setTabRaw(t);
-    setOnlyOver(false);
     setAi(null);
     if (BLANK_SCENARIOS.includes(scenario)) pickScenario("normal");
   };
@@ -164,26 +161,6 @@ function CrewMatchPage() {
     Rejected: rejected.length,
     Removed: removed.length,
   };
-  const over = useMemo(() => overCapacity(groups, joined, placed), [groups, joined, placed]);
-  const [onlyOver, setOnlyOver] = useState(false);
-  // Dismissing hides the banner for this exact list: any change to it brings the banner back.
-  const [overDismissed, setOverDismissed] = useState<typeof over | null>(null);
-  const showOver = onlyOver && over.total > 0;
-  const overBanner = over.total > 0 && overDismissed !== over && (
-    <OverCapacityBanner
-      over={over}
-      showing={showOver}
-      onToggleShow={() => {
-        // The AI view lists people without a zone; extras already in a zone are in the table.
-        if (!onlyOver && !joined.some((j) => over.ids.has(j.candidate.id))) setAi(null);
-        setOnlyOver(!onlyOver);
-      }}
-      onDismiss={() => {
-        setOverDismissed(over);
-        setOnlyOver(false);
-      }}
-    />
-  );
   const inZones = {
     filled: groups.reduce((n, g) => n + zoneFilled(g), 0),
     quota: groups.reduce((n, g) => n + zoneQuota(g), 0),
@@ -365,12 +342,10 @@ function CrewMatchPage() {
           )}
           {tab === "Joined" && !aiOn && (
             <div className="flex flex-col gap-4">
-              {overBanner}
               <ManualJoinedTable
                 key={eventRun}
                 joined={joined}
                 placed={placedRows}
-                only={showOver ? over.ids : undefined}
                 actions={
                   <>
                     <ExportAll count={counts.Joined} />
@@ -386,13 +361,7 @@ function CrewMatchPage() {
               onRules={() => setRulesOpen(true)}
               onIntro={() => setIntro({ kind: "joined", go: () => {} })}
               onReshuffle={reshuffle}
-              reshuffleOff={
-                unzoned === 0
-                  ? "No crew waiting for a zone"
-                  : showOver
-                    ? "Show all crew first"
-                    : undefined
-              }
+              reshuffleOff={unzoned === 0 ? "No crew waiting for a zone" : undefined}
               onExit={exitAi}
             >
               {zone && (
@@ -419,16 +388,10 @@ function CrewMatchPage() {
                 groups={groups}
                 joined={joined}
                 onPlace={placeInZones}
-                onlyOver={showOver}
                 view={view}
                 onView={setView}
                 initialQuery={initialQuery}
-                notice={
-                  <>
-                    {overBanner}
-                    {onlyZone && joined.length > 0 && <OneZoneBanner zone={onlyZone} />}
-                  </>
-                }
+                notice={<>{onlyZone && joined.length > 0 && <OneZoneBanner zone={onlyZone} />}</>}
                 handle={suggestions}
               />
             </AiModeFrame>
