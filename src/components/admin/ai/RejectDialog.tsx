@@ -66,7 +66,7 @@ export function RejectDialog({
   }, [open, pick]);
 
   const raw = Number(pick === CUSTOM ? custom : pick);
-  const cutoff = Number.isInteger(raw) && raw >= 1 && raw <= 99 ? raw : null;
+  const cutoff = Number.isInteger(raw) && raw >= 1 && raw <= 100 ? raw : null;
   // New applicants with no past events have no score: rejecting by score never takes them.
   const below = scope && cutoff ? rejectBelow(scope, cutoff) : null;
   const ids = below?.ids ?? [];
@@ -111,7 +111,14 @@ export function RejectDialog({
               label="Score below"
               value={pick}
               onChange={setPick}
-              options={[...CUTOFFS.map(String), { value: CUSTOM, label: "Custom" }]}
+              // Each score with how many it would reject (people without a score don't count).
+              options={[
+                ...CUTOFFS.map((c) => ({
+                  value: String(c),
+                  label: `${c} (${rejectBelow(scope, c).ids.length})`,
+                })),
+                { value: CUSTOM, label: "Custom" },
+              ]}
             />
           </div>
           {pick === CUSTOM && (
@@ -120,23 +127,23 @@ export function RejectDialog({
               <input
                 type="number"
                 min={1}
-                max={99}
+                max={100}
                 step={1}
                 ref={customField}
                 onFocus={(e) => e.target.select()}
                 value={custom}
                 onChange={(e) => setCustom(e.target.value)}
-                placeholder="1 to 99"
+                placeholder="1 to 100"
                 className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-background px-3 py-2 text-sm outline-none [appearance:textfield] placeholder:text-neutral-subtle focus:border-primary [&::-webkit-inner-spin-button]:appearance-none"
               />
             </label>
           )}
           <p role="status" className="h-5 text-sm tabular-nums text-[#121212]">
             {cutoff === null
-              ? "Enter a whole number from 1 to 99."
+              ? "Enter a whole number from 1 to 100."
               : ids.length === 0
                 ? `No one scores below ${cutoff}.`
-                : `${people(ids.length)} scored below ${cutoff}.`}
+                : `${people(ids.length)} will be rejected.`}
           </p>
           {skipped > 0 && (
             <p className="-mt-2 text-sm text-neutral-muted">

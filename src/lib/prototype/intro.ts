@@ -1,8 +1,9 @@
 /** Which AI intro this is: picking applicants (Pending) or splitting crew into zones (Joined). */
 export type IntroKind = "pending" | "joined";
 
-// The walkthrough opens every time an AI starts, unless "Don't show again" was ticked. Only that
-// choice is saved in the browser.
+// Split into zones: the walkthrough opens every time, unless "Don't show again" was ticked.
+// Suggest with AI: it opens by itself only the first time; once shown, it's marked as hidden.
+// Only that is saved in the browser.
 const key = (k: IntroKind) => `proline-ai-intro-hide:${k}`;
 
 export const introHidden = (k: IntroKind) => {

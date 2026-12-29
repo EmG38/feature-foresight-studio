@@ -87,10 +87,13 @@ function CrewMatchPage() {
   // Joined: the "N without a zone" chip shows only them.
   const [noZoneOnly, setNoZoneOnly] = useState(false);
   // The 3-step intro: shown the first time each AI starts, and again from "How it works".
-  const [intro, setIntro] = useState<{ kind: IntroKind; go: () => void } | null>(null);
+  // auto: opened by itself when an AI starts, not from "How it works" or "Show walkthrough".
+  const [intro, setIntro] = useState<{ kind: IntroKind; go: () => void; auto?: boolean } | null>(
+    null,
+  );
   const withIntro = (kind: IntroKind, go: () => void) => {
     if (introHidden(kind)) go();
-    else setIntro({ kind, go });
+    else setIntro({ kind, go, auto: true });
   };
   const [ai, setAiRaw] = useState<AiState>(zone ? { tab: "Joined" } : null);
   const [aiRun, setAiRun] = useState(0);
@@ -219,9 +222,10 @@ function CrewMatchPage() {
             dsToast("success", "Demo data reset", { description: "Back to the normal event" });
           }}
           onWalkthrough={() => {
-            // The one for the tab you're on; it shows again from now on.
+            // The one for the tab you're on. Split into zones shows again from now on; Suggest with
+            // AI opens by itself only the first time, so this doesn't bring it back.
             const kind: IntroKind = tab === "Joined" ? "joined" : "pending";
-            setIntroHidden(kind, false);
+            if (kind === "joined") setIntroHidden(kind, false);
             setIntro({ kind, go: () => {} });
           }}
         />
@@ -440,8 +444,14 @@ function CrewMatchPage() {
         <AiIntro
           kind={intro.kind}
           open
-          onClose={() => setIntro(null)}
+          optOut={intro.kind === "joined" || !!intro.auto}
+          onClose={() => {
+            // Suggest with AI: shown once, it doesn't open by itself again.
+            if (intro.kind === "pending") setIntroHidden("pending", true);
+            setIntro(null);
+          }}
           onStart={() => {
+            if (intro.kind === "pending") setIntroHidden("pending", true);
             setIntro(null);
             intro.go();
           }}

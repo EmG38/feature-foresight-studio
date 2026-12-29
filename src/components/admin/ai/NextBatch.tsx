@@ -1,11 +1,12 @@
 import { Sparkles } from "lucide-react";
 import { ActionButton } from "@/components/ui/why-off";
-import { nextOff, nextSize } from "@/lib/crew-match/batch";
+import { BATCH, nextOff, nextSize } from "@/lib/crew-match/batch";
 
 /**
- * Under every role's table in AI mode, always shown. "Suggest next N" brings the next batch,
- * counted from the role's real open places (rejected people free theirs again). It stays dimmed
- * until everyone in the current batch is accepted or rejected.
+ * Under every role's table in AI mode while the role still has open places (a full role shows
+ * none: its "Filled" chip says it). "Suggest next N" brings the next batch, counted from the
+ * role's real open places (rejected people free theirs again). It stays dimmed until everyone in
+ * the current batch is accepted or rejected.
  */
 export function NextBatch({
   open,
@@ -25,21 +26,22 @@ export function NextBatch({
   const n = nextSize(p);
   const off = nextOff(p);
   const free = Math.max(open - waiting, 0);
+  if (open <= 0) return null;
+  // While it's dimmed the batch has no size yet: name the most it can bring.
+  const size = n > 0 ? n : Math.min(BATCH, open);
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3">
       <p className="text-sm text-neutral-muted">
-        {open <= 0
-          ? "All places for this role are filled."
-          : [
-              waiting > 0 && `${waiting} waiting for a decision`,
-              free > 0 && `${free} ${free === 1 ? "place" : "places"} still free`,
-            ]
-              .filter(Boolean)
-              .join(" · ") + "."}
+        {[
+          waiting > 0 && `${waiting} waiting for a decision`,
+          free > 0 && `${free} ${free === 1 ? "place" : "places"} still free`,
+        ]
+          .filter(Boolean)
+          .join(" · ") + "."}
       </p>
       <div className="flex items-center gap-2">
         <ActionButton variant="brand-outline" off={off} onClick={() => onNext(n)}>
-          <Sparkles className="h-4 w-4" /> Suggest next batch
+          <Sparkles className="h-4 w-4" /> Suggest next {size}
         </ActionButton>
       </div>
     </div>

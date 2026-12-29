@@ -67,13 +67,15 @@ export function UnassignedBar({
           total > 0 && "cursor-pointer select-none",
         )}
       >
+        {/* One line, like the zone headers above: the name, then the muted text, wrapping only
+            when there isn't room. */}
         <div className="flex min-w-72 flex-1 items-start gap-2 text-left">
           <Icon className="mt-1 h-4 w-4 shrink-0 text-neutral-muted" />
-          <span>
-            <span className="block text-base font-bold text-[#3B0764]">
+          <span className="flex flex-wrap items-baseline gap-x-2">
+            <span className="text-base font-bold text-[#3B0764]">
               {name} ({total})
             </span>
-            <span className="block text-sm text-neutral-muted">{subtitle}</span>
+            <span className="text-sm text-neutral-muted">{subtitle}</span>
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">{actions}</div>

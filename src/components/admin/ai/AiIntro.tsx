@@ -14,11 +14,14 @@ export function AiIntro({
   open,
   onClose,
   onStart,
+  optOut = true,
 }: {
   kind: IntroKind;
   open: boolean;
   onClose: () => void;
   onStart: () => void;
+  /** Show "Don't show again". Off when opened from "How it works" or "Show walkthrough". */
+  optOut?: boolean;
 }) {
   const steps = INTRO_STEPS[kind];
   const [hide, setHide] = useState(() => introHidden(kind));
@@ -93,18 +96,20 @@ export function AiIntro({
         </div>
         {/* A quiet opt-out on its own line, apart from the main buttons. "How it works" still
             opens it. Saved at once, so it holds however the walkthrough is closed. */}
-        <label className="mt-5 flex cursor-pointer items-center gap-2 self-start text-sm text-neutral-muted">
-          <input
-            type="checkbox"
-            checked={hide}
-            onChange={(e) => {
-              setHide(e.target.checked);
-              setIntroHidden(kind, e.target.checked);
-            }}
-            className="h-4 w-4 accent-primary"
-          />
-          Don&apos;t show again
-        </label>
+        {optOut && (
+          <label className="mt-5 flex cursor-pointer items-center gap-2 self-start text-sm text-neutral-muted">
+            <input
+              type="checkbox"
+              checked={hide}
+              onChange={(e) => {
+                setHide(e.target.checked);
+                setIntroHidden(kind, e.target.checked);
+              }}
+              className="h-4 w-4 accent-primary"
+            />
+            Don&apos;t show again
+          </label>
+        )}
       </div>
     </PopupModal>
   );
