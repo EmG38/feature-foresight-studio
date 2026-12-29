@@ -1,15 +1,7 @@
 import { useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { CircleCheck, MapPin, Users } from "lucide-react";
 import { ActionButton } from "@/components/ui/why-off";
-import { dsToast } from "@/components/ui/ds-toast";
-import {
-  DropdownMenuPortal,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-} from "@/components/ui/dropdown-menu";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
-import { PersonScore } from "@/components/admin/TierChip";
 import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { crew } from "@/lib/crew-match/copy";
@@ -35,7 +27,7 @@ import { AiToolbar } from "./AiToolbar";
 import { AssignDialog, BulkToolbar, SelectRows } from "./BulkToolbar";
 import { RejectDialog } from "./RejectDialog";
 import { RoleHeader } from "./RoleHeader";
-import { MENU, MENU_ITEM, MenuItem, RowMenu } from "./RowMenu";
+import { MenuItem, RowMenu } from "./RowMenu";
 import { ScopeButton } from "./ScopeButton";
 import { ALL, type Scope, type Scopes } from "./scopes";
 import { useTagPopup } from "./useTagPopup";
@@ -60,7 +52,6 @@ import {
   type Role,
   type ZoneGroup,
   roleShift,
-  slotOf,
   slotShift,
   type RoleGroup,
 } from "@/lib/crew-match/data";
@@ -100,13 +91,13 @@ export function AiZoneSuggestions({ onPlace, ...props }: Props) {
   const [placing, setPlacing] = useState<{ items: Suggestion[]; scopes?: Scopes | undefined }>({
     items: [],
   });
-  const [editing, setEditing] = useState<PlacementTarget | null>(null);
+  const [editing, setEditing] = useState<{ who: PlacementTarget; noZone: () => void } | null>(null);
   return (
     <>
       <Suggestions
         {...props}
         onConfirm={(items, scopes) => setPlacing({ items, scopes })}
-        onEdit={setEditing}
+        onEdit={(who, noZone) => setEditing({ who, noZone })}
         onPlace={onPlace}
       />
       {/* Both kept out here so the success state survives the last suggestion leaving the list. */}
@@ -133,10 +124,11 @@ export function AiZoneSuggestions({ onPlace, ...props }: Props) {
         }
       />
       <EditPlacementDialog
-        target={editing}
+        target={editing?.who ?? null}
         groups={groups}
         onClose={() => setEditing(null)}
-        onSave={(to) => editing && onPlace([{ id: editing.c.id, ...to }])}
+        onSave={(to) => editing && onPlace([{ id: editing.who.c.id, ...to }])}
+        onNoZone={() => editing?.noZone()}
       />
     </>
   );
@@ -156,13 +148,14 @@ function Suggestions({
   split = "fill",
 }: Props & {
   onConfirm: (items: Suggestion[], scopes?: Scopes) => void;
-  onEdit: (who: PlacementTarget) => void;
+  /** noZone: what "No zone" in Edit suggestion does for this person. */
+  onEdit: (who: PlacementTarget, noZone: () => void) => void;
 }) {
   const { placed, assignZone, unassignZone, removeJoined, editRole, keepWithoutZone } =
     useCrewMatch();
   const unzoned = useMemo(() => joined.filter((j) => !j.keptWithoutZone), [joined]);
   // Rebalance: chosen once when the split starts. Someone moved or removed since drops out.
-  const [moves] = useState<Move[]>(() =>
+  const [moves, setMoves] = useState<Move[]>(() =>
     split === "rebalance" ? rebalanceMoves(groups, joined, placed) : [],
   );
   const moving = useMemo(
@@ -336,27 +329,20 @@ function Suggestions({
     Math.max(openSlots(r) - suggestedIn(g, r).length, 0);
   const isShort = (g: ZoneGroup, r: ZoneGroup["roles"][number]) =>
     gapIn(g, r) > 0 && spareIn(r.role) === 0;
-  const edit = (c: Candidate, role: Role, groupId: string) =>
-    onEdit({ c, role, groupId, shift: shiftOf(c) });
-  /** Who could take this place: same role, no zone yet. People without a suggestion come first. */
-  const standIns = (c: Candidate, role: Role) => [
-    ...preview.left.filter((j) => j.role === role).map((j) => ({ c: j.candidate, from: "" })),
-    ...all
-      .filter((s) => s.role === role && s.c.id !== c.id)
-      .map((s) => ({ c: s.c, from: groups.find((g) => g.id === s.groupId)!.zone })),
-  ];
-  const replace = (out: Candidate, by: Candidate, role: Role, g: ZoneGroup) => {
-    const before = plan;
-    const next = new Map(plan);
-    next.delete(out.id);
-    next.set(by.id, g.id);
-    setPlan(next);
-    dsToast("success", `${by.name} replaces ${out.name}`, {
-      description: `${roleShift(role, slotOf(g, role, shiftOf(out))?.shift ?? g.shift)} · ${g.zone}. Not sent until you assign.`,
-      duration: 6000,
-      action: { label: "Undo", onClick: () => setPlan(before) },
-    });
+  // No zone: they leave the suggestions. Someone waiting keeps without a zone; someone
+  // Rebalance would move stays where they are.
+  const noZoneFor = (c: Candidate) => () => {
+    if (fromOf(c)) {
+      setMoves((ms) => ms.filter((m) => m.entry.candidate.id !== c.id));
+      setPlan((p) => {
+        const next = new Map(p);
+        next.delete(c.id);
+        return next;
+      });
+    } else keepWithoutZone([c.id]);
   };
+  const edit = (c: Candidate, role: Role, groupId: string) =>
+    onEdit({ c, role, groupId, shift: shiftOf(c) }, noZoneFor(c));
   /** panel: opened from the board, which draws the box around it and has room for more actions. */
   const renderRole = (g: ZoneGroup, r: ZoneGroup["roles"][number], panel = false) => {
     const batch = batchOf(g, r);
@@ -366,48 +352,12 @@ function Suggestions({
     const isOpen = panel || openRole === key || !!needle;
     const need = openSlots(r);
     const nobody = panel && need > 0 && people.length === 0;
-    const actions = (c: Candidate) => {
-      const others = standIns(c, r.role);
-      return (
-        <RowMenu name={c.name}>
-          <MenuItem onSelect={() => onConfirm([{ c, role: r.role, groupId: g.id }])}>
-            Assign
-          </MenuItem>
-          <MenuItem onSelect={() => edit(c, r.role, g.id)}>Edit suggestion</MenuItem>
-          {others.length > 0 ? (
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger className={MENU_ITEM}>Replace</DropdownMenuSubTrigger>
-              <DropdownMenuPortal>
-                <DropdownMenuSubContent className={cn(MENU, "max-h-72 w-64 overflow-y-auto")}>
-                  {others.map((o) => (
-                    <MenuItem
-                      key={o.c.id}
-                      onSelect={() => replace(c, o.c, r.role, g)}
-                      className="justify-between gap-3 py-1.5"
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate">{o.c.name}</span>
-                        <span className="block text-xs text-neutral-muted">
-                          {o.from ? `Suggested for ${o.from}` : "Unassigned"}
-                        </span>
-                      </span>
-                      <PersonScore c={o.c} />
-                    </MenuItem>
-                  ))}
-                </DropdownMenuSubContent>
-              </DropdownMenuPortal>
-            </DropdownMenuSub>
-          ) : (
-            <MenuItem off={`No other ${r.role} without a zone`}>Replace</MenuItem>
-          )}
-          <MenuItem onSelect={() => keepWithoutZone([c.id])}>Keep without zone</MenuItem>
-          <MenuItem danger onSelect={() => setLeaving([c.id])}>
-            Remove
-          </MenuItem>
-          {tagging.items([c.id])}
-        </RowMenu>
-      );
-    };
+    const actions = (c: Candidate) => (
+      <RowMenu name={c.name}>
+        <MenuItem onSelect={() => edit(c, r.role, g.id)}>Edit suggestion</MenuItem>
+        {tagging.rowItems(c.id)}
+      </RowMenu>
+    );
     return (
       <section
         key={r.id}

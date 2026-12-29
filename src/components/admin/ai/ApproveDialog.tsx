@@ -691,17 +691,22 @@ export interface PlacementTarget {
 }
 
 /** Joined split: change where the AI put someone. Saving also confirms them. */
+const NO_ZONE_PICK = "__no-zone";
+
 export function EditPlacementDialog({
   target,
   groups,
   onClose,
   onSave,
+  onNoZone,
 }: {
   /** null closes the pop-up. */
   target: PlacementTarget | null;
   groups: ZoneGroup[];
   onClose: () => void;
   onSave: (to: Placement) => void;
+  /** "No zone", the last choice in Zone: they leave the suggestions, without a zone. */
+  onNoZone?: () => void;
 }) {
   const last = useRef(target);
   if (target) last.current = target;
@@ -721,7 +726,11 @@ export function EditPlacementDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   if (!shown) return null;
-  const options = zoneOptions(groups, [role]);
+  const options = [
+    ...zoneOptions(groups, [role]),
+    ...(onNoZone ? [{ value: NO_ZONE_PICK, label: "No zone" }] : []),
+  ];
+  const noZone = zone === NO_ZONE_PICK;
   const zoneOk = options.some((o) => o.value === zone && !o.disabled);
   const nameOf = (id: string | undefined) => groups.find((g) => g.id === id)?.zone;
   return (
@@ -737,9 +746,12 @@ export function EditPlacementDialog({
       }
       description="They'll be notified of their zone, role and shift."
       confirmLabel="Assign"
-      confirmOff={zoneOk && shift ? undefined : "Pick a zone with open places and a shift"}
+      confirmOff={
+        noZone || (zoneOk && shift) ? undefined : "Pick a zone with open places and a shift"
+      }
       onConfirm={() => {
-        onSave({ groupId: zone, role, shift });
+        if (noZone) onNoZone?.();
+        else onSave({ groupId: zone, role, shift });
         onClose();
       }}
     >

@@ -23,6 +23,26 @@ export function useTagPopup() {
         </MenuItem>
       </>
     ),
+    /** One person's row: "Add tag" or "Edit tag", and "Delete tag" only when they have one. */
+    rowItems: (id: string) => {
+      const tag = tags[id];
+      return (
+        <>
+          <MenuItem off={off("edit", [id])} onSelect={() => setAsk({ kind: "edit", ids: [id] })}>
+            {tag ? "Edit tag" : "Add tag"}
+          </MenuItem>
+          {tag && (
+            <MenuItem
+              danger
+              off={off("delete", [id])}
+              onSelect={() => setAsk({ kind: "delete", ids: [id] })}
+            >
+              Delete tag
+            </MenuItem>
+          )}
+        </>
+      );
+    },
     popup: <TagPopup ask={ask} onClose={() => setAsk(null)} />,
   };
 }
