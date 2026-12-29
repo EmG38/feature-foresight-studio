@@ -287,6 +287,15 @@ function CrewMatchPage() {
                 Suggest with AI
               </AiTriggerButton>
             )}
+            {/* The chip first, then the button at the end of the row. */}
+            {tab === "Joined" && !aiOn && joined.length > 0 && (
+              <NoZoneChip
+                n={joined.length}
+                on={noZoneOnly}
+                onToggle={() => setNoZoneOnly(!noZoneOnly)}
+                className="-mr-3"
+              />
+            )}
             {tab === "Joined" && (
               <AiTriggerButton
                 onClick={() => withIntro("joined", () => setSplitOpen(true))}
@@ -296,14 +305,6 @@ function CrewMatchPage() {
               >
                 Split into zones with AI
               </AiTriggerButton>
-            )}
-            {tab === "Joined" && !aiOn && joined.length > 0 && (
-              <NoZoneChip
-                n={joined.length}
-                on={noZoneOnly}
-                onToggle={() => setNoZoneOnly(!noZoneOnly)}
-                className="-ml-3"
-              />
             )}
           </div>
         </div>
