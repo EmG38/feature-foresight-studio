@@ -144,7 +144,9 @@ export function ApproveDialog({
   const shown = { ...last2, targets: last2.targets.filter((_, i) => kept[i]) };
   const n = shown.targets.length;
   // Accept all keeps its summary even when only one person is left checked.
-  const checking = !!pickFrom && last2.targets.length > 1;
+  // Assign all in the zone split: one "Crew" field picks who, everyone goes to their suggested zone.
+  const crewPick = !!pickFrom && last2.variant === "place";
+  const checking = !!pickFrom && (crewPick || last2.targets.length > 1);
   const single = n === 1 && !checking ? shown.targets[0] : undefined;
 
   const [mode, setMode] = useState<"same" | "change">("same");
@@ -286,11 +288,13 @@ export function ApproveDialog({
       confirmLabel={`${verb}${pickFrom ? ` ${n}` : ""}`}
       confirmOff={
         n === 0
-          ? pickFrom && last2.targets.length > 0
-            ? zoneFlow
-              ? words.none
-              : `Select at least one ${byZone ? "zone" : "role"}`
-            : `Choose who to ${place ? "assign" : "accept"}`
+          ? crewPick
+            ? "No one is suggested here"
+            : pickFrom && last2.targets.length > 0
+              ? zoneFlow
+                ? words.none
+                : `Select at least one ${byZone ? "zone" : "role"}`
+              : `Choose who to ${place ? "assign" : "accept"}`
           : ready
             ? undefined
             : zoneOk
@@ -340,7 +344,23 @@ export function ApproveDialog({
               {!pickFrom && zoneField}
             </AcceptModes>
           )}
-          {checking && (
+          {crewPick && pickFrom && (
+            <>
+              <Select
+                label="Crew"
+                showLabel
+                value={pickFrom.picked[0] ?? ""}
+                options={pickFrom.list.map((x) => ({ value: x.key, label: x.short }))}
+                onChange={(k) => pickFrom.onPick([k])}
+              />
+              {n === 0 && (
+                <p className="text-sm leading-5 text-[#64748B]">
+                  {`No one is suggested for ${pickFrom.list.find((x) => x.key === pickFrom.picked[0])?.short ?? "this group"}.`}
+                </p>
+              )}
+            </>
+          )}
+          {checking && !crewPick && (
             // Its own titled group, like Zone and Role.
             <div className={cn("flex flex-col text-left", zoneFlow && "mt-2")}>
               <span className="mb-2 text-sm font-medium leading-5 text-[#64748B]">
