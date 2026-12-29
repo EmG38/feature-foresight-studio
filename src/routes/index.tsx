@@ -36,6 +36,8 @@ import { ManualJoinedTable } from "@/components/admin/ai/ManualJoinedTable";
 import { SuggestSetupDialog, type SuggestMode } from "@/components/admin/ai/SuggestSetupDialog";
 import { AiIntro } from "@/components/admin/ai/AiIntro";
 import { forgetIntros, introHidden, setIntroHidden, type IntroKind } from "@/lib/prototype/intro";
+import { SplitDialog } from "@/components/admin/ai/SplitDialog";
+import { hasPlacesToFill, rebalanceMoves, type SplitMode } from "@/lib/crew-match/rebalance";
 import { OneZoneBanner } from "@/components/admin/ai/OneZoneBanner";
 import { useAiView } from "@/components/admin/ai/useAiView";
 import { PrototypeBar } from "@/components/admin/ai/PrototypeBar";
@@ -71,7 +73,7 @@ const TABS = ["Pending", "Joined", "Rejected", "Removed"] as const;
 type Tab = (typeof TABS)[number];
 const viewOf = (ai: NonNullable<AiState>): ScenarioView =>
   ai.tab === "Joined" ? "joined" : ai.mode;
-type AiState = null | { tab: "Pending"; mode: SuggestMode } | { tab: "Joined" };
+type AiState = null | { tab: "Pending"; mode: SuggestMode } | { tab: "Joined"; split?: SplitMode };
 
 function CrewMatchPage() {
   const { zone, p } = Route.useSearch();
@@ -80,6 +82,7 @@ function CrewMatchPage() {
   const [tab, setTabRaw] = useState<Tab>(zone ? "Joined" : "Pending");
   const [rulesOpen, setRulesOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [splitOpen, setSplitOpen] = useState(false);
   // The 3-step intro: shown the first time each AI starts, and again from "How it works".
   const [intro, setIntro] = useState<{ kind: IntroKind; go: () => void } | null>(null);
   const withIntro = (kind: IntroKind, go: () => void) => {
@@ -196,7 +199,11 @@ function CrewMatchPage() {
           onProposal={switchProposal}
           view={scenarioView}
           scenario={scenario}
-          onScenario={pickScenario}
+          onScenario={(id) => {
+            pickScenario(id);
+            // A scenario is a new event: in the zone split, ask again how to split it.
+            if (ai?.tab === "Joined") setSplitOpen(true);
+          }}
           onReset={() => {
             setAi(null);
             resetDemo();
@@ -271,7 +278,7 @@ function CrewMatchPage() {
             )}
             {tab === "Joined" && (
               <AiTriggerButton
-                onClick={() => withIntro("joined", () => enterAi({ tab: "Joined" }))}
+                onClick={() => withIntro("joined", () => setSplitOpen(true))}
                 off={
                   aiOn ? "AI mode is already on" : counts.Joined === 0 ? "No crew yet" : undefined
                 }
@@ -388,6 +395,7 @@ function CrewMatchPage() {
                 groups={groups}
                 joined={joined}
                 onPlace={placeInZones}
+                split={ai.split ?? "fill"}
                 view={view}
                 onView={setView}
                 initialQuery={initialQuery}
@@ -423,6 +431,16 @@ function CrewMatchPage() {
           }}
         />
       )}
+      <SplitDialog
+        open={splitOpen}
+        canFill={splitOpen && hasPlacesToFill(groups, joined)}
+        canRebalance={splitOpen && rebalanceMoves(groups, joined, placed).length > 0}
+        onClose={() => setSplitOpen(false)}
+        onSplit={(split) => {
+          setSplitOpen(false);
+          enterAi({ tab: "Joined", split });
+        }}
+      />
       <SuggestSetupDialog
         open={setupOpen}
         onOpenChange={setSetupOpen}

@@ -29,6 +29,7 @@ import {
   topUp,
   type BatchState,
 } from "@/lib/crew-match/batch";
+import { rebalanceMoves, type Move, type SplitMode } from "@/lib/crew-match/rebalance";
 import { toastReshuffled, type Reshuffler } from "./reshuffle";
 import { AiToolbar } from "./AiToolbar";
 import { AssignDialog, BulkToolbar, SelectRows } from "./BulkToolbar";
@@ -55,6 +56,7 @@ import {
   zoneQuota,
   type Candidate,
   type JoinedEntry,
+  type Plan,
   type Role,
   type ZoneGroup,
   roleShift,
@@ -67,6 +69,8 @@ interface Props {
   groups: ZoneGroup[];
   joined: JoinedEntry[];
   onPlace: (placements: ({ id: string; groupId: string } & Partial<Placement>)[]) => void;
+  /** Fill empty places only, or also move crew already in a zone to balance the zones. */
+  split?: SplitMode;
   /** The same suggestions as a list of zones, or on a board. */
   view: AiView;
   onView: (v: AiView) => void;
@@ -149,15 +153,46 @@ function Suggestions({
   onConfirm,
   onEdit,
   onPlace,
+  split = "fill",
 }: Props & {
   onConfirm: (items: Suggestion[], scopes?: Scopes) => void;
   onEdit: (who: PlacementTarget) => void;
 }) {
   const { placed, assignZone, unassignZone, removeJoined, editRole, keepWithoutZone } =
     useCrewMatch();
-  const waiting = useMemo(() => joined.filter((j) => !j.keptWithoutZone), [joined]);
+  const unzoned = useMemo(() => joined.filter((j) => !j.keptWithoutZone), [joined]);
+  // Rebalance: chosen once when the split starts. Someone moved or removed since drops out.
+  const [moves] = useState<Move[]>(() =>
+    split === "rebalance" ? rebalanceMoves(groups, joined, placed) : [],
+  );
+  const moving = useMemo(
+    () =>
+      moves.filter((m) =>
+        placed.some((p) => p.candidate.id === m.entry.candidate.id && p.zone === m.from),
+      ),
+    [moves, placed],
+  );
+  const fromOf = (c: Candidate) => {
+    const m = moving.find((x) => x.entry.candidate.id === c.id);
+    return m && `From ${m.from}`;
+  };
+  // Who the split suggests a zone for: crew without one, and the people Rebalance moves.
+  const waiting = useMemo(
+    () => [
+      ...unzoned,
+      ...moving.map((m): JoinedEntry => ({
+        candidate: m.entry.candidate,
+        role: m.entry.role as Role,
+        date: m.entry.date,
+        shift: m.entry.shift,
+      })),
+    ],
+    [unzoned, moving],
+  );
+  const withMoves = (p: Plan): Plan =>
+    new Map([...p, ...moves.map((m) => [m.entry.candidate.id, m.toGroupId] as const)]);
   // A place someone leaves stays open until the admin reshuffles.
-  const [plan, setPlan] = useState(() => suggestForJoined(groups, waiting));
+  const [plan, setPlan] = useState(() => withMoves(suggestForJoined(groups, unzoned)));
   const rounds = useRef(0);
   useImperativeHandle(handle, () => ({
     // Only who still waits for a zone takes part, so accepted people never move.
@@ -168,7 +203,9 @@ function Suggestions({
         return j && `${j.role}·${shiftOfEntry(j) ?? ""}`;
       };
       rounds.current += 1;
-      const next = shuffleZones(suggestForJoined(groups, waiting), roleOf, rounds.current);
+      const next = withMoves(
+        shuffleZones(suggestForJoined(groups, unzoned), roleOf, rounds.current),
+      );
       const waitingPlan = new Map([...plan].filter(([id]) => roleOf(id)));
       toastReshuffled(next.size, samePlan(waitingPlan, next));
       batches.current.clear();
@@ -273,7 +310,7 @@ function Suggestions({
   });
   const picked = all.filter((s) => selected.has(s.c.id));
   // Crew already in a zone can be selected too: to move, unassign or remove them.
-  const everyone = [...waiting, ...placed];
+  const everyone = [...waiting, ...placed.filter((m) => !fromOf(m.candidate))];
   const roleOf = (id: string) => everyone.find((e) => e.candidate.id === id)?.role as Role;
   const pickedPeople = everyone.filter((e) => selected.has(e.candidate.id));
   const pickedIds = pickedPeople.map((e) => e.candidate.id);
@@ -417,6 +454,7 @@ function Suggestions({
             shiftOf={() => slotShift(r, g)}
             joinedOf={joinedOf}
             zone={g}
+            note={fromOf}
           />
         )}
         {isOpen && !needle && (

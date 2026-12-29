@@ -274,15 +274,32 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
         ...carried(entry),
       });
     }
-    if (moved.length === 0) return;
+    // Rebalance: crew already in a zone, moved to another zone's empty place.
+    let shifted = 0;
+    const nextPlaced = placed.map((m) => {
+      const to = target.get(m.candidate.id);
+      const g = nextGroups.find((x) => x.id === to?.groupId);
+      const from = nextGroups.find((x) => x.zone === m.zone);
+      if (!to || !g || g.zone === m.zone) return m;
+      const r = slotOf(g, m.role, to.shift ?? m.shift);
+      if (!r || r.filled >= r.quota) return m;
+      const out = from && slotOf(from, m.role, m.shift);
+      if (out) out.filled = Math.max(out.filled - 1, 0);
+      r.filled += 1;
+      shifted += 1;
+      return { ...m, zone: g.zone, shift: slotShift(r, g), date: now };
+    });
+    if (moved.length + shifted === 0) return;
     setGroups(nextGroups);
     setJoined(stay);
-    setPlaced((p) => [...moved, ...p]);
+    setPlaced([...moved, ...nextPlaced]);
+    const n = moved.length + shifted;
     notifyAfterPopup(
-      moved.length === 1
+      n === 1 && moved.length === 1
         ? `${moved[0]!.candidate.name} placed in ${moved[0]!.zone}`
-        : `${crew(moved.length)} placed in zones`,
+        : `${crew(n)} placed in zones`,
       prev,
+      shifted > 0 ? `${shifted} moved from another zone` : undefined,
     );
   };
 

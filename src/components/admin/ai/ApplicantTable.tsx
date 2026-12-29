@@ -23,6 +23,8 @@ interface Props {
   zone?: ZoneGroup | undefined;
   /** A short label after someone's name, like "Assigned". */
   badge?: ((c: Candidate) => ReactNode) | undefined;
+  /** A small grey line under someone's name, like "From Zone 3". */
+  note?: ((c: Candidate) => string | undefined) | undefined;
   /** AI lists: the columns fit the width, so there is no scrolling sideways. */
   fit?: boolean;
 }
@@ -41,6 +43,7 @@ export function ApplicantTable({
   joinedOf,
   zone,
   badge,
+  note,
   fit = false,
 }: Props) {
   const toggle = (id: string) => {
@@ -86,6 +89,7 @@ export function ApplicantTable({
                   actions={actions(c)}
                   zone={zone}
                   badge={badge?.(c)}
+                  note={note?.(c)}
                 />
               );
             })}
@@ -106,6 +110,7 @@ function Row({
   actions,
   zone,
   badge,
+  note,
 }: {
   c: Candidate;
   role: Role;
@@ -116,6 +121,7 @@ function Row({
   actions: ReactNode;
   zone?: ZoneGroup | undefined;
   badge?: ReactNode;
+  note?: string | undefined;
 }) {
   const navigate = useNavigate();
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -142,8 +148,20 @@ function Row({
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-pill bg-primary-subtle text-xs font-semibold text-primary">
                 {initials(c.name)}
               </span>
-              {c.name}
-              {badge}
+              {note ? (
+                <span className="flex flex-col">
+                  <span>
+                    {c.name}
+                    {badge}
+                  </span>
+                  <span className="text-xs font-normal text-neutral-muted">{note}</span>
+                </span>
+              ) : (
+                <>
+                  {c.name}
+                  {badge}
+                </>
+              )}
             </button>
           </TooltipTrigger>
           <TooltipContent side="top" align="start" className="bg-neutral-950 px-3 py-2 text-white">
