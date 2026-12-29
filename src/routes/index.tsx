@@ -8,14 +8,15 @@ import { ActionButton } from "@/components/ui/why-off";
 import { dsToast } from "@/components/ui/ds-toast";
 import { ExportAll } from "@/components/admin/ExportAll";
 import { isCheckedIn } from "@/lib/prototype/table-style";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ScoringRulesDialog } from "@/components/admin/ScoringRulesDialog";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { cn } from "@/lib/utils";
+import { NoZoneChip } from "@/components/admin/NoZoneChip";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { MovedTable } from "@/components/admin/MovedTable";
 import { EventHeader } from "@/components/event/EventHeader";
-import { isZoneFull, zoneFilled, zoneQuota } from "@/lib/crew-match/data";
+import { isZoneFull, waitingForZone, zoneFilled, zoneQuota } from "@/lib/crew-match/data";
 import {
   BLANK_SCENARIOS,
   NO_RESULTS_QUERY,
@@ -83,6 +84,8 @@ function CrewMatchPage() {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [splitOpen, setSplitOpen] = useState(false);
+  // Joined: the "N without a zone" chip shows only them.
+  const [noZoneOnly, setNoZoneOnly] = useState(false);
   // The 3-step intro: shown the first time each AI starts, and again from "How it works".
   const [intro, setIntro] = useState<{ kind: IntroKind; go: () => void } | null>(null);
   const withIntro = (kind: IntroKind, go: () => void) => {
@@ -173,7 +176,11 @@ function CrewMatchPage() {
     filled: pending.reduce((n, pg) => n + Math.min(pg.filled, pg.quota), 0),
     quota: pending.reduce((n, pg) => n + pg.quota, 0),
   };
-  const unzoned = joined.filter((j) => !j.keptWithoutZone).length;
+  const unzoned = waitingForZone(joined).length;
+  // Everyone has a zone now: the chip is gone, so is its filter.
+  useEffect(() => {
+    if (joined.length === 0) setNoZoneOnly(false);
+  }, [joined.length]);
   const checkedIn = placed.filter((p) => isCheckedIn(p.candidate.id, true)).length;
   const filterGroup = zone ? groups.find((g) => g.id === zone) : undefined;
   const filterZone = zone ? ZONES.find((item) => item.id === zone) : undefined;
@@ -286,6 +293,14 @@ function CrewMatchPage() {
                 Split into zones with AI
               </AiTriggerButton>
             )}
+            {tab === "Joined" && !aiOn && joined.length > 0 && (
+              <NoZoneChip
+                n={joined.length}
+                on={noZoneOnly}
+                onToggle={() => setNoZoneOnly(!noZoneOnly)}
+                className="-ml-3"
+              />
+            )}
           </div>
         </div>
         <div className="mt-6">
@@ -353,6 +368,7 @@ function CrewMatchPage() {
                 key={eventRun}
                 joined={joined}
                 placed={placedRows}
+                onlyNoZone={noZoneOnly}
                 actions={
                   <>
                     <ExportAll count={counts.Joined} />

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Star, Users } from "lucide-react";
+import { Chip } from "@/components/admin/Chip";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { acceptedLabel } from "@/lib/crew-match/data";
 import { useCrewMatch } from "@/lib/crew-match/context";
@@ -24,6 +25,8 @@ interface Props {
   placed: MovedEntry[];
   /** Buttons for the right of the search row, before Filter. */
   actions?: ReactNode;
+  /** Only the people without a zone. */
+  onlyNoZone?: boolean;
 }
 
 const COLUMNS: ColumnDef[] = [
@@ -39,8 +42,11 @@ const COLUMNS: ColumnDef[] = [
   { key: "rating", label: "Rating", hiddenByDefault: true },
 ];
 
-/** Manual Joined table: everyone accepted, with their zone or "No zone" as plain text (RS 9.4). */
-export function ManualJoinedTable({ joined, placed, actions }: Props) {
+/**
+ * Manual Joined table: everyone accepted, with their zone, or the yellow "No zone" chip for anyone
+ * without one.
+ */
+export function ManualJoinedTable({ joined, placed, actions, onlyNoZone = false }: Props) {
   const navigate = useNavigate();
   const { groups, tags, assignZone, unassignZone, removeJoined, editRole } = useCrewMatch();
   const tagging = useTagPopup();
@@ -50,13 +56,18 @@ export function ManualJoinedTable({ joined, placed, actions }: Props) {
   const [zoneF, setZoneF] = useState("");
   const [page, setPage] = useState(0);
   const [perPage, setPerPage] = useState(50);
+  // Back to the first page when the chip turns the filter on or off.
+  const [lastOnly, setLastOnly] = useState(onlyNoZone);
+  if (lastOnly !== onlyNoZone) {
+    setLastOnly(onlyNoZone);
+    setPage(0);
+  }
   const { hidden, show, toggle: toggleColumn } = useColumns("joined", COLUMNS);
   const all = [
     ...joined.map((j) => ({
       c: j.candidate,
       role: j.role as string,
       zone: undefined as string | undefined,
-      kept: !!j.keptWithoutZone,
       shift: j.shift,
       date: j.date,
       accepted: j.accepted,
@@ -65,7 +76,6 @@ export function ManualJoinedTable({ joined, placed, actions }: Props) {
       c: p.candidate,
       role: p.role,
       zone: p.zone,
-      kept: false,
       shift: p.shift,
       date: p.date,
       accepted: p.accepted,
@@ -74,7 +84,9 @@ export function ManualJoinedTable({ joined, placed, actions }: Props) {
   const needle = q.trim().toLowerCase();
   const listed = all.filter(
     (r) =>
-      (!role || r.role === role) && (!zoneF || (zoneF === "No zone" ? !r.zone : r.zone === zoneF)),
+      (!onlyNoZone || !r.zone) &&
+      (!role || r.role === role) &&
+      (!zoneF || (zoneF === "No zone" ? !r.zone : r.zone === zoneF)),
   );
   const rows = needle
     ? listed.filter(({ c }) => c.name.toLowerCase().includes(needle) || c.staffId.includes(needle))
@@ -182,7 +194,7 @@ export function ManualJoinedTable({ joined, placed, actions }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {shown.map(({ c, role, zone, kept, shift, date, accepted }) => (
+                {shown.map(({ c, role, zone, shift, date, accepted }) => (
                   <tr key={c.id} className={rowTone(selected.has(c.id))}>
                     <td className="px-4 py-3">
                       <input
@@ -215,9 +227,7 @@ export function ManualJoinedTable({ joined, placed, actions }: Props) {
                     </td>
                     {show("nationality") && <td className="px-3 py-3">{c.nationality}</td>}
                     {show("zone") && (
-                      <td className="px-3 py-3">
-                        {zone ?? (kept ? "Kept without zone" : "No zone")}
-                      </td>
+                      <td className="px-3 py-3">{zone ?? <Chip tone="warning">No zone</Chip>}</td>
                     )}
                     {show("role") && (
                       <td className="px-3 py-3">

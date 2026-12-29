@@ -908,6 +908,9 @@ export const MOCK_REMOVED: MovedEntry[] = [
   },
 ];
 
+/** Joined crew without a zone who still wait for one: not those the admin kept without a zone. */
+export const waitingForZone = (joined: JoinedEntry[]) => joined.filter((j) => !j.keptWithoutZone);
+
 export const openSlots = (r: RoleGroup) => Math.max(r.quota - r.filled, 0);
 export const zoneOpen = (g: ZoneGroup) => g.roles.reduce((n, r) => n + openSlots(r), 0);
 export const zoneQuota = (g: ZoneGroup) => g.roles.reduce((n, r) => n + r.quota, 0);

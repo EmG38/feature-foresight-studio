@@ -1,7 +1,16 @@
-import { useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { CircleCheck, MapPin, Users } from "lucide-react";
 import { ActionButton } from "@/components/ui/why-off";
 import { EmptyState, NoMatches } from "@/components/admin/EmptyState";
+import { NoZoneChip } from "@/components/admin/NoZoneChip";
 import { cn } from "@/lib/utils";
 import { useCrewMatch } from "@/lib/crew-match/context";
 import { crew } from "@/lib/crew-match/copy";
@@ -44,6 +53,7 @@ import {
   shuffleZones,
   shiftOfEntry,
   suggestForJoined,
+  waitingForZone,
   zoneFilled,
   zoneQuota,
   type Candidate,
@@ -153,7 +163,7 @@ function Suggestions({
 }) {
   const { placed, assignZone, unassignZone, removeJoined, editRole, keepWithoutZone } =
     useCrewMatch();
-  const unzoned = useMemo(() => joined.filter((j) => !j.keptWithoutZone), [joined]);
+  const unzoned = useMemo(() => waitingForZone(joined), [joined]);
   // Rebalance: chosen once when the split starts. Someone moved or removed since drops out.
   const [moves, setMoves] = useState<Move[]>(() =>
     split === "rebalance" ? rebalanceMoves(groups, joined, placed) : [],
@@ -208,10 +218,19 @@ function Suggestions({
   const tagging = useTagPopup();
   const [q, setQ] = useState(initialQuery);
   const needle = q.trim().toLowerCase().replace(/^#/, "");
+  // Rebalance: the "N without a zone" chip shows only the people with no zone now.
+  const noZoneN = split === "rebalance" ? unzoned.length : 0;
+  const [noZoneChip, setNoZoneChip] = useState(false);
+  const noZoneOnly = noZoneChip && noZoneN > 0;
+  useEffect(() => {
+    if (noZoneN === 0) setNoZoneChip(false);
+  }, [noZoneN]);
+  const narrowed = !!needle || noZoneOnly;
   const found = (c: Candidate) =>
-    !needle ||
-    c.name.toLowerCase().includes(needle) ||
-    c.staffId.toLowerCase().replace(/^#/, "").includes(needle);
+    (!noZoneOnly || !fromOf(c)) &&
+    (!needle ||
+      c.name.toLowerCase().includes(needle) ||
+      c.staffId.toLowerCase().replace(/^#/, "").includes(needle));
   const preview = useMemo(() => joinedByZone(groups, waiting, plan), [groups, waiting, plan]);
   const byZone = useMemo(() => {
     const m = new Map<string, Suggestion[]>();
@@ -347,7 +366,7 @@ function Suggestions({
   const renderRole = (g: ZoneGroup, r: ZoneGroup["roles"][number], panel = false) => {
     const batch = batchOf(g, r);
     const people = batch.rows.map((s) => s.c).filter(found);
-    if (needle && people.length === 0 && !panel) return null;
+    if (narrowed && people.length === 0 && !panel) return null;
     const key = `${g.id}:${r.id}`;
     const isOpen = panel || openRole === key || !!needle;
     const need = openSlots(r);
@@ -430,7 +449,7 @@ function Suggestions({
         filled: r.filled,
         suggested: here.length,
         status: openSlots(r) === 0 ? "full" : isShort(g, r) ? "short" : "partial",
-        dim: !!needle && !here.some((s) => found(s.c)),
+        dim: narrowed && !here.some((s) => found(s.c)),
       };
     }),
   );
@@ -481,6 +500,9 @@ function Suggestions({
           scopes={assignScopes}
           onOpen={assignAll}
         />
+        {noZoneN > 0 && (
+          <NoZoneChip n={noZoneN} on={noZoneOnly} onToggle={() => setNoZoneChip(!noZoneOnly)} />
+        )}
       </AiToolbar>
 
       <BulkToolbar
@@ -518,6 +540,11 @@ function Suggestions({
       />
 
       {notice}
+      {split === "fill" && unzoned.length > 0 && (
+        <p className="text-sm text-neutral-muted">
+          {`${unzoned.length} without a zone. These are the suggested zones for them.`}
+        </p>
+      )}
       {waiting.length === 0 &&
         (joined.length > 0 ? (
           <EmptyState
@@ -558,7 +585,7 @@ function Suggestions({
       )}
       {(board || waiting.length === 0 ? [] : groups).map((g) => {
         const items = byZone.get(g.id) ?? [];
-        if (needle && !items.some((s) => found(s.c))) return null;
+        if (narrowed && !items.some((s) => found(s.c))) return null;
         const isOpen = open.has(g.id) || !!needle;
         const quota = zoneQuota(g);
         const filled = zoneFilled(g);
@@ -589,8 +616,11 @@ function Suggestions({
 
       <UnassignedBar
         byRole={unassigned}
+        name="No place available"
         subtitle={
-          preview.left.length > 0 ? "Crew without a suggested zone." : "No one is unassigned."
+          preview.left.length > 0
+            ? "The places for their role, shift and gender are full. You can assign them yourself."
+            : "No one is unassigned."
         }
         shiftOf={shiftOf}
         joinedOf={joinedOf}
