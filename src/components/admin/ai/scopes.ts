@@ -19,6 +19,8 @@ export interface Scopes {
   picked: string[];
   list: Scope[];
   onPick: (keys: string[]) => void;
+  /** Assign all: people with no suggested zone, who it never takes. */
+  left?: number;
 }
 
 /** How many people the picked scopes take. */

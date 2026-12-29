@@ -1,4 +1,4 @@
-import { pickedCount, type Scopes } from "./scopes";
+import { ALL, pickedCount, type Scopes } from "./scopes";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { RoleName } from "./RoleName";
@@ -353,6 +353,11 @@ export function ApproveDialog({
                 options={pickFrom.list.map((x) => ({ value: x.key, label: x.short }))}
                 onChange={(k) => pickFrom.onPick([k])}
               />
+              {n > 0 && pickFrom.picked[0] === ALL && (pickFrom.left ?? 0) > 0 && (
+                <p className="text-sm leading-5 text-[#64748B]">
+                  {`${pickFrom.left} not assigned because they have no suggested zone.`}
+                </p>
+              )}
               {n === 0 && (
                 <p className="text-sm leading-5 text-[#64748B]">
                   {`No one is suggested for ${pickFrom.list.find((x) => x.key === pickFrom.picked[0])?.short ?? "this group"}.`}

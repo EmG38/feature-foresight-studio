@@ -391,7 +391,7 @@ function Suggestions({
           <p className="px-4 py-4 text-sm text-neutral-muted">
             {needle
               ? "No one here matches your search."
-              : `No ${r.role} crew without a zone. Accept more from Pending.`}
+              : "No crew for this zone. Accept more applicants from Pending."}
           </p>
         )}
         {isOpen && (
@@ -461,7 +461,7 @@ function Suggestions({
   const assignAll = (keys: string[]) =>
     onConfirm(
       keys.flatMap((k) => itemsIn.get(k) ?? []),
-      { picked: keys, list: assignScopes, onPick: assignAll },
+      { picked: keys, list: assignScopes, onPick: assignAll, left: preview.left.length },
     );
   return (
     <div className="flex flex-col gap-4">
@@ -522,7 +522,7 @@ function Suggestions({
         (joined.length > 0 ? (
           <EmptyState
             icon={MapPin}
-            title="No one is waiting for a zone"
+            title="No crew waiting for a zone"
             body={`${crew(joined.length)} kept without a zone. You can assign them in Joined anytime.`}
           />
         ) : placed.length === 0 ? (
@@ -535,7 +535,7 @@ function Suggestions({
           <EmptyState
             icon={CircleCheck}
             tone="success"
-            title="Everyone has a zone"
+            title="No crew waiting for a zone"
             body="Applicants you accept without a zone will appear here."
           />
         ))}

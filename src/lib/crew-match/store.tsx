@@ -630,11 +630,7 @@ export function CrewMatchProvider({ children }: { children: ReactNode }) {
     setJoined((x) =>
       x.map((j) => (want.has(j.candidate.id) ? { ...j, keptWithoutZone: true } : j)),
     );
-    notify(
-      `${crew(ids.length)} kept without a zone`,
-      prev,
-      "You can assign them in Joined anytime.",
-    );
+    notify(`${ids.length} crew kept without a zone. You can assign them in Joined anytime.`, prev);
   };
 
   const editRole = (ids: string[], change: { role: Role; shift: string }) => {
