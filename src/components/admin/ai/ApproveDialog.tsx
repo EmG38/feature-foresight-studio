@@ -199,7 +199,6 @@ export function ApproveDialog({
   const ready = (mode === "same" || change !== null) && zoneOk;
   const about = checking ? last2.targets : shown.targets;
   const flagged = about.filter((t) => t.c.headsUp).length;
-  const ai = shown.variant !== "approve";
   const place = shown.variant === "place";
   // What will happen, with the zone chosen here.
   const going =
@@ -268,7 +267,8 @@ export function ApproveDialog({
     <PopupModal
       open={open}
       onClose={onClose}
-      tone={ai ? "ai" : "neutral"}
+      // Accepting is a confirmation, not an AI step: the normal pop-up.
+      tone="neutral"
       title={title}
       lead={
         single ? (
@@ -728,7 +728,6 @@ export function EditPlacementDialog({
     <PopupModal
       open={open}
       onClose={onClose}
-      tone="ai"
       title="Edit suggestion"
       lead={
         <ProfileCard
